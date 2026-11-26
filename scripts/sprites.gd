@@ -139,24 +139,24 @@ const TYPE_ROL := {
 	"test-kosucu": "test-kosucu", "tarayici": "tarayici", "mudur": "mudur",
 }
 const TYPE_UNVAN := {
-	"kidemli": "Kıdemli Mühendis",
-	"uygulayici": "Geliştirici",
-	"asset-ustasi": "Görsel Sanatçı",
-	"test-kosucu": "Test Uzmanı",
-	"tarayici": "Stajyer",
-	"general-purpose": "Araştırmacı",
-	"Explore": "Araştırmacı",
-	"Plan": "Araştırmacı",
-	"web-fetch": "Araştırmacı",
-	"claude-code-guide": "Araştırmacı",
-	"mudur": "Müdür",
+	"kidemli": "Kıdemli Mühendis",   # dil: yok
+	"uygulayici": "Geliştirici",   # dil: yok
+	"asset-ustasi": "Görsel Sanatçı",   # dil: yok
+	"test-kosucu": "Test Uzmanı",   # dil: yok
+	"tarayici": "Stajyer",   # dil: yok
+	"general-purpose": "Araştırmacı",   # dil: yok
+	"Explore": "Araştırmacı",   # dil: yok
+	"Plan": "Araştırmacı",   # dil: yok
+	"web-fetch": "Araştırmacı",   # dil: yok
+	"claude-code-guide": "Araştırmacı",   # dil: yok
+	"mudur": "Müdür",   # dil: yok
 }
 
 static func rol_of(agent_type: String) -> String:
 	return TYPE_ROL.get(agent_type, "serbest")
 
 static func unvan(agent_type: String) -> String:
-	return TYPE_UNVAN.get(agent_type, "Araştırmacı")
+	return Dil.t(String(TYPE_UNVAN.get(agent_type, "Araştırmacı")))   # dil: yok
 
 static func _role_rows(role: String) -> Array:
 	var def: Dictionary = ROLES[role]

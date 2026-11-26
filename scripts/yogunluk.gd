@@ -147,7 +147,7 @@ func besle(veri: Dictionary, simdi_sn: float) -> Array:
 		var gecerli := simdi_sn - _ilk_t >= REKOR_ACILIS and _eszaman >= REKOR_MIN
 		_rekor = _eszaman
 		if gecerli:
-			olaylar.append({"tur": "rekor", "sayi": _eszaman, "zaman": now, "simdi": now, "metin": "Yeni rekor: %d iş aynı anda!" % _eszaman})
+			olaylar.append({"tur": "rekor", "sayi": _eszaman, "zaman": now, "simdi": now, "metin": Dil.t("Yeni rekor: %d iş aynı anda!") % _eszaman})
 	return olaylar
 
 

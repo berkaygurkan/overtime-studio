@@ -32,23 +32,23 @@ static func yas_sn(m: Dictionary) -> float:
 ## "şimdi" (<1 dk) · "14 dk" · "2 sa" · "2 sa 5 dk" (<10 sa) · "3 gün"
 static func yas_metni(sn: float) -> String:
 	if sn < 60.0:
-		return "şimdi"
+		return Dil.t("şimdi")
 	var dk := int(sn / 60.0)
 	if dk < 60:
-		return "%d dk" % dk
+		return Dil.t("%d dk") % dk
 	var sa := dk / 60
 	if sa >= 24:
-		return "%d gün" % (sa / 24)
+		return Dil.t("%d gün") % (sa / 24)
 	var kalan := dk % 60
 	if sa < 10 and kalan > 0:
-		return "%d sa %d dk" % [sa, kalan]
-	return "%d sa" % sa
+		return Dil.t("%d sa %d dk") % [sa, kalan]
+	return Dil.t("%d sa") % sa
 
 
 ## "Seni bekliyor · 14 dk"
 static func bekliyor_metni(m: Dictionary) -> String:
 	var y := yas_sn(m)
-	return "Seni bekliyor" if y < 0.0 else "Seni bekliyor · " + yas_metni(y)
+	return Dil.t("Seni bekliyor") if y < 0.0 else Dil.t("Seni bekliyor · %s") % yas_metni(y)
 
 
 static func renk(sn: float) -> Color:
@@ -97,7 +97,8 @@ static func token_metni(t: int) -> String:
 	if t >= 1000000 and t % 1000000 == 0:
 		return "≈%dM" % (t / 1000000)
 	if t >= 1000000:
-		return ("≈%.1fM" % (t / 1000000.0)).replace(".", ",")
+		var mm := "≈%.1fM" % (t / 1000000.0)
+		return mm if Dil.en_mi() else mm.replace(".", ",")
 	return "≈%dk" % int(round(t / 1000.0))
 
 
@@ -114,12 +115,12 @@ static func baglam_renk(b: Dictionary) -> Color:
 static func baglam_metni(b: Dictionary) -> String:
 	if b.is_empty():
 		return ""
-	var s := "Bağlam %s / %s" % [token_metni(int(b["token"])), token_metni(int(b["pencere"])).trim_prefix("≈")]
+	var s := Dil.t("Bağlam %s / %s") % [token_metni(int(b["token"])), token_metni(int(b["pencere"])).trim_prefix("≈")]
 	match String(b.get("seviye", "normal")):
 		"devir":
-			s += " · yeni oturum öner"
+			s += Dil.t(" · yeni oturum öner")
 		"uyari":
-			s += " · doluyor"
+			s += Dil.t(" · doluyor")
 	return s
 
 

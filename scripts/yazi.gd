@@ -18,13 +18,13 @@ static var kayit_acik := false
 
 ## Durum dili (her yerde aynı): renk + ikon + kelime.
 const DURUM := {
-	"working": {"ad": "Çalışıyor", "renk": Color("46c878"), "ikon": "play"},
-	"delegating": {"ad": "İşçileri izliyor", "renk": Color("3cc4d8"), "ikon": "dots"},
-	"waiting": {"ad": "Seni bekliyor", "renk": Color("ffd23f"), "ikon": "unlem"},
-	"idle": {"ad": "Bitti", "renk": Color("aab3c4"), "ikon": "tik"},
-	"done": {"ad": "Bitti", "renk": Color("aab3c4"), "ikon": "tik"},
-	"stale": {"ad": "Yanıt yok", "renk": Color("f5903a"), "ikon": "z"},
-	"away": {"ad": "Arşiv", "renk": Color("cdc8e0"), "ikon": "ay"},
+	"working": {"ad": "Çalışıyor", "renk": Color("46c878"), "ikon": "play"}, # dil: yok (kaynak, durum() çevirir)
+	"delegating": {"ad": "İşçileri izliyor", "renk": Color("3cc4d8"), "ikon": "dots"}, # dil: yok (kaynak, durum() çevirir)
+	"waiting": {"ad": "Seni bekliyor", "renk": Color("ffd23f"), "ikon": "unlem"}, # dil: yok (kaynak, durum() çevirir)
+	"idle": {"ad": "Bitti", "renk": Color("aab3c4"), "ikon": "tik"}, # dil: yok (kaynak, durum() çevirir)
+	"done": {"ad": "Bitti", "renk": Color("aab3c4"), "ikon": "tik"}, # dil: yok (kaynak, durum() çevirir)
+	"stale": {"ad": "Yanıt yok", "renk": Color("f5903a"), "ikon": "z"}, # dil: yok (kaynak, durum() çevirir)
+	"away": {"ad": "Arşiv", "renk": Color("cdc8e0"), "ikon": "ay"}, # dil: yok (kaynak, durum() çevirir)
 }
 
 static func font() -> Font:
@@ -48,8 +48,11 @@ static func oran(a: Color, b: Color) -> float:
 static func yazi_rengi(bg: Color) -> Color:
 	return MUREKKEP if oran(MUREKKEP, bg) >= oran(BEYAZ, bg) else BEYAZ
 
+## "ad" cizim aninda cevrilir (DURUM daki Turkce kaynak anahtardir; kopya doner).
 static func durum(d: String) -> Dictionary:
-	return DURUM.get(d, DURUM["idle"])
+	var dd: Dictionary = (DURUM.get(d, DURUM["idle"]) as Dictionary).duplicate()
+	dd["ad"] = Dil.t(String(dd["ad"]))
+	return dd
 
 static func olc(metin: String, px: int) -> float:
 	return font().get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(px, MIN_PX)).x
@@ -345,7 +348,7 @@ const SIRKET_PALET := [
 	Color("e2573f"), Color("3a8ae0"), Color("2aa57c"), Color("8656d2"),
 	Color("e6a620"), Color("e0509f"), Color("1fa7b8"), Color("5d6f8c"),
 ]
-const SIRKET_SABIT := {"Fluff Frenzy": 0, "Overtime Studio": 1, "MagicSell": 2, "Merkez": 3, "Uğrak": 4, "Makine": 5, "atlas": 6}
+const SIRKET_SABIT := {"Fluff Frenzy": 0, "Overtime Studio": 1, "MagicSell": 2, "Merkez": 3, "Uğrak": 4, "Makine": 5, "atlas": 6}   # dil: yok
 
 ## v9.6: kullanıcının "Ofisini düzenle"de seçtiği kat rengi (ayar "renkler" {şirket: palet sırası}); AyarKaynak.surum değişince yeniden okunur.
 static var _renk_elle: Dictionary = {}
@@ -401,4 +404,6 @@ static func baglam_rozeti(c: CanvasItem, b: Dictionary, sag_x: float, y: float, 
 	Bekleme.halka_ciz(c, Vector2(r.position.x + rr, y + h * 0.5), rr - 1.0, b, 2.2)
 	yaz(c, t, Vector2(r.position.x + rr * 2.0 + 5.0, y), px, fg, bg)
 	return r
-const ARKA_PLAN_METIN := "arka planda komut çalışıyor"   ## v10a: ofis listesi ve detayda aynı etiket
+const ARKA_PLAN_METIN := "arka planda komut çalışıyor"   # dil: yok (kaynak; çizimde Yazi.arka_plan())
+static func arka_plan() -> String:
+	return Dil.t(ARKA_PLAN_METIN)

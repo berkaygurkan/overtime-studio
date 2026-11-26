@@ -22,8 +22,8 @@ const SECILI := Color("e8c46a")
 const HOVER := Color("e4d9bd")
 const CIZGI := Color("c9bfa6")
 const TEMA_AD := {
-	"bilardo": "Bilardo", "pelus": "Peluş", "tezgah": "Tezgah", "takvim": "Takvim", "plaza": "Plaza",
-	"disli": "Dişli", "atari": "Atari", "monitor": "Monitör", "telefon": "Telefon", "tahta": "Tahta",
+	"bilardo": "Bilardo", "pelus": "Peluş", "tezgah": "Tezgah", "takvim": "Takvim", "plaza": "Plaza",   # dil: yok (kullanımda Dil.t)
+	"disli": "Dişli", "atari": "Atari", "monitor": "Monitör", "telefon": "Telefon", "tahta": "Tahta",   # dil: yok (kullanımda Dil.t)
 }
 const TEMA_RENK := {
 	"bilardo": Color("2f8f5b"), "pelus": Color("f2a7c3"), "tezgah": Color("c98a4b"), "takvim": Color("e8e1cf"), "plaza": Color("5d6f8c"),
@@ -34,7 +34,7 @@ var app: Node = null
 var kat: Dictionary = {}
 var kay := Kaydirici.new()
 var hover := ""
-var test_dosya := ""                 ## test: "Dosya seç…" bu yolu uygular (diyalog açılmaz)
+var test_dosya := ""                 ## test: "Dosya seç…" bu yolu uygular (diyalog açılmaz) # dil: yok (yorum)
 var _ic: Control
 var _hedefler: Array = []
 
@@ -151,8 +151,8 @@ func _dosya_sec() -> void:
 		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		return
-	DisplayServer.file_dialog_show("Logo seç", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
-		PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.svg;Görseller"]), _dosya_secildi)
+	DisplayServer.file_dialog_show(Dil.t("Logo seç"), "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
+		PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.svg;" + Dil.t("Görseller")]), _dosya_secildi)
 
 func _dosya_secildi(durum: bool, yollar: PackedStringArray, _filtre: int) -> void:
 	if durum and yollar.size() > 0:
@@ -187,18 +187,18 @@ func _tema_secili() -> String:
 
 # ---------------------------------------------------------------- çizim
 func _draw() -> void:
-	Yazi.plaka(self, "Ofisini düzenle · " + _ad(), Vector2(96, 10), 15, Color("ffd24a"), Yazi.KOYU, Vector2(10, 3), 8.0, 310.0, Color(1, 1, 1, 0.5))
-	Yazi.plaka(self, "Değişiklikler anında ofise uygulanır", Vector2(96, 34), 12, Color("c9d2ea"), Yazi.KOYU, Vector2(8, 1), 6.0, 300.0)
+	Yazi.plaka(self, Dil.t("Ofisini düzenle · %s") % _ad(), Vector2(96, 10), 15, Color("ffd24a"), Yazi.KOYU, Vector2(10, 3), 8.0, 310.0, Color(1, 1, 1, 0.5))
+	Yazi.plaka(self, Dil.t("Değişiklikler anında ofise uygulanır"), Vector2(96, 34), 12, Color("c9d2ea"), Yazi.KOYU, Vector2(8, 1), 6.0, 300.0)
 	Yazi.kutu(self, Rect2(KART.position + Vector2(3, 5), KART.size), Color(0, 0, 0, 0.35), 12.0)
 	Yazi.kutu(self, KART, KAGIT, 12.0, YAZI, 2.0)
 	var gh: bool = hover == "geri" or (app != null and "_dugme_hover" in app and String(app._dugme_hover) == "geri")
 	Yazi.kutu(self, GERI_R, Yazi.KOYU, 8.0, Color("9fb4ff") if gh else Color(1, 1, 1, 0.25), 1.5)
 	Yazi.ikon(self, "geri", GERI_R.position + Vector2(15, 15), 6.0, Color("cfe0ff"))
-	Yazi.yaz(self, "Geri", GERI_R.position + Vector2(26, 5), 14, Color.WHITE, Yazi.KOYU)
+	Yazi.yaz(self, Dil.t("Geri"), GERI_R.position + Vector2(26, 5), 14, Color.WHITE, Yazi.KOYU)
 	var bh := hover == "bitti"
 	var bbg := Color("ffe27a") if bh else Color("ffd23f")
 	Yazi.kutu(self, BITTI_R, bbg, 8.0, YAZI, 1.5)
-	Yazi.yaz_orta(self, "Bitti", BITTI_R.get_center(), 14, Yazi.MUREKKEP, bbg)
+	Yazi.yaz_orta(self, Dil.t("Bitti"), BITTI_R.get_center(), 14, Yazi.MUREKKEP, bbg)
 
 func _hedef_ekle(r: Rect2, kim: String) -> void:
 	var rr := Rect2(r.position + _ic.position, r.size)
@@ -237,16 +237,16 @@ func _ic_ciz() -> void:
 	var y := 6.0 - kay.ofs
 	var ad := _ad()
 	if ad == "":
-		Yazi.yaz(c, "Düzenlenecek kat seçilmedi.", Vector2(x, y), 14, YAZI, KAGIT)
+		Yazi.yaz(c, Dil.t("Düzenlenecek kat seçilmedi."), Vector2(x, y), 14, YAZI, KAGIT)
 		return
 	# --- Ad
-	y = _baslik(c, "AD", x, y, bw)
+	y = _baslik(c, Dil.t("AD"), x, y, bw)
 	var bwid := 112.0
 	Yazi.yaz(c, ad, Vector2(x, y + (36.0 - Yazi.yuk(16)) * 0.5), 16, YAZI, KAGIT, bw - bwid - 12.0)
-	_dugme(c, Rect2(x + bw - bwid, y, bwid, 36), "Değiştir…", "ad", false)
+	_dugme(c, Rect2(x + bw - bwid, y, bwid, 36), Dil.t("Değiştir…"), "ad", false)
 	y += 36.0 + 14.0
 	# --- Renk
-	y = _baslik(c, "RENK", x, y, bw)
+	y = _baslik(c, Dil.t("RENK"), x, y, bw)
 	var secili := _renk_idx()
 	var oto_renk := Yazi.sirket_renk(ad)
 	var n: int = Yazi.SIRKET_PALET.size()
@@ -261,35 +261,35 @@ func _ic_ciz() -> void:
 			Yazi.ikon(c, "tik", r.get_center(), 8.0, Color.WHITE if Yazi.oran(rk, Color.WHITE) >= Yazi.oran(rk, Color.BLACK) else Color.BLACK)
 		_hedef_ekle(r, "renk:%d" % i)
 	y += kare + 8.0
-	_dugme(c, Rect2(x, y, bw, 32), "Otomatik", "renk_oto", secili < 0, oto_renk if secili < 0 else Color(0, 0, 0, 0))
+	_dugme(c, Rect2(x, y, bw, 32), Dil.t("Otomatik"), "renk_oto", secili < 0, oto_renk if secili < 0 else Color(0, 0, 0, 0))
 	y += 32.0 + 14.0
 	# --- Logo
-	y = _baslik(c, "LOGO", x, y, bw)
+	y = _baslik(c, Dil.t("LOGO"), x, y, bw)
 	var lg: Dictionary = Logo.sirket_logo(ad, _klasor(), Yazi.sirket_renk(ad))
 	var pr := Rect2(x, y, 96, 96)
 	Yazi.kutu(c, pr.grow(4.0), Color("2a3358"), 8.0, YAZI, 2.0)
 	c.draw_texture_rect(lg["tex"], pr, false)
-	var cap := "8-bit rozet" if String(lg["tur"]) == "rozet" else "8-bit proje logosu"
+	var cap := Dil.t("8-bit rozet") if String(lg["tur"]) == "rozet" else Dil.t("8-bit proje logosu")
 	Yazi.yaz(c, cap, Vector2(x, y + 96.0 + 8.0), 11, SOLUK, KAGIT, 110.0)
 	var ox := x + 112.0
 	var ow := bw - 112.0
 	var mod := _logo_mod()
-	_dugme(c, Rect2(ox, y, ow, 34), "Otomatik (proje logosu)", "logo_oto", mod == "oto")
-	_dugme(c, Rect2(ox, y + 40, ow, 34), "Baş harf rozeti", "logo_rozet", mod == "rozet")
+	_dugme(c, Rect2(ox, y, ow, 34), Dil.t("Otomatik (proje logosu)"), "logo_oto", mod == "oto")
+	_dugme(c, Rect2(ox, y + 40, ow, 34), Dil.t("Baş harf rozeti"), "logo_rozet", mod == "rozet")
 	var yol := _logo_yol()
-	_dugme(c, Rect2(ox, y + 80, ow, 40), "Dosya seç…", "logo_dosya", mod == "dosya", Color(0, 0, 0, 0), yol.get_file() if mod == "dosya" else "png · jpg · webp · svg")
+	_dugme(c, Rect2(ox, y + 80, ow, 40), Dil.t("Dosya seç…"), "logo_dosya", mod == "dosya", Color(0, 0, 0, 0), yol.get_file() if mod == "dosya" else "png · jpg · webp · svg")
 	y += 96.0 + 8.0 + Yazi.yuk(11) + 14.0
 	# --- Maket teması
-	y = _baslik(c, "MAKET TEMASI", x, y, bw)
+	y = _baslik(c, Dil.t("MAKET TEMASI"), x, y, bw)
 	var tsec := _tema_secili()
 	var cur_tema := MaketTema.sec(ad, _klasor())
-	_dugme(c, Rect2(x, y, bw, 38), "Otomatik", "tema_oto", tsec == "", Color(0, 0, 0, 0), "şu an: " + String(TEMA_AD.get(cur_tema, cur_tema)))
+	_dugme(c, Rect2(x, y, bw, 38), Dil.t("Otomatik"), "tema_oto", tsec == "", Color(0, 0, 0, 0), Dil.t("şu an: %s") % Dil.t(String(TEMA_AD.get(cur_tema, cur_tema))))
 	y += 38.0 + 6.0
 	var cw := (bw - 6.0) / 2.0
 	for i in MaketTema.TEMALAR.size():
 		var t: String = MaketTema.TEMALAR[i]
 		var r := Rect2(x + (i % 2) * (cw + 6.0), y + (i / 2) * 38.0, cw, 32)
-		_dugme(c, r, String(TEMA_AD.get(t, t)), "tema:" + t, tsec == t, TEMA_RENK.get(t, Color("999999")))
+		_dugme(c, r, Dil.t(String(TEMA_AD.get(t, t))), "tema:" + t, tsec == t, TEMA_RENK.get(t, Color("999999")))
 	y += ((MaketTema.TEMALAR.size() + 1) / 2) * 38.0 + 8.0
 	# --- kaydırma
 	var toplam := y + kay.ofs

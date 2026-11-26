@@ -5,8 +5,8 @@ extends RefCounted
 
 const TEMALAR := ["bilardo", "pelus", "tezgah", "takvim", "plaza", "disli", "atari", "monitor", "telefon", "tahta"]
 const VARSAYILAN := {
-	"Chalk & Felt": "bilardo", "Fluff Frenzy": "pelus", "MagicSell": "tezgah", "Uğrak": "takvim", "Overtime Studio": "plaza",
-	"Makine": "disli", "Başka": "monitor", "Serbest Masa": "monitor", "Ortak Ofis": "tahta",
+	"Chalk & Felt": "bilardo", "Fluff Frenzy": "pelus", "MagicSell": "tezgah", "Uğrak": "takvim", "Overtime Studio": "plaza",   # dil: yok
+	"Makine": "disli", "Başka": "monitor", "Serbest Masa": "monitor", "Ortak Ofis": "tahta",   # dil: yok
 }
 
 static var ayar: Dictionary = {}        ## şirket -> tema (res://ayarlar.json + kullanıcı ayarı)

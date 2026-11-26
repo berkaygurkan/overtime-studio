@@ -12,18 +12,19 @@ var _alt_bildir: PopupMenu
 var _alt_konum: PopupMenu
 var _alt_esik: PopupMenu             ## v8: Mesai eşiği 5 / 10 / 15 dk
 var _alt_gorunum: PopupMenu          ## v9a: Plaza görünümü kesit / kapalı / karma
+var _alt_dil: PopupMenu              ## v10: Language / Dil (English, Türkçe)
 
 const MOD_ID := {"plaza": 0, "serit": 1, "bildirim": 2}
 const DUZEY := ["dusuk", "orta", "yuksek"]
-const DUZEY_AD := ["Düşük", "Orta", "Yüksek"]
+const DUZEY_AD := ["Düşük", "Orta", "Yüksek"]   # dil: yok (kullanımda Dil.t)
 const TURLER := ["bekliyor", "bitti", "isci_bitti", "takildi", "gun_sonu", "rekor"]
-const TUR_AD := ["Seni bekliyor", "Oturum bitti", "İşçi bitti", "İşçi takıldı", "Gün sonu özeti", "Rekor (yeni eşzamanlı rekor)"]
+const TUR_AD := ["Seni bekliyor", "Oturum bitti", "İşçi bitti", "İşçi takıldı", "Gün sonu özeti", "Rekor (yeni eşzamanlı rekor)"]   # dil: yok (kullanımda Dil.t)
 const GORUNUM := ["kesit", "kapali"]
-const GORUNUM_AD := ["Kesit (açık katlar)", "Kapalı bina (üstüne gelince açılır)"]
+const GORUNUM_AD := ["Kesit (açık katlar)", "Kapalı bina (üstüne gelince açılır)"]   # dil: yok (kullanımda Dil.t)
 const ESIK_SN := [300, 600, 900]
-const ESIK_AD := ["5 dk", "10 dk", "15 dk"]
+const ESIK_AD := ["5 dk", "10 dk", "15 dk"]   # dil: yok (kullanımda Dil.t)
 const KONUMLAR := ["sag_ust", "sol_ust", "sag_alt", "sol_alt"]
-const KONUM_AD := ["Sağ üst", "Sol üst", "Sağ alt", "Sol alt"]
+const KONUM_AD := ["Sağ üst", "Sol üst", "Sağ alt", "Sol alt"]   # dil: yok (kullanımda Dil.t)
 
 func _ready() -> void:
 	menu = PopupMenu.new()
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_alt_konum = _alt("KartKonum")
 	_alt_esik = _alt("MesaiEsigi")
 	_alt_gorunum = _alt("PlazaGorunumu")
+	_alt_dil = _alt("Dil")
 	add_child(menu)
 	menu.id_pressed.connect(_secildi)
 	_alt_ses.id_pressed.connect(_secildi)
@@ -43,10 +45,11 @@ func _ready() -> void:
 	_alt_konum.id_pressed.connect(_secildi)
 	_alt_esik.id_pressed.connect(_secildi)
 	_alt_gorunum.id_pressed.connect(_secildi)
+	_alt_dil.id_pressed.connect(_secildi)
 	if DisplayServer.get_name() != "headless":
 		simge = StatusIndicator.new()
 		simge.icon = simge_dokusu()
-		simge.tooltip = "Overtime — sol tık: plazaya dön, sağ tık: menü"
+		simge.tooltip = Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
 		simge.visible = true
 		simge.pressed.connect(tikla)
 		add_child(simge)
@@ -108,43 +111,55 @@ func _doldur() -> void:
 	_alt_konum.clear()
 	_alt_esik.clear()
 	_alt_gorunum.clear()
-	menu.add_radio_check_item("Plaza", 0)
-	menu.add_radio_check_item("Şerit", 1)
-	menu.add_radio_check_item("Yalnız bildirim", 2)
+	_alt_dil.clear()
+	menu.add_radio_check_item(Dil.t("Plaza"), 0)
+	menu.add_radio_check_item(Dil.t("Şerit"), 1)
+	menu.add_radio_check_item(Dil.t("Yalnız bildirim"), 2)
 	menu.set_item_checked(MOD_ID.get(app.mod, 0), true)
-	menu.add_item("Puantaj panosu (Mesai Defteri)", 5)
+	menu.add_item(Dil.t("Puantaj panosu (Mesai Defteri)"), 5)
 	for i in GORUNUM.size():
-		_alt_gorunum.add_radio_check_item(GORUNUM_AD[i], 70 + i)
+		_alt_gorunum.add_radio_check_item(Dil.t(GORUNUM_AD[i]), 70 + i)
 		_alt_gorunum.set_item_checked(i, app.plaza_gorunum == GORUNUM[i])
-	menu.add_submenu_node_item("Plaza görünümü", _alt_gorunum)
+	menu.add_submenu_node_item(Dil.t("Plaza görünümü"), _alt_gorunum)
 	menu.add_separator()
-	menu.add_check_item("Ses açık", 10)
+	menu.add_check_item(Dil.t("Ses açık"), 10)
 	menu.set_item_checked(menu.get_item_index(10), bool(app.ses_acik))
 	for i in 3:
-		_alt_ses.add_radio_check_item(DUZEY_AD[i], 30 + i)
+		_alt_ses.add_radio_check_item(Dil.t(DUZEY_AD[i]), 30 + i)
 		_alt_ses.set_item_checked(i, app.ses_duzey == DUZEY[i])
-	menu.add_submenu_node_item("Ses düzeyi", _alt_ses)
+	menu.add_submenu_node_item(Dil.t("Ses düzeyi"), _alt_ses)
 	for i in TURLER.size():
-		_alt_bildir.add_check_item(TUR_AD[i], 40 + i)
+		_alt_bildir.add_check_item(Dil.t(TUR_AD[i]), 40 + i)
 		_alt_bildir.set_item_checked(i, bool(app.bildir.get(TURLER[i], false)))
-	menu.add_submenu_node_item("Bildirimler", _alt_bildir)
+	menu.add_submenu_node_item(Dil.t("Bildirimler"), _alt_bildir)
 	for i in 4:
-		_alt_konum.add_radio_check_item(KONUM_AD[i], 50 + i)
+		_alt_konum.add_radio_check_item(Dil.t(KONUM_AD[i]), 50 + i)
 		_alt_konum.set_item_checked(i, app.kart_konum == KONUMLAR[i])
-	menu.add_submenu_node_item("Kart konumu", _alt_konum)
+	menu.add_submenu_node_item(Dil.t("Kart konumu"), _alt_konum)
 	for i in ESIK_SN.size():
-		_alt_esik.add_radio_check_item(ESIK_AD[i], 60 + i)
+		_alt_esik.add_radio_check_item(Dil.t(ESIK_AD[i]), 60 + i)
 		_alt_esik.set_item_checked(i, int(app.mesai_esik_sn) == int(ESIK_SN[i]))
-	menu.add_submenu_node_item("Mesai eşiği", _alt_esik)
-	menu.add_check_item("Hep üstte (plaza)", 20)
+	menu.add_submenu_node_item(Dil.t("Mesai eşiği"), _alt_esik)
+	menu.add_check_item(Dil.t("Hep üstte (plaza)"), 20)
 	menu.set_item_checked(menu.get_item_index(20), bool(app.hep_ustte))
 	if not PlatformYol.mac():   # macOS: Dock gizleme Info.plist LSUIElement ile; oyun profili yardımcısı yalnız Windows
-		menu.add_check_item("Görev çubuğunda göster", 21)
+		menu.add_check_item(Dil.t("Görev çubuğunda göster"), 21)
 		menu.set_item_checked(menu.get_item_index(21), not bool(app.gorev_cubugunda_gizle))
-		menu.add_check_item("Tam ekranda yalnız bildirim (oyun/film)", 22)
+		menu.add_check_item(Dil.t("Tam ekranda yalnız bildirim (oyun/film)"), 22)
 		menu.set_item_checked(menu.get_item_index(22), bool(app.oyun_profili_acik))
+	var dk := "en" if Dil.en_mi() else "tr"
+	_alt_dil.add_radio_check_item("English", 80)
+	_alt_dil.set_item_checked(0, dk == "en")
+	_alt_dil.add_radio_check_item("Türkçe", 81)   # dil: yok
+	_alt_dil.set_item_checked(1, dk == "tr")
+	menu.add_submenu_node_item("Language / Dil", _alt_dil)
 	menu.add_separator()
-	menu.add_item("Çıkış", 99)
+	menu.add_item(Dil.t("Çıkış"), 99)
+
+## v10: dil değişince tepsi ipucu yeniden yazılır (menü her açılışta _doldur ile zaten yeniden kurulur: önbellek yok).
+func dil_yenile() -> void:
+	if simge != null:
+		simge.tooltip = Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
 
 ## pos: ekran koordinatı (tepsi tıklaması).
 func menu_goster(pos: Vector2i) -> void:
@@ -177,6 +192,8 @@ func _calistir(id: int) -> void:
 		10: app.ses_ayarla(not app.ses_acik, app.ses_duzey)
 		20: app.hep_ustte_ayarla(not app.hep_ustte)
 		99: app.kapat()
+		80: app.dil_ayarla("en")
+		81: app.dil_ayarla("tr")
 		_:
 			if id >= 30 and id < 33:
 				app.ses_ayarla(true, DUZEY[id - 30])

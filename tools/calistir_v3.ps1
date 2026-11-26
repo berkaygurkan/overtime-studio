@@ -7,7 +7,7 @@ $proje = Split-Path -Parent $PSScriptRoot
 $kopya = Hazirla-TestKopyasi
 $env:OFIS_TEST = "1"
 Remove-Item Env:OFIS_ILK_KAT -ErrorAction SilentlyContinue
-if ($Ornek -eq 1) { $env:OFIS_ORNEK = "1" } else { Remove-Item Env:OFIS_ORNEK -ErrorAction SilentlyContinue }
+if ($Ornek -eq 2) { $env:OFIS_ORNEK = "en" } elseif ($Ornek -eq 1) { $env:OFIS_ORNEK = "1" } else { Remove-Item Env:OFIS_ORNEK -ErrorAction SilentlyContinue }
 $log = Join-Path $kopya "shots\son_calisma.log"
 # Ayrı, görünmez masaüstünde başlat: pencere kullanıcının ekranına hiç çıkmaz, odak çalmaz.
 . "$PSScriptRoot\gizli_masaustu.ps1"

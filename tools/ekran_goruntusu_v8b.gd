@@ -237,6 +237,7 @@ func _bolum_plaza() -> void:
 	_not("m2 kat anahtarı", key)
 	_kontrol("plaza: m2 bir kata bağlı (Fluff Frenzy)", key != "")
 	# --- bekliyor olayı: kart yok, ses var
+	app.ses_acik = true   # başka bir testin ayar dosyasına bıraktığı "ses":false bu testi bozmasın
 	_saat(0)
 	var kart0: int = app._bildirim.kart_say
 	var ses0: int = app._bildirim.ses_say

@@ -12,8 +12,8 @@ const YAZI := Color("2a2433")
 const SOLUK := Color("5a4a6a")
 const KAGIT := Color("f6f0e1")
 const KAGIT2 := Color("ece3cd")
-const BOSVER_R := Rect2(212, 168, 190, 24)   ## bekleyen oturum için "Boşver" düğmesi (sekmenin sağı)
-const MESAJ_SATIR := 14                ## v9.4: "Claude'un son mesajı" en çok bu kadar satır (kalanı Kaydirici ile zaten kayar)
+const BOSVER_R := Rect2(212, 168, 190, 24)   ## bekleyen oturum için "Boşver" düğmesi (sekmenin sağı)   # dil: yok
+const MESAJ_SATIR := 14                ## v9.4: "Claude'un son mesajı" en çok bu kadar satır (kalanı Kaydirici ile zaten kayar)   # dil: yok
 
 var m: Dictionary = {}
 var now := 0.0
@@ -92,10 +92,16 @@ func _hedef_ekle(r: Rect2, h: Dictionary) -> void:
 static func fmt_dur(sec: float) -> String:
 	var s := int(maxf(sec, 0.0))
 	if s < 60:
-		return "%d sn" % s
+		return Dil.t("%d sn") % s
 	if s < 3600:
-		return "%d dk" % (s / 60)
-	return "%d sa %d dk" % [s / 3600, (s % 3600) / 60]
+		return Dil.t("%d dk") % (s / 60)
+	return Dil.t("%d sa %d dk") % [s / 3600, (s % 3600) / 60]
+
+## "3 çalışıyor · 2 işçi" özeti (tekil için ayrı kalıp: "1 worker").
+static func isci_ozet(calisan: int, isci: int) -> String:
+	if isci == 1:
+		return Dil.t("%d çalışıyor · 1 işçi") % calisan
+	return Dil.t("%d çalışıyor · %d işçi") % [calisan, isci]
 
 ## Sayıların tek tanımı: oturum = arşivde olmayan müdür; çalışıyor = çalışan/izleyen müdür + çalışan işçi; işçi = toplam işçi.
 static func kat_sayilari(f: Dictionary) -> Dictionary:
@@ -128,13 +134,13 @@ func _draw() -> void:
 	Yazi.kutu(self, sekme, Color("e8c46a"), 8.0, YAZI, 2.0)
 	Yazi.kutu(self, KART, KAGIT, 12.0, YAZI, 2.0)
 	Yazi.kutu(self, Rect2(sekme.position + Vector2(2, 14), Vector2(sekme.size.x - 4, 12)), Color("e8c46a"), 0.0)
-	Yazi.yaz(self, "OTURUM DOSYASI", sekme.position + Vector2(10, 3), 12, YAZI, Color("e8c46a"))
+	Yazi.yaz(self, Dil.t("OTURUM DOSYASI"), sekme.position + Vector2(10, 3), 12, YAZI, Color("e8c46a"))
 	if bosver_aktif():
 		var hv := hover == "bosver"
 		var bg := Color("34406a") if hv else Yazi.KOYU
 		Yazi.kutu(self, BOSVER_R, bg, 8.0, Color("ffd23f"), 1.5)
 		Yazi.ikon(self, "x", BOSVER_R.position + Vector2(14, 12), 4.2, Color("ffd23f"))
-		Yazi.yaz(self, "Boşver (cevap gerekmiyor)", BOSVER_R.position + Vector2(27, 3), 12, Color.WHITE, bg, BOSVER_R.size.x - 32.0)
+		Yazi.yaz(self, Dil.t("Boşver (cevap gerekmiyor)"), BOSVER_R.position + Vector2(27, 3), 12, Color.WHITE, bg, BOSVER_R.size.x - 32.0)
 
 func _ic_ciz() -> void:
 	if m.is_empty():
@@ -148,7 +154,7 @@ func _ic_ciz() -> void:
 	var st: String = m.get("state", "idle")
 	var mad := String(m.get("ad", ""))
 	if mad != "":
-		var kl := "Kariyer ›"
+		var kl := Dil.t("Kariyer ›")
 		var klw := Yazi.olc(kl, 12) + 16.0
 		var kr := Rect2(x + bw - klw, y - 2.0, klw, Yazi.yuk(12) + 4.0)
 		var khv := hover == "kariyer_link"
@@ -156,17 +162,17 @@ func _ic_ciz() -> void:
 		Yazi.kutu(c, kr, kbg, 7.0, Color("ffd24a"), 1.5)
 		Yazi.yaz(c, kl, kr.position + Vector2(8, 2), 12, Color.WHITE, kbg)
 		_hedef_ekle(kr, {"tip": "kariyer_link", "ad": mad, "tur": "mudur", "kimlik": "kariyer_link"})
-		Yazi.yaz(c, "%s · %s" % [mad, String(m.get("rol", "Müdür"))], Vector2(x, y), 13, Color("8a5a00"), KAGIT, bw - klw - 8.0)
+		Yazi.yaz(c, "%s · %s" % [mad, String(m.get("rol", Dil.t("Müdür")))], Vector2(x, y), 13, Color("8a5a00"), KAGIT, bw - klw - 8.0)
 		y += Yazi.yuk(13) + 3.0
 	var ana := String(m.get("guncel_is", ""))
 	if ana == "":
-		ana = String(m.get("title", "(adsız)"))
+		ana = String(m.get("title", Dil.t("(adsız)")))
 	for l in Yazi.sar(Yazi.duz(ana), 17, bw, 3):
 		Yazi.yaz(c, String(l), Vector2(x, y), 17, YAZI, KAGIT)
 		y += Yazi.yuk(17) + 1.0
 	var bas_t := Yazi.duz(String(m.get("title", "")))
 	if bas_t != "" and bas_t != Yazi.duz(ana):
-		Yazi.yaz(c, "Sohbet başlığı: " + bas_t, Vector2(x, y), 11, SOLUK, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("Sohbet başlığı: ") + bas_t, Vector2(x, y), 11, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(11) + 2.0
 	y += 6.0
 	var yas := Bekleme.yas_sn(m)
@@ -176,7 +182,7 @@ func _ic_ciz() -> void:
 	else:
 		chip = Yazi.cip(c, st, Vector2(x, y), 13)
 	var la := float(m.get("last_active", now))
-	Yazi.yaz(c, "son hareket %s önce" % fmt_dur(now - la), Vector2(x + chip.size.x + 10.0, y + 3.0), 12, SOLUK, KAGIT, bw - chip.size.x - 10.0)
+	Yazi.yaz(c, Dil.t("son hareket %s önce") % fmt_dur(now - la), Vector2(x + chip.size.x + 10.0, y + 3.0), 12, SOLUK, KAGIT, bw - chip.size.x - 10.0)
 	y += chip.size.y + 10.0
 	y = _baglam_arka(c, x, y, bw)
 	if st == "waiting":
@@ -191,7 +197,7 @@ func _ic_ciz() -> void:
 		y += 8.0
 	var plan: Array = m.get("plan", [])
 	if plan.size() > 0:
-		y = _baslik(c, "PLAN  %d/%d" % [int(m.get("plan_done", 0)), int(m.get("plan_total", plan.size()))], x, y, bw)
+		y = _baslik(c, Dil.t("PLAN  %d/%d") % [int(m.get("plan_done", 0)), int(m.get("plan_total", plan.size()))], x, y, bw)
 		for p in plan:
 			var ps: String = p.get("status", "pending")
 			var col := YAZI
@@ -213,7 +219,7 @@ func _ic_ciz() -> void:
 	if txt == "":
 		txt = String(m.get("last_text", ""))
 	if txt != "":
-		y = _baslik(c, "CLAUDE'UN SON MESAJI", x, y, bw)
+		y = _baslik(c, Dil.t("CLAUDE'UN SON MESAJI"), x, y, bw)
 		var kalan := MESAJ_SATIR
 		var ham_satir := Yazi.duz_satirli(txt).split("\n")
 		for hi in ham_satir.size():
@@ -243,9 +249,9 @@ func _ic_ciz() -> void:
 				kalan -= 1
 		y += 10.0
 	var ws: Array = m.get("workers", [])
-	y = _baslik(c, "İŞÇİLER · %d" % ws.size(), x, y, bw)
+	y = _baslik(c, Dil.t("İŞÇİLER · %d") % ws.size(), x, y, bw)
 	if ws.is_empty():
-		Yazi.yaz(c, "Bu oturumun işçisi yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Bu oturumun işçisi yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	for w in ws:
 		y = _isci_karti(c, w, x, y, bw)
@@ -259,7 +265,7 @@ func _ic_ciz() -> void:
 ## v10a: arka plan komutu etiketi + bağlam halkası/cümlesi (müdür başlığında). Alanlar yoksa hiçbir şey çizilmez, y değişmez.
 func _baglam_arka(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	if bool(m.get("arka_plan", false)):
-		var pr := Yazi.plaka(c, Yazi.ARKA_PLAN_METIN, Vector2(x, y), 12, Color("dfe6ff"), Color("2e3a5e"), Vector2(8, 2), 8.0, bw, Color("6f86c8"))
+		var pr := Yazi.plaka(c, Yazi.arka_plan(), Vector2(x, y), 12, Color("dfe6ff"), Color("2e3a5e"), Vector2(8, 2), 8.0, bw, Color("6f86c8"))
 		y += pr.size.y + 6.0
 	var b: Dictionary = m.get("baglam", {})
 	if not b.is_empty():
@@ -279,7 +285,7 @@ func _baglam_arka(c: CanvasItem, x: float, y: float, bw: float) -> float:
 ## v9.3: bekleyen oturumun kararı, özet hâlinde: soru (başlıkta yoksa, en çok 2 satır) + seçenek çipleri + tek cümle bağlam.
 static func secenek_temiz(s: String) -> String:
 	var t := Yazi.duz(s).strip_edges()
-	for ek in [" (Recommended)", " (recommended)", " (Önerilen)", " (önerilen)"]:
+	for ek in [" (Recommended)", " (recommended)", " (Önerilen)", " (önerilen)"]:   # dil: yok (Claude seçenek ekleri)
 		t = t.trim_suffix(ek)
 	return t
 
@@ -313,7 +319,7 @@ func _karar_kutusu(c: CanvasItem, x: float, y: float, bw: float, ana: String) ->
 	var kutu := Rect2(x, y, bw, h)
 	Yazi.kutu(c, kutu, Color("fff1cc"), 9.0, Color("f5b83d"), 2.0)
 	var yy := y + 8.0
-	Yazi.yaz(c, "SENİN KARARIN", Vector2(ic_x, yy), 11, Color("8a5a00"), Color("fff1cc"))
+	Yazi.yaz(c, Dil.t("SENİN KARARIN"), Vector2(ic_x, yy), 11, Color("8a5a00"), Color("fff1cc"))
 	yy += Yazi.yuk(11) + 4.0
 	for l in satirlar:
 		Yazi.yaz(c, String(l), Vector2(ic_x, yy), 13, YAZI, Color("fff1cc"))
@@ -396,7 +402,7 @@ func _isci_karti(c: CanvasItem, w: Dictionary, x: float, y: float, bw: float) ->
 	var dur := (now - started) if st == "working" else (float(w.get("last_active", now)) - started)
 	var lt := Serit.arac_fiil(String(w.get("last_tool", "")), String(w.get("type", "")))
 	# v9.5: son araç fiili ("çalışıyor", "dosya okuyor"…) yalnız ÇALIŞAN işçide; biten/yanıtsız işçide "Bitti" hapıyla çelişmesin
-	var alt := "%s · %d araç" % [fmt_dur(dur), int(w.get("tool_count", 0))]
+	var alt := Dil.t("%s · %d araç") % [fmt_dur(dur), int(w.get("tool_count", 0))]
 	if st == "working" and lt != "":
 		alt += " · " + lt
 	Yazi.yaz(c, alt, Vector2(cx, y + h - 20), 11, SOLUK, KAGIT2, metin_w)
@@ -409,7 +415,7 @@ func _claude_dugmeleri(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	var h := Yazi.yuk(12) + 10.0
 	var w1 := floorf((bw - 8.0) * 0.64)
 	var rs := [Rect2(x, y, w1, h), Rect2(x + w1 + 8.0, y, bw - w1 - 8.0, h)]
-	var ets := ["✎ Claude'a cevap yaz…", "↗ Oturumu aç"]
+	var ets := [Dil.t("✎ Claude'a cevap yaz…"), Dil.t("↗ Oturumu aç")]
 	var kms := ["cevap_yaz", "oturum_ac"]
 	for i in 2:
 		var r: Rect2 = rs[i]
@@ -425,6 +431,6 @@ func _claude_dugmeleri(c: CanvasItem, x: float, y: float, bw: float) -> float:
 			Yazi.yaz(c, String(ets[i]), r.position + Vector2(10, 5), 12, Color(0.35, 0.29, 0.42, 0.75), KAGIT, r.size.x - 14.0)
 	y += h + 4.0
 	if not var_:
-		Yazi.yaz(c, "Bu oturum Claude uygulamasında bulunamadı", Vector2(x, y), 11, SOLUK, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("Bu oturum Claude uygulamasında bulunamadı"), Vector2(x, y), 11, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(11) + 4.0
 	return y + 6.0

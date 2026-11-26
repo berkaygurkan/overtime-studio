@@ -373,7 +373,7 @@ const FONT := {
 
 ## Türkçe harfler ASCII'ye katlanır (Ğ->G, Ü->U, Ş->S, İ->I, Ö->O, Ç->C).
 static func _katla(c: String) -> String:
-	return {"Ğ": "G", "Ü": "U", "Ş": "S", "İ": "I", "Ö": "O", "Ç": "C", "ğ": "G", "ü": "U", "ş": "S", "ı": "I", "ö": "O", "ç": "C", "i": "I"}.get(c, c.to_upper())
+	return {"Ğ": "G", "Ü": "U", "Ş": "S", "İ": "I", "Ö": "O", "Ç": "C", "ğ": "G", "ü": "U", "ş": "S", "ı": "I", "ö": "O", "ç": "C", "i": "I"}.get(c, c.to_upper())   # dil: yok
 
 
 ## Baş harfler (en çok 3): her sözcüğün ilk harfi, "&" kalır; tek sözcük ve içinde büyük harf varsa o harfler (MagicSell -> MS).
@@ -452,7 +452,7 @@ static func sirket_logo(sirket: String, klasor: String, renk: Color) -> Dictiona
 	if _mem.has(anahtar):
 		return _mem[anahtar]
 	var kaynak := String(_logolar.get(sirket, ""))
-	var zorla_rozet := kaynak == "rozet"   # v9.6: kullanıcı "baş harf rozeti" seçti
+	var zorla_rozet := kaynak == "rozet"   # v9.6: kullanıcı "baş harf rozeti" seçti   # dil: yok
 	var elle_kaynak := kaynak != "" and not zorla_rozet   # v9.6: kaynak kullanıcının seçtiği dosya (önbellekte işaretlenir)
 	if zorla_rozet:
 		kaynak = ""

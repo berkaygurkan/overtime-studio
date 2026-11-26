@@ -62,9 +62,19 @@ func _topla(cizimler: Array) -> void:
 	_kayit = Yazi.kayit.duplicate()
 
 func _yazi_icerir(parca: String) -> bool:
+	var adaylar: Array = [parca]
+	if Dil.en_mi():   # v10: İngilizce koşuda beklenen Türkçe metin çevrilir; kısmi parçalar için anahtar içeren sözlük girdisinin çevirisinin başı aranır (sarılmış satırlar)
+		var t := Dil.t(parca)
+		if t != parca:
+			adaylar = [t.substr(0, 18)]
+		else:
+			for k in Dil._en:
+				if String(k).find(parca) >= 0:
+					adaylar.append(String(Dil._en[k]).substr(0, 14))
 	for k in _kayit:
-		if String(k["m"]).find(parca) >= 0:
-			return true
+		for a in adaylar:
+			if String(k["m"]).find(String(a)) >= 0:
+				return true
 	return false
 
 func _dosya_temizle() -> void:
@@ -136,6 +146,7 @@ func _initialize() -> void:
 	await _bolum_duzenle_dugme()
 	await _bolum_renk_yeniden_kur()
 	await _bolum_bos_durum()
+	await _bolum_dil()
 	_dosya_temizle()
 	var kotu := 0
 	for s in sonuc:
@@ -230,11 +241,11 @@ func _bolum_kat_menu() -> void:
 	app.menu_ac(p)
 	var ad := _adlar()
 	_not("kat menüsü", ad)
-	_kontrol("kat menüsü: Kat adını değiştir…", "Kat adını değiştir…" in ad)
-	_kontrol("kat menüsü: Şunun altına al ›", "Şunun altına al  ›" in ad)
-	_kontrol("kat menüsü: Ofisini düzenle…", "Ofisini düzenle…" in ad)
-	_kontrol("kat menüsü: normal katta 'Ayrı kat yap' yok", not ("Ayrı kat yap" in ad))
-	_kontrol("kat menüsü: hâlâ ortak öğeler (Puantaj, Lejant, Kapat)", "Puantaj (Mesai Defteri)" in ad and "Lejant" in ad and "Kapat" in ad)
+	_kontrol("kat menüsü: Kat adını değiştir…", Dil.t("Kat adını değiştir…") in ad)
+	_kontrol("kat menüsü: Şunun altına al ›", Dil.t("Şunun altına al  ›") in ad)
+	_kontrol("kat menüsü: Ofisini düzenle…", Dil.t("Ofisini düzenle…") in ad)
+	_kontrol("kat menüsü: normal katta 'Ayrı kat yap' yok", not (Dil.t("Ayrı kat yap") in ad))
+	_kontrol("kat menüsü: hâlâ ortak öğeler (Puantaj, Lejant, Kapat)", Dil.t("Puantaj (Mesai Defteri)") in ad and Dil.t("Lejant") in ad and Dil.t("Kapat") in ad)
 	await _topla([app._ust])
 	_kontrol("menü yazıları çizildi (Kat adını değiştir…)", _yazi_icerir("Kat adını değiştir…"))
 	_kaydet_img("kat_menu")
@@ -242,21 +253,21 @@ func _bolum_kat_menu() -> void:
 	app._menu_calistir("altm")
 	var ad2 := _adlar()
 	_kontrol("alt menü açıldı (altina)", app._menu_alt == "altina")
-	_kontrol("alt menüde diğer katlar ve '‹ Ana menü' var", _kat_b_ad in ad2 and not (_kat_a_ad in ad2) and "‹ Ana menü" in ad2)
+	_kontrol("alt menüde diğer katlar ve '‹ Ana menü' var", _kat_b_ad in ad2 and not (_kat_a_ad in ad2) and Dil.t("‹ Ana menü") in ad2)
 	await _topla([app._ust])
 	_kaydet_img("kat_alt_menu")
-	_kontrol("alt menü: ilk satır gri başlık \"Hangi katın altına?\"", ad2[0] == "Hangi katın altına?" and bool(app._menu_ogeler[0].get("baslik", false)))
+	_kontrol("alt menü: ilk satır gri başlık \"Hangi katın altına?\"", ad2[0] == Dil.t("Hangi katın altına?") and bool(app._menu_ogeler[0].get("baslik", false)))
 	app.fare_tikla((app._menu_ogeler[0]["rect"] as Rect2).get_center(), MOUSE_BUTTON_LEFT)
 	_kontrol("başlık satırına tıklayınca menü kapanmıyor, alt menü aynı", app._menu_acik and app._menu_alt == "altina")
 	await _bolum_cok_kat()
 	app._menu_acik = false
 	# müdür olmayan yerde kat menüsünde Adını değiştir… çıkmaz (müdür bloğu çalışmaz)
-	_kontrol("kat menüsünde müdür 'Başka kata taşı' yok", not ("Başka kata taşı  ›" in ad))
+	_kontrol("kat menüsünde müdür 'Başka kata taşı' yok", not (Dil.t("Başka kata taşı  ›") in ad))
 	# ofis görünümünde boş yere sağ tık: Ofisini düzenle…
 	app.kat_ac(_kat_a)
 	await _gecis_bekle()
 	app.menu_ac(Vector2(210, 330))
-	_kontrol("ofiste sağ tık menüsünde Ofisini düzenle… var", "Ofisini düzenle…" in _adlar())
+	_kontrol("ofiste sağ tık menüsünde Ofisini düzenle… var", Dil.t("Ofisini düzenle…") in _adlar())
 	app._menu_acik = false
 	await _plaza_goster()
 
@@ -270,7 +281,7 @@ func _bolum_kat_ad() -> void:
 	var eski_key: String = app._kat_key
 	app.kat_ad_sor(_kat_a)
 	await _kare(3)
-	_kontrol("Kat adı penceresi açıldı (başlık Overtime · Kat adı)", app._metin_w != null and app._metin_w.title == "Overtime · Kat adı")
+	_kontrol("Kat adı penceresi açıldı (başlık Overtime · Kat adı)", app._metin_w != null and app._metin_w.title == Dil.t("Overtime · Kat adı"))
 	_kontrol("pencerede mevcut ad dolu", app._metin_le != null and app._metin_le.text == _kat_a_ad)
 	app._metin_kapat()
 	_kontrol("Esc/Vazgeç: pencere kapandı", app._metin_w == null)
@@ -347,7 +358,7 @@ func _bolum_altina() -> void:
 		if pn.x >= 0.0:
 			app.menu_ac(pn)
 			var ad := _adlar()
-			_kontrol("alt kat menüsünde 'Ayrı kat yap' var", "Ayrı kat yap" in ad)
+			_kontrol("alt kat menüsünde 'Ayrı kat yap' var", Dil.t("Ayrı kat yap") in ad)
 			app._menu_calistir("ayri")
 			await _kare(3)
 			var gr2: Dictionary = _dosya().get("gruplar", {})
@@ -402,11 +413,11 @@ func _bolum_tasi() -> void:
 	app.menu_ac(Vector2(210, 330))
 	var ad := _adlar()
 	_not("müdür menüsü", ad)
-	_kontrol("müdür menüsü: Adını değiştir… + Başka kata taşı ›", "Adını değiştir…" in ad and "Başka kata taşı  ›" in ad)
+	_kontrol("müdür menüsü: Adını değiştir… + Başka kata taşı ›", Dil.t("Adını değiştir…") in ad and Dil.t("Başka kata taşı  ›") in ad)
 	app._menu_calistir("tasim")
 	var ad2 := _adlar()
-	_kontrol("alt menü: diğer katlar + Yeni kat… + ‹ Ana menü", _menu_icerir(ad2, hedef) and "Yeni kat…" in ad2 and "‹ Ana menü" in ad2 and not (kat0 in ad2))
-	_kontrol("eşleme yokken 'Otomatik (eşlemeyi kaldır)' yok", not ("Otomatik (eşlemeyi kaldır)" in ad2))
+	_kontrol("alt menü: diğer katlar + Yeni kat… + ‹ Ana menü", _menu_icerir(ad2, hedef) and Dil.t("Yeni kat…") in ad2 and Dil.t("‹ Ana menü") in ad2 and not (kat0 in ad2))
+	_kontrol("eşleme yokken 'Otomatik (eşlemeyi kaldır)' yok", not (Dil.t("Otomatik (eşlemeyi kaldır)") in ad2))
 	await _topla([app._ust])
 	_kaydet_img("tasi_menu")
 	app._menu_acik = false
@@ -420,7 +431,7 @@ func _bolum_tasi() -> void:
 		_kontrol("detay yeni katla sürüyor (gorunum=detay)", app.gorunum == "detay" and app._kat_key_of(mid, "") == app._kat_key)
 	app.menu_ac(Vector2(210, 330))
 	app._menu_calistir("tasim")
-	_kontrol("eşleme varken 'Otomatik (eşlemeyi kaldır)' alt menüde", "Otomatik (eşlemeyi kaldır)" in _adlar())
+	_kontrol("eşleme varken 'Otomatik (eşlemeyi kaldır)' alt menüde", Dil.t("Otomatik (eşlemeyi kaldır)") in _adlar())
 	app._menu_acik = false   # gerçek tıklama menüyü kapatır
 	app._menu_calistir("tasi_oto")
 	await _bekle(0.6)
@@ -430,7 +441,7 @@ func _bolum_tasi() -> void:
 	# Yeni kat…
 	app.yeni_kat_sor(mid)
 	await _kare(3)
-	_kontrol("Yeni kat penceresi açıldı (Overtime · Yeni kat)", app._metin_w != null and app._metin_w.title == "Overtime · Yeni kat")
+	_kontrol("Yeni kat penceresi açıldı (Overtime · Yeni kat)", app._metin_w != null and app._metin_w.title == Dil.t("Overtime · Yeni kat"))
 	app.metin_onayla("Deneme Katı QY")
 	await _bekle(0.6)
 	os_d = _dosya().get("oturum_sirket", {})
@@ -562,15 +573,15 @@ func _bolum_bos_durum() -> void:
 	app._veri_uygula(bos.duplicate(true))
 	await _kare(3)
 	await _topla([app._plaza._ovr, app._ust])
-	_kontrol("boş durum: dost metin (Henüz Claude Code oturumu yok)", _yazi_icerir("Henüz Claude Code oturumu yok"))
-	_kontrol("boş durum: açıklama (Bir oturum açınca katın burada belirir)", _yazi_icerir("Bir oturum açınca katın burada belirir."))
+	_kontrol("boş durum: dost metin (Henüz Claude Code oturumu yok)", _yazi_icerir(Dil.t("Henüz Claude Code oturumu yok")))
+	_kontrol("boş durum: açıklama (Bir oturum açınca katın burada belirir)", _yazi_icerir(Dil.t("Bir oturum açınca katın burada belirir.")))
 	_kaydet_img("bos_durum")
 	var hata := {"now": Time.get_unix_time_from_system(), "floors": [], "error": "klasör yok: C:/yok/projects"}
 	app.veri_kaynagi = func() -> Dictionary: return hata.duplicate(true)
 	app._veri_uygula(hata.duplicate(true))
 	await _kare(3)
 	await _topla([app._plaza._ovr, app._ust])
-	_kontrol("klasör yok hatasında da aynı dost metin", _yazi_icerir("Henüz Claude Code oturumu yok"))
+	_kontrol("klasör yok hatasında da aynı dost metin", _yazi_icerir(Dil.t("Henüz Claude Code oturumu yok")))
 	_kontrol("klasör yok teknik hatası ekranda görünmez", not _yazi_icerir("klasör yok"))
 	_kaydet_img("bos_durum_klasor_yok")
 	var kotu_px := 0
@@ -616,7 +627,7 @@ func _bolum_cok_kat() -> void:
 	app.menu_ac(Vector2(210, 330), "tasi")
 	var ad := _adlar()
 	_kontrol("taşıma alt menüsü: başlık 'Hangi kata taşınsın?' + 'Başka kat… (adını yaz)' + Yeni kat… + ‹ Ana menü",
-			ad[0] == "Hangi kata taşınsın?" and "Başka kat… (adını yaz)" in ad and "Yeni kat…" in ad and "‹ Ana menü" in ad)
+			ad[0] == Dil.t("Hangi kata taşınsın?") and Dil.t("Başka kat… (adını yaz)") in ad and Dil.t("Yeni kat…") in ad and Dil.t("‹ Ana menü") in ad)
 	_kontrol("taşıma alt menüsü: en çok MENU_ALT_MAX kat adı", ad.size() <= app.MENU_ALT_MAX + 4)
 	var son: Rect2 = app._menu_ogeler[app._menu_ogeler.size() - 1]["rect"]
 	_kontrol("taşıma alt menüsü pencere içinde (alt %.0f ≤ 656)" % son.end.y, son.end.y <= 656.0)
@@ -651,8 +662,59 @@ func _bolum_cok_kat() -> void:
 	app._menu_hedefler = app._altina_adaylari(_kat_a)
 	app.menu_ac(Vector2(210, 330), "altina")
 	ad = _adlar()
-	_kontrol("altına al alt menüsü (20+ kat): başlık + 'Başka kat… (adını yaz)'", ad[0] == "Hangi katın altına?" and "Başka kat… (adını yaz)" in ad)
+	_kontrol("altına al alt menüsü (20+ kat): başlık + 'Başka kat… (adını yaz)'", ad[0] == Dil.t("Hangi katın altına?") and Dil.t("Başka kat… (adını yaz)") in ad)
 	app._menu_acik = false
 	app._veri = eski_veri
 	app._tara()
 	await _bekle(0.6)
+
+# ---------------------------------------------------------------- v10: dil değiştirme (sağ tık menüsü + tepsi menüsü; ayar dosyası; yeniden başlatmasız)
+func _tepsi_metin(id: int) -> String:
+	var m: PopupMenu = app._tepsi.menu
+	return m.get_item_text(m.get_item_index(id))
+
+func _bolum_dil() -> void:
+	print("== dil değiştirme")
+	await _plaza_goster()
+	var onceki := "en" if Dil.en_mi() else "tr"
+	app.menu_ac(Vector2(210, 330))
+	_kontrol("sağ tık menüsünde 'Language / Dil  ›' var", "Language / Dil  ›" in _adlar())
+	app._menu_calistir("dilm")
+	var ad := _adlar()
+	_kontrol("dil alt menüsü: başlık + English + Türkçe + ana menü dönüşü", ad.size() == 4 and ad[1] == "English" and ad[2] == "Türkçe")
+	var sec_idx := 1 if onceki == "en" else 2
+	_kontrol("dil alt menüsünde seçili dil işaretli (✓ kutusu)", bool(app._menu_ogeler[sec_idx].get("secili", false)) and not bool(app._menu_ogeler[3 - sec_idx].get("secili", true)))
+	app._menu_acik = false
+	for adim in ["en", "tr", "en"]:
+		var sv0: int = Dil.surum
+		app.menu_ac(Vector2(210, 330), "dil")
+		app._menu_calistir("dil:" + adim)   # menü tıklaması ile aynı yol
+		await _bekle(0.5)
+		var tepsi_cikis := "Quit" if adim == "en" else "Çıkış"
+		var lejant_baslik := "On the floor plate" if adim == "en" else "Kat plakasında"
+		var menu_lejant := "Legend" if adim == "en" else "Lejant"
+		_kontrol("[%s] Dil.kod değişti ve surum arttı" % adim, Dil.kod == adim and (Dil.surum > sv0 or sv0 == Dil.surum and onceki == adim))
+		_kontrol("[%s] ayar dosyasına dil yazıldı" % adim, String(_dosya().get("dil", "")) == adim)
+		app._tepsi._doldur()
+		_kontrol("[%s] tepsi menüsü yeniden kuruldu (Çıkış/Quit = %s)" % [adim, tepsi_cikis], _tepsi_metin(99) == tepsi_cikis)
+		_kontrol("[%s] tepsi 'Language / Dil' alt menüsü seçili dil" % adim, app._tepsi._alt_dil.is_item_checked(0 if adim == "en" else 1))
+		app.menu_ac(Vector2(210, 330))
+		_kontrol("[%s] plaza sağ tık menüsü dili değişti (%s)" % [adim, menu_lejant], menu_lejant in _adlar())
+		app._menu_acik = false
+		app.lejant_ac()
+		await _kare(3)
+		await _topla([app._ust])
+		_kontrol("[%s] açık lejant yeniden çizildi (%s)" % [adim, lejant_baslik], _yazi_icerir(lejant_baslik))
+		_kaydet_img("dil_lejant_" + adim)
+		app.lejant_kapat()
+		await _kare(2)
+	# tepsi menüsünden de seçilebilir (id 80 = English, 81 = Türkçe)
+	app._tepsi._calistir(81)
+	await _bekle(0.3)
+	_kontrol("tepsi menüsü Türkçe (id 81) seçimi: Dil.kod = tr, ayar tr", Dil.kod == "tr" and String(_dosya().get("dil", "")) == "tr")
+	app._tepsi._calistir(80)
+	await _bekle(0.3)
+	_kontrol("tepsi menüsü English (id 80) seçimi: Dil.kod = en, ayar en", Dil.kod == "en" and String(_dosya().get("dil", "")) == "en")
+	app.dil_ayarla(onceki)
+	await _bekle(0.4)
+	_kontrol("başlangıç diline dönüldü (%s)" % onceki, Dil.kod == onceki)

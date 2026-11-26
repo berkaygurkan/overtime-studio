@@ -9,7 +9,6 @@ const H := 660
 const KART := Rect2(12, 58, 396, 590)
 const KENAR := 14.0
 const SEKME_R := [Rect2(24, 66, 118, 28), Rect2(146, 66, 118, 28), Rect2(268, 66, 118, 28)]
-const SEKME_AD := ["Bugün", "Bu hafta", "Bu ay"]
 const IC_Y := 102.0
 const YAZI := Color("2a2433")
 const SOLUK := Color("5a4a6a")
@@ -17,8 +16,6 @@ const KAGIT := Color("f6f0e1")
 const KAGIT2 := Color("ece3cd")
 const SEN_RENK := Color("e0a21a")
 const EKIP_RENK := Color("3b78c9")
-const GUN_AD := ["Paz", "Pts", "Sal", "Çar", "Per", "Cum", "Cts"]   # v9.5: Türkçe standart kısaltmalar (Paz/Pzt karışıyordu)
-const NOT_PARALEL := "Paralel çalışan işçilerin toplamı; 24 saati aşabilir"
 const CALISAN_SATIR := 36.0
 const MAX_CALISAN := 8
 const MAX_SIRKET := 6
@@ -120,13 +117,13 @@ func hedef_at(p: Vector2) -> Dictionary:
 func csv_kaydet() -> bool:
 	var p := _pz()
 	if p == null:
-		csv_mesaj = "Puantaj kapalı: kaydedilecek veri yok."
+		csv_mesaj = Dil.t("Puantaj kapalı: kaydedilecek veri yok.")
 		_ic.queue_redraw()
 		return false
 	var yol: String = app.csv_yolu(p.bugun_anahtar())
 	var ok := p.csv_kaydet(yol)
 	csv_yol = yol if ok else ""
-	csv_mesaj = ("Kaydedildi: " + kisa_yol(yol)) if ok else "Kaydedilemedi: " + kisa_yol(yol)
+	csv_mesaj = Dil.t("Kaydedildi: %s") % kisa_yol(yol) if ok else Dil.t("Kaydedilemedi: %s") % kisa_yol(yol)
 	_ic.queue_redraw()
 	return ok
 
@@ -148,7 +145,29 @@ static func sure(sn: float) -> String:
 
 static func gun_adi(tarih: String) -> String:
 	var t := int(Time.get_unix_time_from_datetime_string(tarih + "T12:00:00"))
-	return GUN_AD[int(Time.get_datetime_dict_from_unix_time(t)["weekday"])]
+	return gun_kisa(int(Time.get_datetime_dict_from_unix_time(t)["weekday"]))
+
+## Gün kısaltması (0 = pazar). Türkçe standart kısaltmalar (Paz/Pzt karışıyordu).
+static func gun_kisa(i: int) -> String:
+	match i:
+		0: return Dil.t("Paz")
+		1: return Dil.t("Pts")
+		2: return Dil.t("Sal")
+		3: return Dil.t("Çar")
+		4: return Dil.t("Per")
+		5: return Dil.t("Cum")
+		_: return Dil.t("Cts")
+
+## Sekme adı: 0 bugün · 1 bu hafta · 2 bu ay.
+static func sekme_adi(i: int) -> String:
+	match i:
+		0: return Dil.t("Bugün")
+		1: return Dil.t("Bu hafta")
+		_: return Dil.t("Bu ay")
+
+## "5 görev" / "1 görev" (İngilizcede tekil/çoğul).
+static func gorev_say(n: int) -> String:
+	return Dil.t("1 görev") if n == 1 else Dil.t("%d görev") % n
 
 ## Çalışan adından tip anahtarı: işçi için Isimler tipi ("uygulayici"…, bilinmiyorsa "serbest"), müdür için "mudur".
 static func ad_tipi(ad: String, tur: String) -> String:
@@ -161,7 +180,7 @@ static func ad_tipi(ad: String, tur: String) -> String:
 
 static func unvan_of(ad: String, tur: String) -> String:
 	if tur == "mudur":
-		return "Müdür"
+		return Dil.t("Müdür")
 	return Sprites.unvan(ad_tipi(ad, tur))
 
 static func baslik(c: CanvasItem, t: String, x: float, y: float, bw: float) -> float:
@@ -187,11 +206,11 @@ static func portre(c: CanvasItem, r: Rect2, tip: String, tur: String, altin := t
 # ---------------------------------------------------------------- çizim
 func _draw() -> void:
 	# başlık plakası (geri düğmesinin sağı)
-	Yazi.plaka(self, "Mesai Defteri", Vector2(96, 10), 15, Color("ffd24a"), Yazi.KOYU, Vector2(10, 3), 8.0, 0.0, Color(1, 1, 1, 0.5))
+	Yazi.plaka(self, Dil.t("Mesai Defteri"), Vector2(96, 10), 15, Color("ffd24a"), Yazi.KOYU, Vector2(10, 3), 8.0, 0.0, Color(1, 1, 1, 0.5))
 	var p := _pz()
-	var alt := "Puantaj kapalı"
+	var alt := Dil.t("Puantaj kapalı")
 	if p != null:
-		alt = "Puantaj hesaplanıyor… %%%d" % int(roundf(p.ilerleme * 100.0)) if not p.hazir_mi else "Süreler ≈ ile yazılır · eşik ≈%d dk" % int(roundf(p.esik_sn / 60.0))
+		alt = Dil.t("Puantaj hesaplanıyor… %%%d") % int(roundf(p.ilerleme * 100.0)) if not p.hazir_mi else Dil.t("Süreler ≈ ile yazılır · eşik ≈%d dk") % int(roundf(p.esik_sn / 60.0))
 	Yazi.plaka(self, alt, Vector2(96, 34), 12, Color("c9d2ea"), Yazi.KOYU, Vector2(8, 1), 6.0, 280.0)
 	# kart + sekmeler
 	Yazi.kutu(self, Rect2(KART.position + Vector2(3, 5), KART.size), Color(0, 0, 0, 0.35), 12.0)
@@ -202,7 +221,7 @@ func _draw() -> void:
 		var hv := hover == "sekme:%d" % i
 		var bg := Color("e8c46a") if aktif else (Color("e4d9bd") if hv else KAGIT2)
 		Yazi.kutu(self, r, bg, 8.0, YAZI if aktif else Color("b6a98a"), 2.0 if aktif else 1.5)
-		Yazi.yaz_orta(self, SEKME_AD[i], r.get_center(), 14, YAZI, bg)
+		Yazi.yaz_orta(self, sekme_adi(i), r.get_center(), 14, YAZI, bg)
 
 func _ic_ciz() -> void:
 	var c := _ic
@@ -212,15 +231,15 @@ func _ic_ciz() -> void:
 	var y := 6.0 - kay.ofs
 	var p := _pz()
 	if p == null:
-		Yazi.yaz(c, "Puantaj şu an kapalı.", Vector2(x, y), 15, YAZI, KAGIT)
+		Yazi.yaz(c, Dil.t("Puantaj şu an kapalı."), Vector2(x, y), 15, YAZI, KAGIT)
 		return
 	if not p.hazir_mi:
 		var pr := clampf(p.ilerleme, 0.0, 1.0)
-		Yazi.yaz(c, "Puantaj hesaplanıyor… %%%d" % int(roundf(pr * 100.0)), Vector2(x, y + 20), 17, YAZI, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("Puantaj hesaplanıyor… %%%d") % int(roundf(pr * 100.0)), Vector2(x, y + 20), 17, YAZI, KAGIT, bw)
 		Yazi.kutu(c, Rect2(x, y + 54, bw, 12), Color("d9cfb4"), 6.0)
 		if pr > 0.0:
 			Yazi.kutu(c, Rect2(x, y + 54, maxf(12.0, bw * pr), 12), EKIP_RENK, 6.0)
-		Yazi.yaz(c, "İlk tarama bir kez yapılır; sonra yalnız yeni satırlar okunur.", Vector2(x, y + 76), 12, SOLUK, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("İlk tarama bir kez yapılır; sonra yalnız yeni satırlar okunur."), Vector2(x, y + 76), 12, SOLUK, KAGIT, bw)
 		return
 	if _d.is_empty():
 		yenile()
@@ -228,34 +247,38 @@ func _ic_ciz() -> void:
 	var oz: Dictionary = _d["oz"]
 	var ekip := float(oz.get("ekip_sn", 0))
 	var sen := float(oz.get("sen_sn", 0))
-	var etiket: String = ["bugün", "bu hafta", "bu ay"][sekme]
+	var ekip_baslik := ""
+	match sekme:
+		0: ekip_baslik = Dil.t("Ekip bugün %s mesai yaptı") % sure(ekip)
+		1: ekip_baslik = Dil.t("Ekip bu hafta %s mesai yaptı") % sure(ekip)
+		_: ekip_baslik = Dil.t("Ekip bu ay %s mesai yaptı") % sure(ekip)
 	# --- büyük satır
-	for l in Yazi.sar("Ekip %s %s mesai yaptı" % [etiket, sure(ekip)], 18, bw, 2):
+	for l in Yazi.sar(ekip_baslik, 18, bw, 2):
 		Yazi.yaz(c, String(l), Vector2(x, y), 18, YAZI, KAGIT)
 		y += Yazi.yuk(18) + 1.0
 	y += 1.0
-	Yazi.yaz(c, NOT_PARALEL, Vector2(x, y), 11, SOLUK, KAGIT, bw)   # v9.5: ekip süresi paralel işçilerin toplamıdır
+	Yazi.yaz(c, Dil.t("Paralel çalışan işçilerin toplamı; 24 saati aşabilir"), Vector2(x, y), 11, SOLUK, KAGIT, bw)   # v9.5: ekip süresi paralel işçilerin toplamıdır
 	y += Yazi.yuk(11) + 4.0
-	Yazi.yaz(c, "Sen %s · overtime %s" % [sure(sen), sure(float(oz.get("overtime_sn", 0)))], Vector2(x, y), 13, YAZI, KAGIT, bw)
+	Yazi.yaz(c, Dil.t("Sen %s · overtime %s") % [sure(sen), sure(float(oz.get("overtime_sn", 0)))], Vector2(x, y), 13, YAZI, KAGIT, bw)
 	y += Yazi.yuk(13) + 2.0
-	Yazi.yaz(c, "Sen yokken %s · gece %s" % [sure(float(oz.get("yokken_sn", 0))), sure(float(oz.get("gece_sn", 0)))], Vector2(x, y), 13, SOLUK, KAGIT, bw)
+	Yazi.yaz(c, Dil.t("Sen yokken %s · gece %s") % [sure(float(oz.get("yokken_sn", 0))), sure(float(oz.get("gece_sn", 0)))], Vector2(x, y), 13, SOLUK, KAGIT, bw)
 	y += Yazi.yuk(13) + 10.0
 	# --- görevler
-	y = baslik(c, "GÖREVLER", x, y, bw)
+	y = baslik(c, Dil.t("GÖREVLER"), x, y, bw)
 	var g: Dictionary = oz.get("gorev", {})
 	var tw := (bw - 12.0) / 3.0
-	var gl := [[str(int(g.get("isci", 0))), "işçi görevi"], [str(int(g.get("adim", 0))), "plan adımı"], [str(int(g.get("tur", 0))), "kapanan tur"]]
+	var gl := [[str(int(g.get("isci", 0))), Dil.t("işçi görevi")], [str(int(g.get("adim", 0))), Dil.t("plan adımı")], [str(int(g.get("tur", 0))), Dil.t("kapanan tur")]]
 	for i in 3:
 		stat(c, Rect2(x + i * (tw + 6.0), y, tw, 46), String(gl[i][0]), String(gl[i][1]))
 	y += 46.0 + 12.0
 	# --- 7 günlük çubuk grafik
-	y = baslik(c, "SON 7 GÜN · sen ve ekip", x, y, bw)
+	y = baslik(c, Dil.t("SON 7 GÜN · sen ve ekip"), x, y, bw)
 	y = _cubuk_grafik(c, x, y, bw)
 	# --- şirketler
 	var ss: Array = oz.get("sirket_sira", [])
-	y = baslik(c, "ŞİRKETLER", x, y, bw)
+	y = baslik(c, Dil.t("ŞİRKETLER"), x, y, bw)
 	if ss.is_empty():
-		Yazi.yaz(c, "Bu aralıkta kayıt yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Bu aralıkta kayıt yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	var en_ss := 1.0
 	for s in ss:
@@ -263,9 +286,9 @@ func _ic_ciz() -> void:
 	for i in mini(ss.size(), MAX_SIRKET):
 		var s: Dictionary = ss[i]
 		var rk := Yazi.sirket_renk(String(s["sirket"]))
-		var sag := "%s · %d görev" % [sure(float(s["ekip_sn"])), int(s["gorev"])]
+		var sag := "%s · %s" % [sure(float(s["ekip_sn"])), gorev_say(int(s["gorev"]))]
 		var sw := Yazi.olc(sag, 12)
-		Yazi.yaz(c, String(s["sirket"]), Vector2(x, y), 13, YAZI, KAGIT, bw - sw - 10.0)
+		Yazi.yaz(c, Dil.t(Okuyucu.GIZLI_AD) if String(s["sirket"]) == Okuyucu.GIZLI_AD else String(s["sirket"]), Vector2(x, y), 13, YAZI, KAGIT, bw - sw - 10.0)
 		Yazi.yaz(c, sag, Vector2(x + bw - sw, y + 1), 12, SOLUK, KAGIT)
 		y += Yazi.yuk(13) + 2.0
 		Yazi.kutu(c, Rect2(x, y, bw, 8), Color("d9cfb4"), 4.0)
@@ -274,18 +297,18 @@ func _ic_ciz() -> void:
 	y += 4.0
 	# --- çalışan sıralaması
 	var cs: Array = oz.get("calisan_sira", [])
-	y = baslik(c, "ÇALIŞANLAR · ad · rol · süre · görev", x, y, bw)
+	y = baslik(c, Dil.t("ÇALIŞANLAR · ad · rol · süre · görev"), x, y, bw)
 	if cs.is_empty():
-		Yazi.yaz(c, "Bu aralıkta kayıt yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Bu aralıkta kayıt yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	for i in mini(cs.size(), MAX_CALISAN):
 		y = _calisan_satiri(c, i, cs[i], x, y, bw)
 	y += 6.0
 	# --- Ayın çalışanı
-	y = baslik(c, "AYIN ÇALIŞANI", x, y, bw)
+	y = baslik(c, Dil.t("AYIN ÇALIŞANI"), x, y, bw)
 	y = _ayin_calisani(c, x, y, bw)
 	# --- yoğunluk
-	y = baslik(c, "BUGÜNKÜ YOĞUNLUK", x, y, bw)
+	y = baslik(c, Dil.t("BUGÜNKÜ YOĞUNLUK"), x, y, bw)
 	y = _sparkline(c, x, y, bw)
 	# --- CSV
 	var br := Rect2(x, y, bw, 34)
@@ -293,7 +316,7 @@ func _ic_ciz() -> void:
 	var bg := Color("34406a") if hv else Yazi.KOYU
 	Yazi.kutu(c, br, bg, 9.0, Color("ffd24a"), 1.5)
 	Yazi.ikon(c, "cubuk", br.position + Vector2(22, 17), 6.0, Color("ffd24a"))
-	Yazi.yaz(c, "CSV olarak kaydet", Vector2(br.position.x + 42, br.position.y + (34.0 - Yazi.yuk(14)) * 0.5), 14, Color.WHITE, bg, bw - 50.0)
+	Yazi.yaz(c, Dil.t("CSV olarak kaydet"), Vector2(br.position.x + 42, br.position.y + (34.0 - Yazi.yuk(14)) * 0.5), 14, Color.WHITE, bg, bw - 50.0)
 	_hedef_ekle(br, {"tip": "csv", "kimlik": "csv"})
 	y += 34.0 + 8.0
 	if csv_mesaj != "":
@@ -327,10 +350,10 @@ func _cubuk_grafik(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	var alt := y + gh
 	# lejant
 	var lx := x
-	for lg in [[SEN_RENK, "Sen"], [EKIP_RENK, "Ekip"]]:
+	for lg in [[SEN_RENK, Dil.t("Sen")], [EKIP_RENK, Dil.t("Ekip")]]:
 		Yazi.kutu(c, Rect2(lx, y + 2, 12, 12), lg[0], 3.0)
 		lx += 16.0 + Yazi.yaz(c, String(lg[1]), Vector2(lx + 16.0, y), 12, YAZI, KAGIT) + 12.0
-	var ust := "en çok " + sure(en)
+	var ust := Dil.t("en çok %s") % sure(en)
 	Yazi.yaz(c, ust, Vector2(x + bw - Yazi.olc(ust, 11), y + 1), 11, SOLUK, KAGIT)
 	y += 20.0 + 14.0   # +14: en yüksek ekip çubuğunun değer etiketi için pay
 	alt = y + gh
@@ -382,7 +405,7 @@ func _calisan_satiri(c: CanvasItem, i: int, k: Dictionary, x: float, y: float, b
 	var ts := tex.get_size()
 	c.draw_texture_rect(tex, Rect2(Vector2(x + 28, y + CALISAN_SATIR * 0.5 - ts.y * 0.5), ts), false)
 	var bg := Color("e4d9bd") if hv else KAGIT2
-	var sag := "%s · %d görev" % [sure(float(k["sn"])), int(k["gorev"])]
+	var sag := "%s · %s" % [sure(float(k["sn"])), gorev_say(int(k["gorev"]))]
 	var sw := Yazi.olc(sag, 12)
 	var nx := x + 28 + ts.x + 8.0
 	var nw := Yazi.yaz(c, ad, Vector2(nx, y + 3), 13, YAZI, bg, bw - (nx - x) - sw - 14.0)
@@ -398,7 +421,7 @@ func _ayin_calisani(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	var r := Rect2(x, y, bw, h)
 	if a.is_empty():
 		Yazi.kutu(c, r, KAGIT2, 8.0, Color("c9bfa6"), 1.0)
-		Yazi.yaz(c, "Bu ay henüz işçi görevi bitmedi.", Vector2(x + 12, y + (h - Yazi.yuk(13)) * 0.5), 13, SOLUK, KAGIT2, bw - 24.0)
+		Yazi.yaz(c, Dil.t("Bu ay henüz işçi görevi bitmedi."), Vector2(x + 12, y + (h - Yazi.yuk(13)) * 0.5), 13, SOLUK, KAGIT2, bw - 24.0)
 		return y + h + 10.0
 	var ad := String(a["ad"])
 	var tip := ad_tipi(ad, "isci")
@@ -409,10 +432,10 @@ func _ayin_calisani(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	portre(c, Rect2(x + 8, y + 6, 80, h - 12), tip, "isci")
 	var tx := x + 100.0
 	Yazi.ikon(c, "yildiz", Vector2(tx + 6, y + 15), 6.0, Color("c77d00"))
-	Yazi.yaz(c, "AYIN ÇALIŞANI", Vector2(tx + 18, y + 8), 12, SOLUK, bg)
+	Yazi.yaz(c, Dil.t("AYIN ÇALIŞANI"), Vector2(tx + 18, y + 8), 12, SOLUK, bg)
 	Yazi.yaz(c, ad, Vector2(tx, y + 26), 20, YAZI, bg, bw - 112.0)
 	Yazi.yaz(c, Sprites.unvan(tip), Vector2(tx, y + 26 + Yazi.yuk(20)), 12, SOLUK, bg, bw - 112.0)
-	Yazi.yaz(c, "%s · %d görev" % [sure(float(a["sn"])), int(a["gorev"])], Vector2(tx, y + 26 + Yazi.yuk(20) + Yazi.yuk(12)), 12, YAZI, bg, bw - 112.0)
+	Yazi.yaz(c, "%s · %s" % [sure(float(a["sn"])), gorev_say(int(a["gorev"]))], Vector2(tx, y + 26 + Yazi.yuk(20) + Yazi.yuk(12)), 12, YAZI, bg, bw - 112.0)
 	_hedef_ekle(r, {"tip": "calisan", "ad": ad, "tur": "isci", "kimlik": kim})
 	return y + h + 10.0
 
@@ -442,7 +465,7 @@ func _sparkline(c: CanvasItem, x: float, y: float, bw: float) -> float:
 		Yazi.yaz(c, tx, Vector2(lx, ly), 11, SOLUK, KAGIT)
 	ly += Yazi.yuk(11) + 4.0
 	var eys := String(bu.get("en_yogun_saat", ""))
-	Yazi.yaz(c, "en yoğun saat: %s" % (eys if eys != "" else "—"), Vector2(x, ly), 13, YAZI, KAGIT, bw)
+	Yazi.yaz(c, Dil.t("en yoğun saat: %s") % (eys if eys != "" else "—"), Vector2(x, ly), 13, YAZI, KAGIT, bw)
 	ly += Yazi.yuk(13) + 1.0
-	Yazi.yaz(c, "bugünkü rekor: %d iş aynı anda" % int(bu.get("rekor_eszaman", 0)), Vector2(x, ly), 12, SOLUK, KAGIT, bw)
+	Yazi.yaz(c, Dil.t("bugünkü rekor: %d iş aynı anda") % int(bu.get("rekor_eszaman", 0)), Vector2(x, ly), 12, SOLUK, KAGIT, bw)
 	return ly + Yazi.yuk(12) + 12.0

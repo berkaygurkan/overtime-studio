@@ -101,3 +101,7 @@ Kat adı sırası: kullanıcı elle adı → kişisel eşleme → proje kimliği
 
 ## 8. Katkı
 Repo salt okunur bir vitrin olarak paylaşılıyor; değişiklikleri fork'unda yap. Yeni özellik eklerken §3'teki kurallara uy ve ilgili ekran görüntüsü testini güncelle.
+
+## 9. Dil (v10)
+Arayüz varsayılan İngilizce, Türkçe seçilebilir. Kaynak metinler Türkçe ve anahtar: `Dil.t("Seni bekliyor")`; çeviriler `i18n/en/*.json`, sözlük `i18n/SOZLUK.md`.
+Ayrıntı (İngilizce): [DEVELOPER.md](DEVELOPER.md) §4. Yeni metin: `Dil.t()` ile sar, JSON'a ekle, `tools/dil_denetim.gd` koş.

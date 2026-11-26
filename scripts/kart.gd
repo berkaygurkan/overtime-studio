@@ -5,13 +5,16 @@ extends Control
 const W := 320
 const H := 72
 
-const IPUCU_H := 16          ## v9.6.2: tıklanabilir kartın altına eklenen "↗ Claude'da aç" satırı
-const IPUCU_METIN := "↗ Claude'da aç"
+const IPUCU_H := 16          ## v9.6.2: tıklanabilir kartın altına eklenen "↗ Claude'da aç" satırı # dil: yok (yorum)
 
 var olay: Dictionary = {}
 var tiklanabilir := false     ## müdürün local_id'si varsa (bildirim.gd belirler); true iken kart penceresi tıklama alır
 var hover := false
 var tikla_cb: Callable = Callable()
+
+## Tıklanabilir kartın alt satırı.
+static func ipucu_metni() -> String:
+	return Dil.t("↗ Claude'da aç")
 
 ## Kart yüksekliği: tıklanabilirse ipucu satırı kadar uzun.
 static func yukseklik(tikla: bool) -> int:
@@ -33,11 +36,12 @@ static func icerik(e: Dictionary, simdi := -1.0) -> Dictionary:
 	var ad := String(e.get("ad", ""))
 	var tip := String(e.get("tip", ""))
 	var isci_ad := ad if ad != "" else Sprites.unvan(tip)
-	var mudur_ad := ad if ad != "" else "Müdür"
+	var mudur_ad := ad if ad != "" else Dil.t("Müdür")
 	var yas := ""
 	if float(e.get("zaman", 0.0)) > 0.0:
 		var sn := simdi - float(e["zaman"])
-		yas = "az önce" if sn < 60.0 else "%s önce" % Detay.fmt_dur(sn)
+		yas = Dil.t("az önce") if sn < 60.0 else Dil.t("%s önce") % Detay.fmt_dur(sn)
+	var yas_s := yas if yas != "" else Dil.t("az önce")
 	var ozet := Yazi.duz(String(e.get("soru", "")))
 	if ozet == "":
 		ozet = Yazi.ilk_cumle(String(e.get("recap", "")))
@@ -50,28 +54,28 @@ static func icerik(e: Dictionary, simdi := -1.0) -> Dictionary:
 			var sec: Array = []
 			for x in e.get("secenekler", []):
 				sec.append(Detay.secenek_temiz(String(x)))
-			var alt_b := "%s bekliyor · %s" % [mudur_ad, yas if yas != "" else "az önce"]
-			if not sec.is_empty():   # v9.3: seçenekler kısa hâliyle ("A / B · 2 dk önce")
-				alt_b = "%s · %s" % [" / ".join(PackedStringArray(sec.slice(0, 3))), yas if yas != "" else "az önce"]
-			return {"durum": "waiting", "sirket": kat, "ust": kat, "orta": String(e.get("metin", "Seni bekliyor: " + ozet)), "alt": alt_b, "rol": "mudur"}
+			var alt_b := Dil.t("%s bekliyor · %s") % [mudur_ad, yas_s]
+			if not sec.is_empty():   # v9.3: seçenekler kısa hâliyle ("A / B · 2 dk önce") # dil: yok (yorum)
+				alt_b = "%s · %s" % [" / ".join(PackedStringArray(sec.slice(0, 3))), yas_s]
+			return {"durum": "waiting", "sirket": kat, "ust": kat, "orta": String(e.get("metin", Dil.t("Seni bekliyor: %s") % ozet)), "alt": alt_b, "rol": "mudur"}
 		"bitti":
-			return {"durum": "idle", "sirket": kat, "ust": kat, "orta": String(e.get("metin", "İş tamam: " + ozet)), "alt": "%s · iş tamam · %s" % [mudur_ad, yas if yas != "" else "az önce"], "rol": "mudur"}
+			return {"durum": "idle", "sirket": kat, "ust": kat, "orta": String(e.get("metin", Dil.t("İş tamam: %s") % ozet)), "alt": Dil.t("%s · iş tamam · %s") % [mudur_ad, yas_s], "rol": "mudur"}
 		"isci_bitti":
 			var d := Yazi.duz(String(e.get("desc", "")))
 			return {"durum": "done", "sirket": kat, "ust": kat, "orta": d if d != "" else ozet,
-				"alt": "%s işini bitirdi · %s" % [isci_ad, Detay.fmt_dur(float(e.get("sure", 0.0)))],
+				"alt": Dil.t("%s işini bitirdi · %s") % [isci_ad, Detay.fmt_dur(float(e.get("sure", 0.0)))],
 				"rol": Sprites.rol_of(tip)}
-		"gun_sonu":   # v8: Mesai Defteri günlük özeti (metin: "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max")
+		"gun_sonu":   # v8: Mesai Defteri günlük özeti (metin: "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max") # dil: yok (yorum)
 			var parca: PackedStringArray = String(e.get("metin", "")).split(" · ")
-			var ilk := String(parca[0]).trim_prefix("Günün özeti: ") if parca.size() > 0 else ""
+			var ilk := String(parca[0]).trim_prefix(Olaylar.gun_sonu_onek()) if parca.size() > 0 else ""
 			var kalan := " · ".join(parca.slice(1)) if parca.size() > 1 else ""
-			return {"durum": "idle", "sirket": "Mesai Defteri", "ust": "Mesai Defteri · günün özeti", "orta": ilk, "alt": kalan if kalan != "" else "Puantaj panosunda ayrıntı var", "rol": "mudur"}
+			return {"durum": "idle", "sirket": Dil.t("Mesai Defteri"), "ust": Dil.t("Mesai Defteri · günün özeti"), "orta": ilk, "alt": kalan if kalan != "" else Dil.t("Puantaj panosunda ayrıntı var"), "rol": "mudur"}
 		"rekor":
-			return {"durum": "working", "sirket": "Overtime", "ust": "Yeni rekor", "orta": String(e.get("metin", "Yeni rekor!")), "alt": "Bugünün en kalabalık mesaisi", "rol": "mudur"}
+			return {"durum": "working", "sirket": "Overtime", "ust": Dil.t("Yeni rekor"), "orta": String(e.get("metin", Dil.t("Yeni rekor!"))), "alt": Dil.t("Bugünün en kalabalık mesaisi"), "rol": "mudur"}
 		"takildi":
 			var d2 := Yazi.duz(String(e.get("desc", "")))
 			return {"durum": "stale", "sirket": kat, "ust": kat, "orta": d2 if d2 != "" else ozet,
-				"alt": "%s takıldı · %s yanıt yok" % [isci_ad, Detay.fmt_dur(float(e.get("sure", 0.0)))],
+				"alt": Dil.t("%s takıldı · %s yanıt yok") % [isci_ad, Detay.fmt_dur(float(e.get("sure", 0.0)))],
 				"rol": Sprites.rol_of(tip)}
 	return {"durum": "idle", "sirket": kat, "ust": kat, "orta": "", "alt": "", "rol": "mudur"}
 
@@ -145,7 +149,7 @@ func _draw() -> void:
 	Yazi.yaz(self, String(c["alt"]), Vector2(x, 47), 12, alt_renk, zemin, W - x - 14.0)
 	if tiklanabilir:   # ipucu kendi satırında (⌂ düğmesi sağ üstte, çakışmaz)
 		var ic := Color("ffffff") if hover else Color("9fb4ff")
-		Yazi.yaz(self, IPUCU_METIN, Vector2(x, float(H) - 4.0), 11, ic, zemin, W - x - 14.0)
+		Yazi.yaz(self, ipucu_metni(), Vector2(x, float(H) - 4.0), 11, ic, zemin, W - x - 14.0)
 	var logo := Marka.simge(16)
 	if logo != null:
 		draw_texture(logo, Vector2(W - 24.0, 7.0))

@@ -603,7 +603,7 @@ func vurgula(h: Dictionary) -> void:
 	var tp := String(h.get("tip", ""))
 	_karma_hedef(String(h.get("kat_key", "")) if (tp == "kat" or tp == "kisi") else "")
 	if og != null and not og.bos() and (String(h.get("tip", "")) == "kat" or String(h.get("tip", "")) == "kisi"):
-		for k in _katlar:   # üstüne gelinen katın bitti rozeti "görüldü" sayılır
+		for k in _katlar:   # üstüne gelinen katın bitti rozeti "görüldü" sayılır   # dil: yok
 			if String(k["key"]) == String(h.get("kat_key", "")):
 				if og.goruldu(_kat_mid(k).keys()):
 					_og_zamanla()
@@ -669,7 +669,7 @@ func _ciz() -> void:
 		var bt_tam := bt
 		var bt_kisa := Bekleme.yas_metni(bsn) if bt != "" else ""
 		var arka_n := int(oz["arka"])
-		var at_tam := "arka plan" if arka_n <= 1 else "arka plan %d" % arka_n
+		var at_tam := Dil.t("arka plan") if arka_n <= 1 else Dil.t("arka plan %d") % arka_n
 		var ad_w := Yazi.olc(String(k["ad"]), 12) + 12.0
 		var avail := rx - (x + 24.0) - 8.0 - gizli_w
 		var arka_ikon_w := _kucuk_rozet_w("") + 4.0
@@ -742,9 +742,9 @@ func _ciz() -> void:
 	_lobi_blok = Rect2()
 	if _lobi != null:
 		var lp := _ap(_lobi.to_global(Vector3(0, PlazaP.LH - 0.3, PlazaP.PD / 2.0 + 0.2)))
-		var ls := "LOBİ"
+		var ls := Dil.t("LOBİ")
 		var lw := Yazi.olc(ls, 13) + 16.0
-		var pt := "Puantaj ›"
+		var pt := Dil.t("Puantaj ›")
 		var pw := Yazi.olc(pt, 12) + 34.0
 		var x0 := lp.x - (lw + 6.0 + pw) * 0.5
 		Yazi.plaka(c, ls, Vector2(x0, lp.y - 10), 13, Color.WHITE, Yazi.KOYU, Vector2(8, 2), 4.0, 0.0, Color(1, 1, 1, 0.35))
@@ -757,7 +757,7 @@ func _ciz() -> void:
 		_puantaj_r = pr
 		_lobi_blok = Rect2(Vector2(x0, lp.y - 10), Vector2(lw + 6.0 + pw, Yazi.yuk(13) + 4.0))
 		if ayin_ad != "":
-			var at := "Ayın çalışanı: %s" % ayin_ad
+			var at := Dil.t("Ayın çalışanı: %s") % ayin_ad
 			var aw := Yazi.olc(at, 11) + 26.0
 			var ar := Rect2(Vector2(lp.x - aw * 0.5, pr.end.y + 4.0), Vector2(aw, Yazi.yuk(11) + 4.0))
 			Yazi.kutu(c, ar, Yazi.KOYU, 4.0, Color("e0a21a"), 1.5)
@@ -784,10 +784,10 @@ func _ciz() -> void:
 		var cx := W * 0.5
 		var cy := _ap(Vector3(0, 4.0, 0)).y - 110.0   # v9.6: bina üstündeki boşlukta; hover düğme sırası ve neon tabela örtülmez
 		# v9.6: dost boş durum ("klasör yok" hatası da aynı metni gösterir; başka hata altına eklenir)
-		var hata_goster := hata_metni != "" and not hata_metni.begins_with("klasör yok")
+		var hata_goster := hata_metni != "" and not hata_metni.begins_with("klasör yok")   # dil: yok (okuyucu iç hata anahtarı)
 		Yazi.kutu(c, Rect2(cx - 160, cy - 40, 320, 92 if hata_goster else 66), Yazi.KOYU, 10.0, Color(1, 1, 1, 0.4), 1.5)
-		Yazi.yaz_orta(c, "Henüz Claude Code oturumu yok", Vector2(cx, cy - 18), 16, Color.WHITE, Yazi.KOYU)
-		Yazi.yaz_orta(c, "Bir oturum açınca katın burada belirir.", Vector2(cx, cy + 10), 12, Color("c3cbe3"), Yazi.KOYU)
+		Yazi.yaz_orta(c, Dil.t("Henüz Claude Code oturumu yok"), Vector2(cx, cy - 18), 16, Color.WHITE, Yazi.KOYU)
+		Yazi.yaz_orta(c, Dil.t("Bir oturum açınca katın burada belirir."), Vector2(cx, cy + 10), 12, Color("c3cbe3"), Yazi.KOYU)
 		if hata_goster:
 			Yazi.yaz_orta(c, Yazi.kisalt(hata_metni, 11, 296.0), Vector2(cx, cy + 34), 11, Color("ffb067"), Yazi.KOYU)
 
@@ -848,7 +848,7 @@ func _cark_ciz(c: CanvasItem, m: Vector2, s: float, renk: Color) -> void:
 
 ## Gizli kat çipi: "N kat daha" (+ bekleyen varsa "· [kum] 14 dk" en yaşlı bekleme, kehribar).
 func _ok_genislik(n: int, oz: Dictionary) -> float:
-	var w := 30.0 + Yazi.olc("%d kat daha" % n, 13) + 12.0
+	var w := 30.0 + Yazi.olc(Dil.t("%d kat daha") % n, 13) + 12.0
 	if int(oz["bekleyen"]) > 0:
 		w += 14.0 + 16.0 + Yazi.olc(Bekleme.yas_metni(float(oz["en_eski_sn"])), 12) + 2.0
 	return maxf(150.0, minf(w, W - 12.0))
@@ -860,7 +860,7 @@ func _ok_plaka(c: CanvasItem, r: Rect2, ik: String, n: int, oz: Dictionary, hv: 
 	var kenar := amber if bekle else Color(1, 1, 1, 0.45)
 	Yazi.kutu(c, r, Color("2a3358") if hv else Yazi.KOYU, 8.0, kenar, 2.0 if bekle else 1.5)
 	Yazi.ikon(c, ik, r.position + Vector2(16, 15), 6.0, Color("cfe0ff"))
-	var t1 := "%d kat daha" % n
+	var t1 := Dil.t("%d kat daha") % n
 	var w1 := Yazi.yaz(c, t1, r.position + Vector2(30, 5), 13, Color.WHITE, Yazi.KOYU, r.size.x - 40.0)
 	var metin := t1
 	if bekle:
@@ -1176,7 +1176,7 @@ func _rozet_ciz(c: CanvasItem, fp: PackedVector2Array, r: Dictionary, now: int) 
 	var rk := OlayGorsel.renk(tur)
 	var ink := Yazi.yazi_rengi(rk)
 	var et := OlayGorsel.etiket(tur)
-	if tur == "bekliyor":   # v10a: rozet de yaşı gösterir ("BEKLİYOR · 14 dk")
+	if tur == "bekliyor":   # v10a: rozet de yaşı gösterir ("BEKLİYOR · 14 dk")   # dil: yok
 		var ys := _mudur_yas(String(r["mid"]))
 		if ys >= 60.0:
 			et += " · " + Bekleme.yas_metni(ys)
@@ -1200,8 +1200,8 @@ func _balon_ciz(c: CanvasItem, k, r: Dictionary, kullanilan: Array) -> void:
 	var metin := OlayGorsel.balon_metni(r)
 	if tur == "bekliyor":   # v10a: "Ada · Seni bekliyor · 14 dk: soru"
 		var ys := _mudur_yas(String(r["mid"]))
-		if ys >= 60.0 and metin.find("Seni bekliyor:") >= 0:
-			metin = metin.replace("Seni bekliyor:", "Seni bekliyor · %s:" % Bekleme.yas_metni(ys))
+		if ys >= 60.0 and metin.find(Dil.t("Seni bekliyor:")) >= 0:
+			metin = metin.replace(Dil.t("Seni bekliyor:"), Dil.t("Seni bekliyor · %s:") % Bekleme.yas_metni(ys))
 	var tw := 250.0
 	var satir := Yazi.sar(metin, 12, tw, 3)
 	var lh := Yazi.yuk(12) + 1.0

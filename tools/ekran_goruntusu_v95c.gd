@@ -34,6 +34,12 @@ func _kaydet_img(img: Image, ad: String) -> void:
 	img.save_png(_yol(ad))
 	print("kaydedildi: ", ad, " ", img.get_size())
 
+func _dk(n: int) -> String:
+	return Dil.t("%d dk") % n
+
+func _bek(n: int) -> String:
+	return Dil.t("%d bekliyor") % n
+
 func _kontrol(ad: String, ok: bool) -> void:
 	sonuc.append([ad, ok])
 	print("KONTROL ", ad, ": ", "TAMAM" if ok else "BASARISIZ")
@@ -270,21 +276,21 @@ func _bolum_serit() -> void:
 	# --- 1) etiketli sayaç çipi
 	var sm := s.sayac_metni()
 	_not("sayac_metni", sm)
-	_kontrol("sayaç metni 'bekliyor' içeriyor ('%s')" % sm, sm.find("bekliyor") >= 0)
-	_kontrol("sayaç metni en eski yaşı gösteriyor: '15 dk'", sm.find("15 dk") >= 0)
+	_kontrol("sayaç metni 'bekliyor' içeriyor ('%s')" % sm, sm.find(Dil.t("bekliyor")) >= 0)
+	_kontrol("sayaç metni en eski yaşı gösteriyor: '15 dk'", sm.find(_dk(15)) >= 0)
 	_odak("m2")
 	await _bekle(0.6)
 	await _topla("serit m2")
-	_kontrol("çip çiziliyor: '1 bekliyor · 15 dk'", _yazi_tam("1 bekliyor · 15 dk"))
-	_kontrol("sol blok: 'bekliyor · 15 dk' (yaş)", _yazi_tam("bekliyor · 15 dk") or _yazi_tam("BEKLİYOR · 15 dk"))
+	_kontrol("çip çiziliyor: '1 bekliyor · 15 dk'", _yazi_tam(_bek(1) + " · " + _dk(15)))
+	_kontrol("sol blok: 'bekliyor · 15 dk' (yaş)", _yazi_tam(Dil.t("bekliyor") + " · " + _dk(15)) or _yazi_tam(Dil.t("BEKLİYOR") + " · " + _dk(15)))
 	var it2: Dictionary = s.guncel_is()
-	_kontrol("2. satır kaynağı 'Seni bekliyor · 15 dk' biçiminde", _satir_ara(it2, "Seni bekliyor · 15 dk") >= 0)
-	s._sat2 = maxi(0, _satir_ara(it2, "Seni bekliyor · 15 dk"))
+	_kontrol("2. satır kaynağı 'Seni bekliyor · 15 dk' biçiminde", _satir_ara(it2, Dil.t("Seni bekliyor · %s") % _dk(15)) >= 0)
+	s._sat2 = maxi(0, _satir_ara(it2, Dil.t("Seni bekliyor · %s") % _dk(15)))
 	s._kay2 = 1.0
 	s._onc_satir = ""
 	await _topla("serit m2 satir2")
 	_not("satir2 / olay / sat2", [s.satir2_metni(), s.olay_aktif(), s._sat2, s._odak_mid])
-	_kontrol("2. satır çiziliyor: 'Seni bekliyor · 15 dk'", _yazi_var("Seni bekliyor · 15 dk"))
+	_kontrol("2. satır çiziliyor: 'Seni bekliyor · 15 dk'", _yazi_var(Dil.t("Seni bekliyor · %s") % _dk(15)))
 	_kontrol("normal bağlamda (m2 ≈120k) halka/'≈' metni yok", not s._baglam_goster(it2) and not _yazi_icerir("≈120k") and not _yazi_icerir("≈312k"))
 	_kontrol("renk: 15 dk kehribar koyu ton, kırmızı değil", Bekleme.renk(900.0) == Bekleme.KEHRIBAR_KOYU and Bekleme.renk(900.0).r > Bekleme.renk(900.0).g)
 	_kaydet_img(_serit_img(), "serit_bekliyor")
@@ -294,30 +300,30 @@ func _bolum_serit() -> void:
 	await _topla("serit m1")
 	var it1: Dictionary = s.guncel_is()
 	_kontrol("bağlam uyarı: m1 için halka gösterilir ve '≈312k' çiziliyor", s._baglam_goster(it1) and _yazi_tam("≈312k"))
-	_kontrol("bağlam uyarı: devir satırı yok (yalnız devirde)", _satir_ara(it1, "yeni oturum öner") < 0)
+	_kontrol("bağlam uyarı: devir satırı yok (yalnız devirde)", _satir_ara(it1, Dil.t(" · yeni oturum öner").trim_prefix(" · ")) < 0)
 	_kaydet_img(_serit_img(), "serit_baglam_uyari")
 	# --- 4) arka plan satırı
-	var ar := _satir_ara(it1, "arka planda komut çalışıyor")
+	var ar := _satir_ara(it1, Dil.t("arka planda komut çalışıyor"))
 	_kontrol("arka plan: m1 satırlarında 'arka planda komut çalışıyor' var (idx %d)" % ar, ar >= 0)
 	s._sat2 = maxi(ar, 0)
 	s._kay2 = 1.0
 	s._onc_satir = ""
 	await _topla("serit m1 arka")
 	_not("arka satir2 / olay / sat2", [s.satir2_metni(), s.olay_aktif(), s._sat2, s._odak_mid])
-	_kontrol("arka plan satırı çiziliyor", _yazi_var("arka planda komut çalışıyor"))
+	_kontrol("arka plan satırı çiziliyor", _yazi_var(Dil.t("arka planda komut çalışıyor")))
 	# --- bağlam devir (m3: 430k) + 2. satır
 	_odak("m3")
 	await _bekle(0.6)
 	await _topla("serit m3")
 	var it3: Dictionary = s.guncel_is()
 	_kontrol("bağlam devir: m3 halka + '≈430k'", s._baglam_goster(it3) and _yazi_tam("≈430k"))
-	var dv := _satir_ara(it3, "Bağlam ≈430k · yeni oturum öner")
+	var dv := _satir_ara(it3, Dil.t("Bağlam %s · yeni oturum öner") % "≈430k")
 	_kontrol("devir: 2. satır döngüsünde 'Bağlam ≈430k · yeni oturum öner' (idx %d)" % dv, dv >= 0)
 	s._sat2 = maxi(dv, 0)
 	s._kay2 = 1.0
 	s._onc_satir = ""
 	await _topla("serit m3 devir")
-	_kontrol("devir satırı çiziliyor", _yazi_var("Bağlam ≈430k"))
+	_kontrol("devir satırı çiziliyor", _yazi_var(Dil.t("Bağlam %s · yeni oturum öner") % "≈430k"))
 	_kaydet_img(_serit_img(), "serit_baglam_devir")
 	# --- 2) iki bekleyen: en uzun önce, nabız hızı
 	var d2 := taban.duplicate(true)
@@ -348,13 +354,13 @@ func _bolum_serit() -> void:
 	_odak("m3")
 	await _bekle(0.6)
 	var cip := s.sayac_metni()
-	_kontrol("iki bekleyen: sayaç '%s' (2 bekliyor · 33 dk)" % cip, cip.find("2 bekliyor") >= 0 and cip.find("33 dk") >= 0)
+	_kontrol("iki bekleyen: sayaç '%s' (2 bekliyor · 33 dk)" % cip, cip.find(_bek(2)) >= 0 and cip.find(_dk(33)) >= 0)
 	_kontrol("30 dk üstü: nabız periyodu 1 sn (2× hızlı), 15 dk: 2 sn", Bekleme.nabiz_sn(s.en_eski_yas()) == 1.0 and Bekleme.nabiz_sn(900.0) == 2.0)
 	s._animasyon()
 	_kontrol("30 dk üstü: animasyon zamanlayıcısı 0,25 sn (≈4 fps)", absf(s._anim.wait_time - 0.25) < 0.001)
 	await _topla("serit iki")
-	_kontrol("çip çiziliyor: '2 bekliyor · 33 dk'", _yazi_tam("2 bekliyor · 33 dk"))
-	_kontrol("sol blok yaşı: 'bekliyor · 33 dk'", _yazi_tam("bekliyor · 33 dk") or _yazi_tam("BEKLİYOR · 33 dk"))
+	_kontrol("çip çiziliyor: '2 bekliyor · 33 dk'", _yazi_tam(_bek(2) + " · " + _dk(33)))
+	_kontrol("sol blok yaşı: 'bekliyor · 33 dk'", _yazi_tam(Dil.t("bekliyor") + " · " + _dk(33)) or _yazi_tam(Dil.t("BEKLİYOR") + " · " + _dk(33)))
 	_kaydet_img(_serit_img(), "serit_iki_bekleyen")
 	_ver(taban.duplicate(true))
 	await _bekle(0.5)
@@ -368,20 +374,20 @@ func _bolum_pano() -> void:
 	app.puantaj_ac()
 	await _bekle(0.7)
 	_kontrol("pano açıldı", app.gorunum == "puantaj" and app._pano.visible)
-	var gun_beklenen := ["Per", "Cum", "Cts", "Paz", "Pts", "Sal", "Çar"]
+	var gun_beklenen := Dil.ta(["Per", "Cum", "Cts", "Paz", "Pts", "Sal", "Çar"])
 	for i in 2:
 		app._pano.sekme_ayarla(i)
 		await _bekle(0.3)
 		await _topla("pano sekme %d" % i)
-		_kontrol("pano sekme %d: paralel toplam notu çiziliyor" % i, _yazi_icerir("Paralel çalışan işçilerin toplamı") and _yazi_icerir("24 saati aşabilir"))
+		_kontrol("pano sekme %d: paralel toplam notu çiziliyor" % i, _yazi_icerir(Dil.t("Paralel çalışan işçilerin toplamı; 24 saati aşabilir")))
 		var eksik: Array = []
 		for g in gun_beklenen:
 			if not _yazi_tam(g):
 				eksik.append(g)
 		_kontrol("pano sekme %d: gün adları %s (eksik %s)" % [i, str(gun_beklenen), str(eksik)], eksik.is_empty())
-		_kontrol("pano sekme %d: eski 'Pzt'/'Cmt' kısaltması yok, 'Pts' ve 'Paz' ayrı" % i, not _yazi_tam("Pzt") and not _yazi_tam("Cmt") and _yazi_tam("Pts") and _yazi_tam("Paz"))
-		_kontrol("pano sekme %d: ekip ekseni değer etiketi '≈13,9 sa' (en yüksek çubuk)" % i, _yazi_tam("≈13,9 sa"))
-		_kontrol("pano sekme %d: 'Çar' (bugün vurgusu) çiziliyor" % i, _yazi_tam("Çar"))
+		_kontrol("pano sekme %d: eski 'Pzt'/'Cmt' kısaltması yok, 'Pts' ve 'Paz' ayrı" % i, not _yazi_tam("Pzt") and not _yazi_tam("Cmt") and _yazi_tam(Dil.t("Pts")) and _yazi_tam(Dil.t("Paz")))
+		_kontrol("pano sekme %d: ekip ekseni değer etiketi '≈13,9 sa' (en yüksek çubuk)" % i, _yazi_tam(PuantajPano.sure(13.9 * 3600.0)))
+		_kontrol("pano sekme %d: 'Çar' (bugün vurgusu) çiziliyor" % i, _yazi_tam(Dil.t("Çar")))
 		await _ekran_img("pano_" + ["bugun", "hafta"][i])
 	app._pano.sekme_ayarla(0)
 	app.esc()

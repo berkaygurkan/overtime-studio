@@ -77,7 +77,7 @@ func _draw() -> void:
 	Yazi.kutu(self, sekme, Color("e8c46a"), 8.0, YAZI, 2.0)
 	Yazi.kutu(self, KART, KAGIT, 12.0, YAZI, 2.0)
 	Yazi.kutu(self, Rect2(sekme.position + Vector2(2, 14), Vector2(sekme.size.x - 4, 12)), Color("e8c46a"), 0.0)
-	Yazi.yaz(self, "KARİYER KARTI", sekme.position + Vector2(10, 3), 12, YAZI, Color("e8c46a"))
+	Yazi.yaz(self, Dil.t("KARİYER KARTI"), sekme.position + Vector2(10, 3), 12, YAZI, Color("e8c46a"))
 
 func _ic_ciz() -> void:
 	var c := _ic
@@ -97,33 +97,33 @@ func _ic_ciz() -> void:
 	y += 86.0 + 12.0
 	if not bool(_k.get("bulundu", false)):
 		var p: Puantaj = app.puantaj if app != null else null
-		var neden := "Puantaj şu an kapalı." if p == null else ("Puantaj hâlâ hesaplanıyor…" if not p.hazir_mi else "Bu çalışan için henüz kayıt yok.")
+		var neden := Dil.t("Puantaj şu an kapalı.") if p == null else (Dil.t("Puantaj hâlâ hesaplanıyor…") if not p.hazir_mi else Dil.t("Bu çalışan için henüz kayıt yok."))
 		Yazi.yaz(c, neden, Vector2(x, y), 14, SOLUK, KAGIT, bw)
 		_kay_duzenle(y + 30.0 + kay.ofs)
 		return
 	if bool(_k.get("birlesik", false)):   # v9.4.2: numaralı müdür masası -> şirket müdürünün toplu kaydı
-		Yazi.yaz(c, "%s'nun tüm müdür masaları birlikte" % String(_k.get("kayit_ad", ad)), Vector2(x, y), 12, SOLUK, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("%s'nun tüm müdür masaları birlikte") % String(_k.get("kayit_ad", ad)), Vector2(x, y), 12, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(12) + 8.0
 	# --- sayılar
 	var g: Dictionary = _k["gorev"]
 	var tw := (bw - 12.0) / 3.0
-	var s1 := [[str(int(g["toplam"])), "toplam görev"], [str(int(g["hafta"])), "bu hafta"], [str(int(g["bugun"])), "bugün"]]
+	var s1 := [[str(int(g["toplam"])), Dil.t("toplam görev")], [str(int(g["hafta"])), Dil.t("bu hafta")], [str(int(g["bugun"])), Dil.t("bugün")]]
 	for i in 3:
 		PuantajPano.stat(c, Rect2(x + i * (tw + 6.0), y, tw, 46), String(s1[i][0]), String(s1[i][1]))
 	y += 46.0 + 6.0
-	var s2 := [[PuantajPano.sure(float(_k["sn_toplam"])), "toplam çalışma"], [PuantajPano.sure(float(_k["ort_gorev_sn"])), "ortalama görev"], [str(int(_k["arac_cagrisi"])), "araç çağrısı"]]
+	var s2 := [[PuantajPano.sure(float(_k["sn_toplam"])), Dil.t("toplam çalışma")], [PuantajPano.sure(float(_k["ort_gorev_sn"])), Dil.t("ortalama görev")], [str(int(_k["arac_cagrisi"])), Dil.t("araç çağrısı")]]
 	for i in 3:
 		PuantajPano.stat(c, Rect2(x + i * (tw + 6.0), y, tw, 46), String(s2[i][0]), String(s2[i][1]))
 	y += 46.0 + 12.0
 	if tur == "mudur" and not _yonetici_ek.is_empty():
-		y = PuantajPano.baslik(c, "MÜDÜR", x, y, bw)
-		Yazi.yaz(c, "%d işçiye iş verdi · %d plan adımı bitirdi" % [int(_yonetici_ek["verilen_is"]), int(_yonetici_ek["adim"])], Vector2(x, y), 13, YAZI, KAGIT, bw)
+		y = PuantajPano.baslik(c, Dil.t("MÜDÜR"), x, y, bw)
+		Yazi.yaz(c, Dil.t("%d işçiye iş verdi · %d plan adımı bitirdi") % [int(_yonetici_ek["verilen_is"]), int(_yonetici_ek["adim"])], Vector2(x, y), 13, YAZI, KAGIT, bw)
 		y += Yazi.yuk(13) + 12.0
 	# --- şirketler
-	y = PuantajPano.baslik(c, "EN ÇOK ÇALIŞTIĞI ŞİRKETLER", x, y, bw)
+	y = PuantajPano.baslik(c, Dil.t("EN ÇOK ÇALIŞTIĞI ŞİRKETLER"), x, y, bw)
 	var sl: Array = _k.get("sirketler", [])
 	if sl.is_empty():
-		Yazi.yaz(c, "Henüz şirket kaydı yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Henüz şirket kaydı yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	var en := 1.0
 	for s in sl:
@@ -140,10 +140,10 @@ func _ic_ciz() -> void:
 		y += 8.0 + 8.0
 	y += 4.0
 	# --- son 5 görev
-	y = PuantajPano.baslik(c, "SON 5 GÖREV", x, y, bw)
+	y = PuantajPano.baslik(c, Dil.t("SON 5 GÖREV"), x, y, bw)
 	var sg: Array = _k.get("son_gorevler", [])
 	if sg.is_empty():
-		Yazi.yaz(c, "Henüz biten görev yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Henüz biten görev yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	for gv in sg:
 		var h := 12.0 + Yazi.yuk(13) + Yazi.yuk(11) + 4.0
@@ -158,15 +158,15 @@ func _ic_ciz() -> void:
 		y += h + 5.0
 	y += 8.0
 	# --- en sevdiği araç
-	y = PuantajPano.baslik(c, "EN SEVDİĞİ ARAÇ", x, y, bw)
+	y = PuantajPano.baslik(c, Dil.t("EN SEVDİĞİ ARAÇ"), x, y, bw)
 	var arac := String(_k.get("sevdigi_arac", ""))
 	if arac != "":
 		Yazi.yaz(c, "%s · %s" % [Yazi.kisalt(arac, 13, 170.0), unvan], Vector2(x, y), 14, YAZI, KAGIT, bw)
 		y += Yazi.yuk(14) + 6.0
-		Yazi.yaz(c, "Süreler aktif çalışma süresidir (≈).", Vector2(x, y), 11, SOLUK, KAGIT, bw)
+		Yazi.yaz(c, Dil.t("Süreler aktif çalışma süresidir (≈)."), Vector2(x, y), 11, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(11)
 	else:
-		Yazi.yaz(c, "Henüz araç kaydı yok.", Vector2(x, y), 12, SOLUK, KAGIT)
+		Yazi.yaz(c, Dil.t("Henüz araç kaydı yok."), Vector2(x, y), 12, SOLUK, KAGIT)
 		y += 22.0
 	_kay_duzenle(y + 14.0 + kay.ofs)
 

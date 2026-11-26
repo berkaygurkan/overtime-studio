@@ -21,20 +21,20 @@ const ISCI_ARAC_ESKI := 3600.0         # v9c: işçinin sonucu gelmemiş aracı 
 const ISCI_ARKA_ESKI := 4 * 3600.0     # v9c: işçinin bildirimi gelmemiş arka plan görevi (run_in_background) bu süreden yeniyse "working"
 const ALT_PENCERE := 30 * 86400.0      # v9b: alt proje (Uğrak) klasörlerinde bu kadar eski oturumlar okunur (katlama için)
 const ILK_BAYT := 128 * 1024           # v9b: ilk insan isteği için baştan okunan en çok bayt
-const GIZLI_AD := "Diğer"              # v9b: gizli klasör oturumlarının Puantaj şirket adı
+const GIZLI_AD := "Diğer"              # v9b: gizli klasör oturumlarının Puantaj şirket adı   # dil: yok
 const ESLEME_SURUM := 4               # v9b: şirket eşleme mantığı değişince artar (Puantaj imzasına girer)
 
 var kok: String
 var ad_haritasi: Dictionary = {}       # klasör son adı -> görünen kat adı
 var sirketler: Dictionary = {}          # şirket (kat) adı -> anahtar kelime listesi
-var gruplar: Dictionary = {}            # v9b: ana şirket -> [alt proje]  ("Başka": ["Uğrak"])
+var gruplar: Dictionary = {}            # v9b: ana şirket -> [alt proje]  ("Başka": ["Uğrak"])   # dil: yok
 var katla_gun := 7.0                    # v9b: alt proje bu kadar gün etkinlik göstermediyse ana kata katlanır
 var oturum_sirket: Dictionary = {}      # v9b: elle eşleme {oturum_kimliği_öneki: şirket}
 var proje_klasoru: Dictionary = {}      # v9.2: şirket -> proje klasörü (elle; yoksa oturumların tek ortak cwd'si)
 var ad_sabit: Array = []                # v9.2: otomatik proje adıyla yeniden adlandırılmayacak şirketler
 var dinamik_adlar: Dictionary = {}      # v9.2: bu çalışmada yapılan yeniden adlandırmalar {eski: yeni}
 var son_yeniden: Array = []             # v9.2: son katlari_kur çağrısında yapılanlar [[eski, yeni]]
-var gizli_klasorler: Array = []         # v9b: bu desenlere uyan klasörlerdeki oturumlar kat olmaz (Puantaj'da "Diğer")
+var gizli_klasorler: Array = []         # v9b: bu desenlere uyan klasörlerdeki oturumlar kat olmaz (Puantaj'da "Diğer")   # dil: yok
 var _kilit: Dictionary = {}             # v9b: oturum kimliği -> {baslik, imza, ad} (ilk içerik eşleşmesi kilitlenir)
 var _bas_onbellek: Dictionary = {}      # yol -> ilk insan isteği (baş değişmez)
 var _onbellek: Dictionary = {}         # yol -> {mtime, size, veri}
@@ -113,7 +113,7 @@ func tara(simdi: float = -1.0) -> Dictionary:
 		simdi = Time.get_unix_time_from_system()
 	var da := DirAccess.open(kok)
 	if da == null:
-		return {"now": simdi, "floors": [], "error": "klasör yok: " + kok}
+		return {"now": simdi, "floors": [], "error": "klasör yok: " + kok}   # dil: yok (iç hata anahtarı; plaza begins_with ile gizler)
 	if _ayar_surum != AyarKaynak.surum:   # v9.6: arayüzden düzenleme yapıldı
 		_ayar_surum = AyarKaynak.surum
 		yeniden_yukle()
@@ -580,7 +580,7 @@ static func guncel_is_sec(soru: String, adim: String, recap: String, son_tamam: 
 		return s
 	s = Yazi.duz(son_tamam)
 	if s != "":
-		return "Son: " + Yazi.kisalt_sozcuk(s, 150)
+		return Dil.t("Son: ") + Yazi.kisalt_sozcuk(s, 150)
 	return Yazi.duz(baslik)
 
 ## Planın son tamamlanan adımı (fikstür/eski veri için).
@@ -944,7 +944,7 @@ static func _arka_gorevler(satirlar: PackedStringArray) -> Dictionary:
 	idrx.compile("(?:with ID: |\\(ID: )([A-Za-z0-9]+)")
 	var tidrx := RegEx.new()
 	tidrx.compile("<task-id>([A-Za-z0-9]+)</task-id>")
-	var son_wrap := 0.0   # v9.4.4: müdür bu andan sonra "iş bitti" dedi; ondan ÖNCE başlamış arka plan işi artık beklenmiyor (unutulan dev sunucusu vb.)
+	var son_wrap := 0.0   # v9.4.4: müdür bu andan sonra "iş bitti" dedi; ondan ÖNCE başlamış arka plan işi artık beklenmiyor (unutulan dev sunucusu vb.)   # dil: yok
 	for satir in satirlar:
 		if satir.find("<task-id>") >= 0:
 			for m in tidrx.search_all(satir):

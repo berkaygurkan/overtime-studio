@@ -460,6 +460,19 @@ func _v7_testleri() -> void:
 	esit("isim: ilk Geronimo", m_a["ad"], "Geronimo")
 	esit("isim: ikinci Geronimo #2", m_b["ad"], "Geronimo #2")
 	esit("isim: rol 2. masa", m_b["rol"], "Müdür (2. masa)")
+	# v10: İngilizce roller / etiketler (Dil.kod = "en"); sonra Türkçeye dön
+	var dil0 := Dil.kod
+	Dil.kod = "en"
+	Dil.yenile()
+	esit("dil en: roller", [Sprites.unvan("kidemli"), Sprites.unvan("uygulayici"), Sprites.unvan("asset-ustasi"), Sprites.unvan("test-kosucu"), Sprites.unvan("tarayici"), Sprites.unvan("Explore")],
+		["Senior Engineer", "Developer", "Visual Artist", "QA Tester", "Intern", "Researcher"])
+	esit("dil en: mudur rolu 2. masa", Isimler.rol_etiketi(2), "Manager (desk 2)")
+	esit("dil en: durum adlari", [Yazi.durum("waiting")["ad"], Yazi.durum("working")["ad"], Yazi.durum("done")["ad"]], ["Waiting for you", "Working", "Done"])
+	esit("dil en: guncel_is Son:", O.guncel_is_sec("", "", "", "Run tests", "Title"), "Last: Run tests")
+	esit("dil en: sure", [Detay.fmt_dur(30.0), Detay.fmt_dur(300.0), Detay.fmt_dur(4000.0)], ["30 s", "5 min", "1 h 6 min"])
+	esit("dil en: sirket sozluk eksiksiz", Dil.eksik.has("Çalışıyor"), false)
+	Dil.kod = dil0
+	Dil.yenile()
 	# tarama sırası değişse de numara kalıcı
 	var v2 := {"now": 1100.0, "floors": [{"key": "Fluff Frenzy", "name": "Fluff Frenzy", "managers": [
 		{"id": "b", "state": "working", "last_active": 1090.0, "workers": []},

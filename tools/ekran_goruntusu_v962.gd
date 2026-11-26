@@ -86,10 +86,10 @@ func _initialize() -> void:
 	_kontrol("A: pencere unfocusable (NOACTIVATE)", b.pencere.unfocusable)
 	_kontrol("A: hep üstte bayrağı değişmedi (test modunda kapalı)", b.pencere.always_on_top == (not app.test))
 	_kontrol("A: pencere yüksekliği = kart + ipucu", b.pencere.size.y == Kart.H + Kart.IPUCU_H)
-	_kontrol("A: ipucu yazısı çizildi", _yazi_var("Claude'da aç"))
+	_kontrol("A: ipucu yazısı çizildi", _yazi_var(Kart.ipucu_metni()))
 	var px := 0
 	for k in Yazi.kayit:
-		if String(k.get("m", "")).find("Claude'da aç") >= 0:
+		if String(k.get("m", "")).find(Kart.ipucu_metni()) >= 0:
 			px = int(k.get("px", 0))
 	_kontrol("A: ipucu ≥11 px", px >= 11)
 	_kontrol("A: ⌂ düğmesi yerinde", b.dugme_pencere != null and b.dugme_pencere.visible and not b.dugme_pencere.mouse_passthrough)
@@ -128,7 +128,7 @@ func _initialize() -> void:
 	b.olay(_olay("bekliyor", mid_b))
 	await _bekle(0.8)
 	_kontrol("B: kart göründü", b.pencere != null)
-	_kontrol("B: tıklama geçirir, ipucu yok", b.pencere.mouse_passthrough and not b.kart.tiklanabilir and b.pencere.size.y == Kart.H and not _yazi_var("Claude'da aç"))
+	_kontrol("B: tıklama geçirir, ipucu yok", b.pencere.mouse_passthrough and not b.kart.tiklanabilir and b.pencere.size.y == Kart.H and not _yazi_var(Kart.ipucu_metni()))
 	_kontrol("B: unfocusable", b.pencere.unfocusable)
 	await _kaydet_pencere(b.pencere, "kart_localsiz")
 	b.kart.tikla()
@@ -140,7 +140,7 @@ func _initialize() -> void:
 	Yazi.kayit.clear()
 	b.olay({"tur": "gun_sonu", "tarih": "2026-11-26", "metin": "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max", "mid": mid_a})
 	await _bekle(0.8)
-	_kontrol("gun_sonu: kart var, tıklama geçirir, ipucu yok", b.pencere != null and b.pencere.mouse_passthrough and not b.kart.tiklanabilir and b.pencere.size.y == Kart.H and not _yazi_var("Claude'da aç"))
+	_kontrol("gun_sonu: kart var, tıklama geçirir, ipucu yok", b.pencere != null and b.pencere.mouse_passthrough and not b.kart.tiklanabilir and b.pencere.size.y == Kart.H and not _yazi_var(Kart.ipucu_metni()))
 	await _kaydet_pencere(b.pencere, "kart_gun_sonu")
 	await _kart_bekle_kapat()
 	b.olay({"tur": "rekor", "metin": "Yeni rekor!", "mid": mid_a})

@@ -1,61 +1,125 @@
+<div align="center">
+
+<img src="brand/simge_128.png" width="96" alt="Overtime icon">
+
 # Overtime
 
-**Claude Code oturumların için küçük bir 8-bit ofis binası.** Masaüstünün köşesinde duran, her projeni bir kat, her Claude oturumunu bir müdür,
-her subagent'ı masada çalışan bir işçi olarak gösteren minik bir Godot uygulaması. Claude seni beklerse kat kehribar yanar, köşede küçük bir kart çıkar;
-karta tıklarsan Claude'da o oturum açılır.
+**A tiny 8-bit office building for your Claude Code sessions.**
 
-*A tiny always-on-top 8-bit office building for your Claude Code sessions: one floor per project, managers = sessions, workers = subagents.
-Read-only, no tokens, no network. Windows today, macOS build untested. Turkish UI.*
+Every project is a floor. Every Claude session is a manager at their desk. Every subagent is a worker typing away.
+When Claude needs you, the floor glows amber and a small card slides in. Click it and you're back in that session.
 
-- **Salt okunur:** yalnız `~/.claude/projects/` altındaki oturum kayıtlarını okur. Hiçbir şeye yazmaz, token harcamaz, internete bağlanmaz.
-- **Rahatsız etmez:** odak çalmaz, oyun/film tam ekranken kendiliğinden "yalnız bildirim" moduna geçer, düşük CPU (~%3 plaza, <%1 bildirim).
-- **Üç mod:** Plaza (bina) · Şerit (ekranın üstünde ince hap) · Yalnız bildirim (köşe kartı + ses).
-- **Mesai Defteri:** bugün/hafta/ay kim ne kadar çalıştı (≈), ayın çalışanı, CSV.
+[Download for Windows](../../releases/latest) · [Run from source](#run-from-source-windows--macos) · [Developer guide](docs/DEVELOPER.md) · [Türkçe](#türkçe)
 
-## Hızlı kurulum
+<img src="docs/images/plaza.png" width="300" alt="The Overtime plaza: one floor per project">&nbsp;&nbsp;<img src="docs/images/office.png" width="300" alt="Inside an office: managers and workers">
 
-### Windows (hazır exe)
-1. [Releases](../../releases) sayfasından `Overtime_vX_windows.zip`'i indir, bir klasöre çıkar (4 exe aynı klasörde kalmalı).
-2. `Overtime.exe`'yi aç. SmartScreen "korudu" derse: **Ek bilgi → Yine de çalıştır** (exe'ler imzasız).
-3. Katlar, Claude Code'da çalıştığın proje klasörlerinden kendiliğinden oluşur.
+</div>
 
-### Kaynaktan çalıştır (Windows / macOS)
-1. [Godot 4.7.2](https://godotengine.org/download/archive/) (standart, .NET olmayan sürüm) indir.
-2. `git clone https://github.com/muratcanpayir/overtime-studio.git`
-3. Godot'ta **Import → `project.godot`** seç, ilk açılışta içe aktarmayı bekle, **Run (F5)**.
-   Komut satırından: `godot --path overtime-studio` (ilk kez: `godot --headless --path overtime-studio --import`).
-4. Exe/uygulama üretmek: Godot → Project → Export → **"Windows Dagitim"** ya da **"macOS"** preset'i
-   (export şablonlarını Godot "Manage Export Templates"tan indir). Ayrıntı: [docs/GELISTIRICI.md](docs/GELISTIRICI.md).
+---
 
-> **macOS:** kod macOS yollarına uyarlandı (`scripts/platform_yol.gd`) ama gerçek bir Mac'te **henüz denenmedi**. Windows'a özgü üç yardımcı
-> (görev çubuğu gizleme, otomatik yapıştırma, tam ekran algılama) Mac'te kendiliğinden kapalıdır. Deneme listesi: [docs/TASARIM_MAC.md](TASARIM_MAC.md).
-> İmzasız `.app` ilk açılışta engellenirse: Finder'da sağ tık → **Aç**, ya da `xattr -dr com.apple.quarantine Overtime.app`.
+## Why
 
-## Kullanım
-| Ne | Nasıl |
+Running several Claude Code sessions at once is great, until you realize one of them has been waiting for your answer for 40 minutes.
+Overtime sits quietly in the corner of your desktop and answers three questions at a glance:
+
+- **Who is waiting for me, and for how long?** Amber floors, an hourglass with the waiting time, a strip and a notification card.
+- **What is everyone working on?** Lit windows, the current plan step, worker roles (Senior Engineer, QA Tester, Visual Artist…).
+- **Is a session about to run out of context?** A small ring fills up and suggests a fresh session before it's too late.
+
+## Features
+
+| | |
 |---|---|
-| Bir projenin ofisine gir | Kata tıkla |
-| Oturumun ayrıntısı, son mesajı, planı | Kişiye (müdüre) tıkla |
-| Claude'a cevap / oturumu aç | Detayda "✎ Claude'a cevap yaz…" ya da "↗ Oturumu aç"; bildirim kartına tıkla |
-| Kat adı, renk, logo, maket, gruplama | Kata sağ tık → "Kat adını değiştir…", "Şunun altına al", "Ofisini düzenle…" |
-| Oturum yanlış katta | Kişiye sağ tık → "Başka kata taşı" |
-| Mod değiştir | Binanın üstüne gel → Şerit / Bildirim; ya da tepsi simgesi |
-| Şerit/bildirimden geri dön | Tepsi simgesi (saatin yanındaki ^ altında olabilir) ya da fareyi ekranın sağ alt köşesine götür |
-| Bina ne anlatıyor? | Sağ tık → "Nasıl okunur?" (lejant) |
+| **Plaza** | An always-on-top isometric building. Closed façade by default, or a cut-away view to see every desk. Day and night, quiet to hectic. |
+| **Office** | Click a floor to step inside: managers, workers, speech bubbles with the tool they're using, a project-themed desk model. |
+| **Details** | Click a manager: plan progress, Claude's last message, workers and their tasks, **Reply to Claude** and **Open session** buttons. |
+| **Three modes** | *Plaza* (the building), *Strip* (a slim two-line ticker at the top of the screen), *Notifications only* (just the cards and a soft sound). |
+| **Game & movie aware** | When a full-screen game or video is in front, Overtime switches itself to notifications only and never steals focus. |
+| **Timesheet** | Today / this week / this month: your active time vs. the team's (parallel) time, Employee of the Month, CSV export. |
+| **Make it yours** | Right-click to rename floors, group sub-projects, move a session to another floor, pick colors, logos and desk models. |
+| **English & Türkçe** | English by default; switch from the tray icon or right-click menu (*Language / Dil*). |
 
-## Ayarlar ve gizlilik
-- Senin ayarların: `%APPDATA%\Godot\app_userdata\Overtime\ofis_ayarlar.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Overtime/`).
-  Arayüzden yaptığın her değişiklik buraya yazılır.
-- `ayarlar.json`: herkes için genel varsayılanlar (çalışan isim havuzu, eşikler).
-- `ayarlar_kisisel.json` (isteğe bağlı, **repoda yok**): proje → kat eşlemelerini dosyayla vermek istersen `ayarlar_kisisel.ornek.json`'u kopyala.
-  Dağıtım exe'sine girmez.
-- Uygulama yalnız okur: `~/.claude/projects/**` (transcript JSONL, `subagents/*.meta.json`) ve Claude masaüstü uygulamasının oturum eşlemesi
-  ("Oturumu aç" için). Hiçbir veriyi dışarı göndermez.
+<div align="center">
 
-## Geliştirici / yapay zekâ asistanı için
-Mimari, dosya haritası, kurallar (odak güvenliği, test güvenliği), testlerin nasıl koşulacağı ve veri sözleşmesi:
-**[docs/GELISTIRICI.md](docs/GELISTIRICI.md)**. Kod ve yorumlar Türkçedir.
+<img src="docs/images/details.png" width="260" alt="Session details">&nbsp;<img src="docs/images/timesheet.png" width="260" alt="Timesheet">&nbsp;<img src="docs/images/plaza_night.png" width="260" alt="The plaza at night">
 
-## Lisans
-Henüz lisans eklenmedi: kodu inceleyebilir ve kendi kullanımın için derleyebilirsin; yeniden dağıtım için sahibine sor.
-Font: Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`).
+<img src="docs/images/strip.png" width="640" alt="Strip mode"><br>
+<img src="docs/images/notification.png" width="320" alt="Notification card">
+
+</div>
+
+## Privacy and safety
+
+- **Read-only.** Overtime only reads Claude Code's local session logs in `~/.claude/projects/` and the Claude desktop app's session index (for *Open session*). It never writes to them.
+- **No network, no tokens.** Nothing leaves your machine. It doesn't call any API.
+- **Never presses Enter for you.** *Reply to Claude* copies your text, opens the session and (on Windows) pastes it. Sending is always your click.
+- **Doesn't steal focus.** Windows are non-activating; background updates never bring Overtime to the front.
+- Your settings live in one file: `%APPDATA%\Godot\app_userdata\Overtime\ofis_ayarlar.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Overtime/`).
+
+## Install
+
+### Windows (ready-made)
+1. Download `Overtime_vX_windows.zip` from [Releases](../../releases/latest) and unzip it anywhere. Keep the four `.exe` files together.
+2. Run `Overtime.exe`. If SmartScreen says *"Windows protected your PC"*, choose **More info → Run anyway** (the executables aren't code-signed).
+3. That's it. Floors appear automatically from the projects you use with Claude Code.
+
+The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` hides the windows from the taskbar, `tam_ekran.exe` detects full-screen games and movies, and `yapistir.exe` pastes your reply into Claude.
+
+### Run from source (Windows / macOS)
+1. Install **[Godot 4.7.2](https://godotengine.org/download/archive/)** (standard edition, not .NET).
+2. `git clone https://github.com/muratcanpayir/overtime-studio.git`
+3. Open Godot → **Import** → select `project.godot` → **Run** (F5).
+   Or from a terminal: `godot --path overtime-studio` (first time: `godot --headless --path overtime-studio --import`).
+4. To build your own executable: **Project → Export** → preset **"Windows Dagitim"** or **"macOS"** (install export templates via *Editor → Manage Export Templates* first).
+
+> **macOS status:** the code handles macOS paths and the build is prepared, but it **hasn't been tested on a real Mac yet**.
+> The three Windows helpers are simply disabled there. An unsigned `.app` may be blocked on first launch: right-click → **Open**,
+> or run `xattr -dr com.apple.quarantine Overtime.app`. Test checklist: [TASARIM_MAC.md](TASARIM_MAC.md) (Turkish).
+
+## Using it
+
+| To… | Do this |
+|---|---|
+| Step into a project | Click its floor |
+| See a session's plan, last message and workers | Click the manager |
+| Answer Claude | *Reply to Claude* in details, or click the notification card |
+| Rename a floor, change its color, logo or desk model | Right-click the floor → *Rename floor* / *Edit office* |
+| Fix a session that landed on the wrong floor | Right-click the manager → *Move to floor* |
+| Group a sub-project under its main project | Right-click the floor → *Move under* |
+| Switch modes | Hover the building → *Strip* / *Alerts*, or use the tray icon |
+| Come back from Strip / Notifications only | Tray icon, or push the mouse into the bottom-right screen corner |
+| Learn what every badge means | Right-click → *How to read* |
+
+<div align="center"><img src="docs/images/legend.png" width="300" alt="How to read the building"></div>
+
+## FAQ
+
+**Does it work with the Claude Code CLI, or only the desktop app?**
+Both. Overtime reads the session logs that Claude Code writes locally. *Open session* and *Reply to Claude* need the Claude desktop app.
+
+**Does it cost tokens or slow Claude down?**
+No. It only reads files that already exist on disk. Typical usage: ~3 % of one CPU core in plaza mode, under 1 % in notifications-only mode.
+
+**Why are the "team hours" higher than 24 h some days?**
+Team time is a parallel total: three workers busy for one hour count as three hours.
+
+**Why is the code in Turkish?**
+Overtime started as a personal tool. Code and comments are Turkish, the UI is English by default.
+The [developer guide](docs/DEVELOPER.md) explains the architecture in English.
+
+## Project status
+
+Overtime is a personal project shared as-is. Windows is the main platform; macOS builds are untested.
+This repository is read-only for the public. Feel free to fork it for your own use.
+There is **no license** yet, which means all rights are reserved: you can read the code and run it for yourself, but please ask before redistributing.
+The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`).
+
+---
+
+## Türkçe
+
+**Overtime**, Claude Code oturumlarını küçük bir 8-bit ofis binası olarak gösterir: her proje bir kat, her oturum bir müdür, her subagent bir işçi.
+Claude seni beklerse kat kehribar yanar, köşede bir kart çıkar; karta tıklayınca o oturuma dönersin.
+Arayüz varsayılan olarak İngilizce, tepsi simgesinden ya da sağ tık menüsünden **Language / Dil → Türkçe** seçilebilir.
+Kurulum: [Releases](../../releases/latest) sayfasından zip'i indir, çıkar, `Overtime.exe`'yi aç. Salt okunurdur, internete bağlanmaz, token harcamaz.
+Geliştirici notları: [docs/DEVELOPER.md](docs/DEVELOPER.md) (İngilizce) · [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Türkçe).

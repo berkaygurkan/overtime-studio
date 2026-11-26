@@ -79,7 +79,7 @@ func _goster(e: Dictionary) -> void:
 		return
 	var w := Window.new()
 	w.visible = false
-	w.title = "Overtime bildirim"
+	w.title = "Overtime bildirim"   # dil: yok (pencere başlığı: görev çubuğu gözcüsü "Overtime" önekini arar)
 	w.size = Vector2i(Kart.W, Kart.H)
 	w.borderless = true
 	w.unresizable = true
@@ -107,7 +107,7 @@ func _goster(e: Dictionary) -> void:
 	if app.mod == "bildirim":
 		dw = Window.new()
 		dw.visible = false
-		dw.title = "Overtime plazaya dön"
+		dw.title = "Overtime plazaya dön"   # dil: yok (pencere başlığı)
 		dw.size = Vector2i(KartDugme.W, KartDugme.H)
 		dw.borderless = true
 		dw.unresizable = true

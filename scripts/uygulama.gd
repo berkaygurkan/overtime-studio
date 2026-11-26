@@ -21,7 +21,7 @@ var gorunum := "plaza"
 var olcek := 1.0
 var hep_ustte := true                   ## v5: varsayılan AÇIK (eski ayar dosyasında bir kez açılır)
 var test_ust_zorla := false             ## test: hep üstte bayrağı test modunda da uygulansın (gizli masaüstü)
-var bosverilen := {}                    ## {oturum_id: last_active} "Boşver" kayıtları
+var bosverilen := {}                    ## {oturum_id: last_active} "Boşver" kayıtları # dil: yok (yorum)
 var _surum_gecis := false
 var lejant_goruldu := false
 var saat := 14.0
@@ -68,7 +68,7 @@ var _kz: Kaydirici = null              ## basılı kaydırma (çubuk / içerik s
 var _tik_bekle := false                ## kaydırılabilir bölgede basış: sürüklenmezse bırakınca tıklama sayılır
 var _tik_nokta := Vector2.ZERO
 var _geri_yol: GeriYol
-var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (gorev_gizle.exe gözcüsü); tepsi menüsü "Görev çubuğunda göster"
+var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (gorev_gizle.exe gözcüsü); tepsi menüsü "Görev çubuğunda göster" # dil: yok (yorum)
 var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız kendi başlattığım)
 var gozcu_yolu := ""
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
@@ -81,7 +81,7 @@ var _kariyer_kaynak := "plaza"          ## kariyer kartı hangi görünümden a�
 var zorla_seviye := ""                  ## OFIS_YOGUNLUK=sakin|normal|yogun|haldir (test/önizleme); boş: gerçek yoğunluk
 var zorla_gece := false                 ## OFIS_GECE=1
 const PLAZA_GORUNUMLER := ["kesit", "kapali"]   ## v9d: "karma" eski değeri kapali sayılır (_pg_norm)
-const PLAZA_GORUNUM_AD := ["Kesit (açık katlar)", "Kapalı bina (üstüne gelince açılır)"]
+const PLAZA_GORUNUM_AD := ["Kesit (açık katlar)", "Kapalı bina (üstüne gelince açılır)"]   # dil: yok (kullanımda Dil.t)
 var plaza_gorunum := "kapali"            ## v9d: kesit | kapali (varsayılan; "karma" = kapali). ayar: plaza_gorunum, OFIS_PLAZA_GORUNUM
 var pg_secildi := false                ## v9d: kullanıcı görünümü kendisi seçti mi (v9 varsayılanı kesit tek seferlik kapaliya geçer)
 static func _pg_norm(g: String) -> String:
@@ -97,11 +97,15 @@ var hosgeldin_goruldu := false           ## ayar: hosgeldin_goruldu
 var _hosgeldin_acik := false
 var _hg_tamam_r := Rect2()
 var _hg_lejant_r := Rect2()
+var dil_ayar := ""                      ## v10: kullanıcının seçtiği arayüz dili "en" | "tr" (ayar dosyası "dil"); Dil.varsayilan(dil_ayar) etkin dili verir
+var _dil_yaz_gerek := false              ## ayar dosyası var ama "dil" yok (eski kullanıcı): "tr" olarak bir kez yazılır
+var dil_degisti_say := 0                 ## test: kullanıcı dil seçimi sayısı
+var _dil_surum_son := 0                  ## Dil.surum izleme: değişince plaza/ofis yeniden kurulur
 var _ayar_surum_son := 0                 ## AyarKaynak.surum izleme: değişince plaza/ofis yeniden kurulur
 var _metin_w: Window = null
 var _metin_le: LineEdit = null
 var _metin_cb := Callable()
-var zorla_eszaman := -1                 ## test: "haldır huldur: N iş aynı anda" sayısı
+var zorla_eszaman := -1                 ## test: "haldır huldur: N iş aynı anda" sayısı # dil: yok (yorum)
 var mesai_esik_sn := 600                ## ayar: puantaj_esik_sn (300 / 600 / 900)
 var v8_gecmis: Array = []               ## dağıtılan gun_sonu / rekor olayları (son 20; test)
 var konfeti_say := 0
@@ -153,6 +157,8 @@ func _ready() -> void:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
 			get_window().position = Vector2i(-6000, -6000)
 	_ayar_yukle()
+	if _dil_yaz_gerek and not test:
+		_dil_dosyaya_yaz()
 	AyarKaynak.kullanici_yolu = _ayar_yol   # v9.6: okuyucu/logo/tema kullanıcı katmanı da bu dosya
 	Isimler.yukle(_ayar_yol)
 	if OS.get_environment("OFIS_MOD") != "":
@@ -162,9 +168,9 @@ func _ready() -> void:
 	zorla_gece = OS.get_environment("OFIS_GECE") == "1"
 	if _pg_norm(OS.get_environment("OFIS_PLAZA_GORUNUM")) in PLAZA_GORUNUMLER:
 		plaza_gorunum = _pg_norm(OS.get_environment("OFIS_PLAZA_GORUNUM"))
-	if OS.get_environment("OFIS_ORNEK") == "1":
+	if OS.get_environment("OFIS_ORNEK") in ["1", "en"]:
 		veri_kaynagi = func() -> Dictionary:
-			var f := FileAccess.open("res://tests/fixtures/ornek_model.json", FileAccess.READ)
+			var f := FileAccess.open("res://tests/fixtures/ornek_model_en.json" if OS.get_environment("OFIS_ORNEK") == "en" else "res://tests/fixtures/ornek_model.json", FileAccess.READ)
 			return JSON.parse_string(f.get_as_text())
 	elif not veri_kaynagi.is_valid():
 		_okuyucu = Okuyucu.new()
@@ -366,7 +372,7 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 				else:
 					var w := Window.new()
 					w.visible = false
-					w.title = "Overtime şerit"
+					w.title = "Overtime şerit"   # dil: yok (iç ad: görev çubuğu gözcüsü "Overtime" önekini arar)
 					w.min_size = Vector2i(0, 0)
 					w.size = Vector2i(Serit.TAM, Serit.YUK)
 					w.borderless = true
@@ -596,10 +602,17 @@ func _gercek_saat() -> float:
 
 func _ayar_yukle() -> void:
 	if not FileAccess.file_exists(_ayar_yol):
+		dil_ayar = "en"   # v10: hiç ayar dosyası yok = yeni kurulum -> İngilizce
+		Dil.ayarla(Dil.varsayilan(dil_ayar))
+		_dil_yaz_gerek = true
 		return
 	var f := FileAccess.open(_ayar_yol, FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
+		var kd := String(d.get("dil", ""))
+		dil_ayar = kd if kd in Dil.DILLER else "tr"   # v10: dosya var ama "dil" yok = eski kullanıcı -> Türkçe (bir kez yazılır)
+		Dil.ayarla(Dil.varsayilan(dil_ayar))
+		_dil_yaz_gerek = kd == ""
 		olcek = clampf(float(d.get("olcek", 1.0)), 1.0, 2.0)
 		var sv := int(d.get("surum", 0))
 		if sv < SURUM:
@@ -649,7 +662,7 @@ func _ayar_kaydet() -> void:
 			mevcut = eski   # kat_adlari gibi başka anahtarları koru
 	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
 			"mod": oyun_profili.kayit_modu(mod) if oyun_profili != null else mod, "oyun_profili": oyun_profili_acik, "ses": ses_acik, "duzey": ses_duzey, "bildir": bildir, "kart": kart_konum, "serit_cx": serit_cx, "serit_y": serit_y, "surum": SURUM, "bosverilen": bosverilen,
-			"gun_sonu_bildirim": bool(bildir.get("gun_sonu", true)), "puantaj_esik_sn": mesai_esik_sn, "gorev_cubugunda_gizle": gorev_cubugunda_gizle, "otomatik_yapistir": otomatik_yapistir, "plaza_gorunum": plaza_gorunum, "pg_secildi": pg_secildi}, true)
+			"gun_sonu_bildirim": bool(bildir.get("gun_sonu", true)), "puantaj_esik_sn": mesai_esik_sn, "gorev_cubugunda_gizle": gorev_cubugunda_gizle, "otomatik_yapistir": otomatik_yapistir, "plaza_gorunum": plaza_gorunum, "pg_secildi": pg_secildi, "dil": dil_ayar if dil_ayar != "" else ("en" if Dil.en_mi() else "tr")}, true)
 	var f := FileAccess.open(_ayar_yol, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(mevcut))
@@ -670,6 +683,45 @@ func _pencere_ayarla() -> void:
 			win.position = _kayit_konum
 		else:
 			win.position = ur.position + ur.size - ws - Vector2i(10, 10)
+
+## v10: yalnız "dil" anahtarını yazar (ayar dosyası yeni kurulumda ya da eski kullanıcıda dil kaydı olsun diye); başka anahtarları korur.
+func _dil_dosyaya_yaz() -> void:
+	var mevcut := {}
+	if FileAccess.file_exists(_ayar_yol):
+		var eski = JSON.parse_string(FileAccess.get_file_as_string(_ayar_yol))
+		if eski is Dictionary:
+			mevcut = eski
+	mevcut["dil"] = dil_ayar
+	var f := FileAccess.open(_ayar_yol, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(mevcut))
+
+## v10: arayüz dili. YALNIZ kullanıcı tıklamasıyla çağrılır (tepsi / sağ tık menüsü; veri turu ya da olay asla); pencere bayraklarına dokunmaz (v9.6.1).
+## Yeniden başlatma gerekmez: Dil.surum değişir, plaza/ofis yeniden kurulur, açık kart görünümleri ve şerit yeniden çizilir, tepsi menüsü her açılışta yeniden kurulur.
+func dil_ayarla(kod: String) -> void:
+	if not kod in Dil.DILLER:
+		return
+	dil_ayar = kod
+	Dil.ayarla(kod)
+	dil_degisti_say += 1
+	_ayar_kaydet()
+	if _tepsi != null:
+		_tepsi.dil_yenile()
+	_menu_acik = false
+	_hedef = {}
+	ofis_yenile()   # _tara -> veri_ver: Dil.surum değişti -> plaza + ofis yeniden kurulur, şerit verisi tazelenir
+	if _serit != null:
+		_serit.queue_redraw()
+	if gorunum == "puantaj" and _pano != null:
+		_pano.yenile()
+	elif gorunum == "kariyer" and _kariyer != null:
+		_kariyer.guncelle()
+	for c in [_detay, _pano, _kariyer, _duzenle]:
+		if c != null and is_instance_valid(c):
+			c.queue_redraw()
+	if _ust != null:
+		_ust.queue_redraw()
+	_poli_iste()
 
 ## v9d: plaza görünümü (kesit | kapali; karma = kapali): tepsi alt menüsü, sağ tık menüsü, ayar, OFIS_PLAZA_GORUNUM.
 func plaza_gorunum_ayarla(g: String) -> void:
@@ -925,15 +977,15 @@ func claude_gonder(mid: String, metin: String) -> bool:
 			yapistirildi = yapistir_baslat()
 	var ipucu := ""
 	if t == "":
-		ipucu = "Claude'da oturum açılıyor." if url != "" else "Bu oturum Claude uygulamasında bulunamadı."
+		ipucu = Dil.t("Claude'da oturum açılıyor.") if url != "" else Dil.t("Bu oturum Claude uygulamasında bulunamadı.")
 	elif url == "":
-		ipucu = "Panoya kopyalandı. Bu oturum Claude uygulamasında bulunamadı."
+		ipucu = Dil.t("Panoya kopyalandı. Bu oturum Claude uygulamasında bulunamadı.")
 	elif yapistirildi or (test and otomatik_yapistir):
-		ipucu = "Panoya kopyalandı, Claude'a yapıştırılıyor. Olmazsa %s; göndermek için Enter." % PlatformYol.kisayol("V")
+		ipucu = Dil.t("Panoya kopyalandı, Claude'a yapıştırılıyor. Olmazsa %s; göndermek için Enter.") % PlatformYol.kisayol("V")
 	else:
-		ipucu = "Panoya kopyalandı · Claude'da %s, sonra Enter." % PlatformYol.kisayol("V")
+		ipucu = Dil.t("Panoya kopyalandı · Claude'da %s, sonra Enter.") % PlatformYol.kisayol("V")
 	if _geri_yol != null:
-		_geri_yol.ipucu_goster("Overtime — Claude'a cevap", ipucu)
+		_geri_yol.ipucu_goster(Dil.t("Overtime — Claude'a cevap"), ipucu)
 	return url != ""
 
 ## Cevap yazma penceresi ("Adını değiştir…" gibi küçük, odak alan Window). Ctrl+Enter = gönder, Esc = kapat.
@@ -944,7 +996,7 @@ func cevap_ac(mid: String) -> void:
 	cevap_kapat()
 	_cevap_mid = mid
 	var w2 := Window.new()
-	w2.title = "Claude'a cevap yaz"
+	w2.title = Dil.t("Claude'a cevap yaz")
 	w2.visible = false
 	w2.size = Vector2i(360, 250)
 	w2.borderless = true
@@ -957,7 +1009,7 @@ func cevap_ac(mid: String) -> void:
 	pn.add_theme_stylebox_override("panel", _isim_stil(Yazi.KOYU, Color("ffd24a"), 12))
 	w2.add_child(pn)
 	var et := Label.new()
-	et.text = "Claude'a cevap · %s" % String(m.get("ad", m.get("title", "")))
+	et.text = Dil.t("Claude'a cevap · %s") % String(m.get("ad", m.get("title", "")))
 	et.position = Vector2(16, 10)
 	et.size = Vector2(328, 22)
 	et.clip_text = true
@@ -969,7 +1021,7 @@ func cevap_ac(mid: String) -> void:
 	te.position = Vector2(14, 38)
 	te.size = Vector2(332, 118)
 	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	te.placeholder_text = "Cevabını yaz…"
+	te.placeholder_text = Dil.t("Cevabını yaz…")
 	te.add_theme_font_override("font", Yazi.font())
 	te.add_theme_font_size_override("font_size", 14)
 	te.add_theme_color_override("font_color", Color.WHITE)
@@ -986,14 +1038,14 @@ func cevap_ac(mid: String) -> void:
 				cevap_onayla(te.text))
 	pn.add_child(te)
 	var ip := Label.new()
-	ip.text = PlatformYol.kisayol("Enter") + ": panoya kopyala ve Claude'da aç · Esc: vazgeç"
+	ip.text = Dil.t("%s: panoya kopyala ve Claude'da aç · Esc: vazgeç") % PlatformYol.kisayol("Enter")
 	ip.position = Vector2(16, 160)
 	ip.add_theme_font_override("font", Yazi.font())
 	ip.add_theme_font_size_override("font_size", 11)
 	ip.add_theme_color_override("font_color", Color("b8c2dc"))
 	pn.add_child(ip)
 	var ip2 := Label.new()
-	ip2.text = "Enter'a Overtime basmaz: göndermeyi sen onaylarsın."
+	ip2.text = Dil.t("Enter'a Overtime basmaz: göndermeyi sen onaylarsın.")
 	ip2.position = Vector2(16, 176)
 	ip2.add_theme_font_override("font", Yazi.font())
 	ip2.add_theme_font_size_override("font_size", 11)
@@ -1001,7 +1053,7 @@ func cevap_ac(mid: String) -> void:
 	pn.add_child(ip2)
 	for i in 2:
 		var b := Button.new()
-		b.text = "Gönder" if i == 0 else "Vazgeç"
+		b.text = Dil.t("Gönder") if i == 0 else Dil.t("Vazgeç")
 		b.position = Vector2(14 + i * 172, 202)
 		b.size = Vector2(160, 36)
 		b.focus_mode = Control.FOCUS_NONE
@@ -1084,7 +1136,7 @@ func isim_degistir_ac(mid: String, wid := "") -> void:
 		_isim_bolum = "mudur"
 		_isim_anahtar = _kat_adi_of(mid)
 		mevcut = String(m.get("temel_ad", m.get("ad", "")))
-		aciklama = "Müdürün adı · %s" % _isim_anahtar
+		aciklama = Dil.t("Müdürün adı · %s") % _isim_anahtar
 	else:
 		var w := {}
 		for x in m.get("workers", []):
@@ -1095,9 +1147,9 @@ func isim_degistir_ac(mid: String, wid := "") -> void:
 		_isim_bolum = "isci"
 		_isim_anahtar = Isimler.isci_anahtar(String(w.get("type", "")))
 		mevcut = String(w.get("ad", ""))
-		aciklama = "Çalışanın adı · %s" % Sprites.unvan(String(w.get("type", "")))
+		aciklama = Dil.t("Çalışanın adı · %s") % Sprites.unvan(String(w.get("type", "")))
 	var w2 := Window.new()
-	w2.title = "Overtime · Adını değiştir"
+	w2.title = Dil.t("Overtime · Adını değiştir")
 	w2.visible = false
 	w2.size = Vector2i(320, 142)
 	w2.borderless = true
@@ -1134,7 +1186,7 @@ func isim_degistir_ac(mid: String, wid := "") -> void:
 			isim_kapat())
 	pn.add_child(le)
 	var ip := Label.new()
-	ip.text = "Enter: kaydet · Esc: vazgeç · boş bırak: varsayılan ad"
+	ip.text = Dil.t("Enter: kaydet · Esc: vazgeç · boş bırak: varsayılan ad")
 	ip.position = Vector2(16, 76)
 	ip.add_theme_font_override("font", Yazi.font())
 	ip.add_theme_font_size_override("font_size", 11)
@@ -1142,7 +1194,7 @@ func isim_degistir_ac(mid: String, wid := "") -> void:
 	pn.add_child(ip)
 	for i in 2:
 		var b := Button.new()
-		b.text = "Tamam" if i == 0 else "Vazgeç"
+		b.text = Dil.t("Tamam") if i == 0 else Dil.t("Vazgeç")
 		b.position = Vector2(14 + i * 152, 98)
 		b.size = Vector2(140, 34)
 		b.focus_mode = Control.FOCUS_NONE
@@ -1206,12 +1258,12 @@ func _kat_menu_ogeleri(key: String) -> void:
 	var f := _floor_bul(key)
 	if f.is_empty():
 		return
-	_menu_ogeler.append({"ad": "Kat adını değiştir…", "eylem": "katad"})
+	_menu_ogeler.append({"ad": Dil.t("Kat adını değiştir…"), "eylem": "katad"})
 	if not _altina_adaylari(key).is_empty():
-		_menu_ogeler.append({"ad": "Şunun altına al  ›", "eylem": "altm"})
+		_menu_ogeler.append({"ad": Dil.t("Şunun altına al  ›"), "eylem": "altm"})
 	if _alt_kat_mi(f):
-		_menu_ogeler.append({"ad": "Ayrı kat yap", "eylem": "ayri"})
-	_menu_ogeler.append({"ad": "Ofisini düzenle…", "eylem": "duzenle"})
+		_menu_ogeler.append({"ad": Dil.t("Ayrı kat yap"), "eylem": "ayri"})
+	_menu_ogeler.append({"ad": Dil.t("Ofisini düzenle…"), "eylem": "duzenle"})
 
 const MENU_ALT_MAX := 14   ## alt menüde en çok bu kadar kat adı (pencere 660 px)
 
@@ -1260,7 +1312,7 @@ func baska_kata_tasi(mid: String, yazilan: String) -> void:
 func baska_kata_altina(kat_key: String, yazilan: String) -> void:
 	var var_ad := _kat_adi_bul(yazilan)
 	if var_ad == "" or not var_ad in _altina_adaylari(kat_key):
-		_ipucu("Overtime — Kat", "\"%s\" adında uygun bir kat yok." % yazilan.strip_edges())
+		_ipucu(Dil.t("Overtime — Kat"), Dil.t("\"%s\" adında uygun bir kat yok.") % yazilan.strip_edges())
 		return
 	kati_altina_al(kat_key, var_ad)
 
@@ -1270,7 +1322,7 @@ func kat_ad_sor(kat_key: String) -> void:
 	if f.is_empty():
 		return
 	var ad := String(f.get("name", ""))
-	_metin_ac("Overtime · Kat adı", "Kat adı · %s" % ad, ad, "Enter: kaydet · Esc: vazgeç · boş bırak: otomatik ad",
+	_metin_ac(Dil.t("Overtime · Kat adı"), Dil.t("Kat adı · %s") % ad, ad, Dil.t("Enter: kaydet · Esc: vazgeç · boş bırak: otomatik ad"),
 			func(t: String): kat_adi_ayarla(kat_key, t))
 
 ## Katın adını kullanıcı katmanına yazar: kat_ad_elle {ilk ad: yeni ad}. Boş / ilk adla aynı = kaydı sil (otomatiğe dön). Hemen taranır.
@@ -1292,7 +1344,7 @@ func kat_adi_ayarla(kat_key: String, yeni: String) -> bool:
 		return false
 	for g in _veri.get("floors", []):
 		if String(g.get("key", "")) != kat_key and String(g.get("name", "")) == hedef_ad:
-			_ipucu("Overtime — Kat adı", "\"%s\" adında bir kat zaten var." % hedef_ad)
+			_ipucu(Dil.t("Overtime — Kat adı"), Dil.t("\"%s\" adında bir kat zaten var.") % hedef_ad)
 			return false
 	if hedef_ad == ilk:
 		AyarKaynak.kullanici_yaz("kat_ad_elle", ilk, null)
@@ -1347,7 +1399,7 @@ func oturum_tasi(mid: String, kat: String) -> void:
 
 ## "Yeni kat…": oturumu henüz olmayan bir kat adına taşır.
 func yeni_kat_sor(mid: String) -> void:
-	_metin_ac("Overtime · Yeni kat", "Yeni kat adı", "", "Enter: taşı · Esc: vazgeç",
+	_metin_ac(Dil.t("Overtime · Yeni kat"), Dil.t("Yeni kat adı"), "", Dil.t("Enter: taşı · Esc: vazgeç"),
 			func(t: String): yeni_kata_tasi(mid, t))
 
 ## Yeni (henüz olmayan) kat adı: okuyucunun otomatik proje adı bu adı ezmesin diye kat_ad_elle {ad: ad} ile korunur (v9.2 otomatik ad, v9.6 elle ad kuralı).
@@ -1417,7 +1469,7 @@ func _metin_ac(pencere_baslik: String, aciklama: String, ilk: String, ipucu: Str
 	pn.add_child(ip)
 	for i in 2:
 		var b := Button.new()
-		b.text = "Tamam" if i == 0 else "Vazgeç"
+		b.text = Dil.t("Tamam") if i == 0 else Dil.t("Vazgeç")
 		b.position = Vector2(14 + i * 152, 98)
 		b.size = Vector2(140, 34)
 		b.focus_mode = Control.FOCUS_NONE
@@ -1485,16 +1537,16 @@ func _duzenle_dugme_ciz() -> void:
 	var bg := Color("3a4670") if hv else Yazi.KOYU
 	Yazi.kutu(_ust, r, bg, 7.0, Color("9fb4ff") if hv else Color(1, 1, 1, 0.5), 1.5)
 	if r.size.x > 40.0:
-		Yazi.yaz_orta(_ust, "✎ Düzenle", r.get_center(), 12, Color.WHITE, bg)
+		Yazi.yaz_orta(_ust, Dil.t("✎ Düzenle"), r.get_center(), 12, Color.WHITE, bg)
 	else:
 		Yazi.yaz_orta(_ust, "✎", r.get_center(), 13, Color.WHITE, bg)
 
 # ---------------------------------------------------------------- v9.6: hoş geldin kartı (ilk açılış)
 const HOSGELDIN_SATIRLAR := [
-	"Her Claude Code projen bir kat.",
-	"Biri seni beklerse kehribar yanar.",
-	"Kata tıkla = ofis, kişiye tıkla = ayrıntı.",
-	"Sağ tık = düzenle. Kaybolursan: tepsi simgesi ya da ekranın sağ alt köşesi.",
+	"Her Claude Code projen bir kat.",   # dil: yok (kullanımda Dil.t)
+	"Biri seni beklerse kehribar yanar.",   # dil: yok (kullanımda Dil.t)
+	"Kata tıkla = ofis, kişiye tıkla = ayrıntı.",   # dil: yok (kullanımda Dil.t)
+	"Sağ tık = düzenle. Kaybolursan: tepsi simgesi ya da ekranın sağ alt köşesi.",   # dil: yok (kullanımda Dil.t)
 ]
 var hosgeldin_r := Rect2()   ## test: son çizilen kart dikdörtgeni
 
@@ -1535,7 +1587,7 @@ func _hosgeldin_ciz() -> void:
 	var satirlar: Array = []
 	var govde_h := 0.0
 	for m in HOSGELDIN_SATIRLAR:
-		var sl: Array = Yazi.sar(String(m), 13, bw - 16.0, 3)
+		var sl: Array = Yazi.sar(Dil.t(String(m)), 13, bw - 16.0, 3)
 		satirlar.append(sl)
 		govde_h += sl.size() * Yazi.yuk(13) + 9.0
 	var ph := 22.0 + Yazi.yuk(19) + 14.0 + govde_h + 8.0 + 36.0 + 20.0
@@ -1544,7 +1596,7 @@ func _hosgeldin_ciz() -> void:
 	Yazi.kutu(_ust, r, Yazi.KAGIT, 12.0, Color("2a2433"), 2.0)
 	var x := r.position.x + 22.0
 	var y := r.position.y + 20.0
-	Yazi.yaz(_ust, "Overtime'a hoş geldin", Vector2(x, y), 19, Yazi.KAGIT_YAZI, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Overtime'a hoş geldin"), Vector2(x, y), 19, Yazi.KAGIT_YAZI, Yazi.KAGIT)
 	y += Yazi.yuk(19) + 14.0
 	for sl in satirlar:
 		Yazi.kutu(_ust, Rect2(x, y + Yazi.yuk(13) * 0.5 - 3.0, 6, 6), Color("c27a10"), 3.0)
@@ -1559,14 +1611,14 @@ func _hosgeldin_ciz() -> void:
 	var h2 := _dugme_hover == "hg_lejant"
 	var b1 := Color("ffe27a") if h1 else Color("ffd23f")
 	Yazi.kutu(_ust, _hg_tamam_r, b1, 8.0, Color("2a2433"), 1.5)
-	Yazi.yaz_orta(_ust, "Tamam", _hg_tamam_r.get_center(), 14, Yazi.MUREKKEP, b1)
+	Yazi.yaz_orta(_ust, Dil.t("Tamam"), _hg_tamam_r.get_center(), 14, Yazi.MUREKKEP, b1)
 	var b2 := Color("3a4670") if h2 else Yazi.KOYU
 	Yazi.kutu(_ust, _hg_lejant_r, b2, 8.0, Color(1, 1, 1, 0.5), 1.5)
-	Yazi.yaz_orta(_ust, "Nasıl okunur?", _hg_lejant_r.get_center(), 14, Color.WHITE, b2)
+	Yazi.yaz_orta(_ust, Dil.t("Nasıl okunur?"), _hg_lejant_r.get_center(), 14, Color.WHITE, b2)
 
 ## Yeni veri: yapı değiştiyse görünen sahneyi yeniden kurar; yoksa yalnız durumları tazeler.
 func veri_ver(d: Dictionary) -> void:
-	if OS.get_environment("OFIS_ORNEK") == "1" and d.has("now"):
+	if OS.get_environment("OFIS_ORNEK") in ["1", "en"] and d.has("now"):
 		Bekleme.sahte_sn = float(d["now"])   # v10a: fikstür saati (bekleme yaşı sabit kalsın)
 	_veriyi_isle(d)
 	_ilk_veri = true
@@ -1590,8 +1642,9 @@ func veri_ver(d: Dictionary) -> void:
 	if _plaza == null:
 		return
 	var imza := _imza_hesapla(d)
-	var ayar_degisti := AyarKaynak.surum != _ayar_surum_son   # v9.6: renk/logo/tema/ad düzenlendi: plaza + ofis yeniden kurulur
+	var ayar_degisti := AyarKaynak.surum != _ayar_surum_son or Dil.surum != _dil_surum_son   # v9.6: renk/logo/tema/ad düzenlendi: plaza + ofis yeniden kurulur
 	_ayar_surum_son = AyarKaynak.surum
+	_dil_surum_son = Dil.surum
 	if imza != _imza or ayar_degisti:
 		_imza = imza
 		_plaza_kirli = true
@@ -1955,7 +2008,7 @@ func _dugmeler() -> Array:
 		return liste
 	var o: Vector2 = _plaza.dugme_konum() if gorunum == "plaza" else _ofis.dugme_konum()
 	if gorunum == "plaza":
-		var spec := [["serit", "Şerit", "serit"], ["bildirim", "Bildirim", "zil"], ["puantaj", "Puantaj", "cubuk"], ["pin", "Sabitle", "pin"], ["min", "", "min"], ["x", "", "x"]]
+		var spec := [["serit", Dil.t("Şerit"), "serit"], ["bildirim", Dil.t("Bildirim"), "zil"], ["puantaj", Dil.t("Puantaj"), "cubuk"], ["pin", Dil.t("Sabitle"), "pin"], ["min", "", "min"], ["x", "", "x"]]
 		var gen: Array = []
 		var top := 4.0 * (spec.size() - 1)
 		for sp in spec:
@@ -2000,12 +2053,12 @@ func _dugme_at(p: Vector2) -> String:
 
 func _ipucu_metni(kod: String) -> String:
 	match kod:
-		"serit": return "Şerit modu: ekranın üstünde tek satır. Tam ekran oyunda bile görünür, tıklamayı geçirir."
-		"bildirim": return "Yalnız bildirim: bina gizlenir; bir şey olunca köşede kart ve ses gelir."
-		"puantaj": return "Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin."
-		"pin": return "Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s." % ("AÇIK" if hep_ustte else "KAPALI")
-		"min": return "Küçült: pencereyi görev çubuğuna indirir."
-		"x": return "Kapat: Overtime uygulamasından çıkar."
+		"serit": return Dil.t("Şerit modu: ekranın üstünde tek satır. Tam ekran oyunda bile görünür, tıklamayı geçirir.")
+		"bildirim": return Dil.t("Yalnız bildirim: bina gizlenir; bir şey olunca köşede kart ve ses gelir.")
+		"puantaj": return Dil.t("Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin.")
+		"pin": return Dil.t("Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s.") % (Dil.t("AÇIK") if hep_ustte else Dil.t("KAPALI"))
+		"min": return Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
+		"x": return Dil.t("Kapat: Overtime uygulamasından çıkar.")
 	return ""
 
 func fare_hareket(p: Vector2) -> void:
@@ -2232,37 +2285,43 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		if _menu_kat == "" and gorunum in ["ofis", "detay"]:
 			_menu_kat = _kat_key
 	if alt == "altina":
-		_menu_ogeler.append({"ad": "Hangi katın altına?", "baslik": true, "eylem": ""})
+		_menu_ogeler.append({"ad": Dil.t("Hangi katın altına?"), "baslik": true, "eylem": ""})
 		var an := _menu_hedefler.size() if _menu_hedefler.size() <= MENU_ALT_MAX else MENU_ALT_MAX - 1
 		for i in an:
 			_menu_ogeler.append({"ad": String(_menu_hedefler[i]), "eylem": "altina:%d" % i})
 		if _menu_hedefler.size() > MENU_ALT_MAX:
-			_menu_ogeler.append({"ad": "Başka kat… (adını yaz)", "eylem": "altina_baska"})
-		_menu_ogeler.append({"ad": "‹ Ana menü", "eylem": "anamenu"})
+			_menu_ogeler.append({"ad": Dil.t("Başka kat… (adını yaz)"), "eylem": "altina_baska"})
+		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "tasi":
-		_menu_ogeler.append({"ad": "Hangi kata taşınsın?", "baslik": true, "eylem": ""})
+		_menu_ogeler.append({"ad": Dil.t("Hangi kata taşınsın?"), "baslik": true, "eylem": ""})
 		var tn := _menu_hedefler.size() if _menu_hedefler.size() <= MENU_ALT_MAX else MENU_ALT_MAX - 1
 		for i in tn:
 			_menu_ogeler.append({"ad": String(_menu_hedefler[i]), "eylem": "tasi:%d" % i})
 		if _menu_hedefler.size() > MENU_ALT_MAX:
-			_menu_ogeler.append({"ad": "Başka kat… (adını yaz)", "eylem": "tasi_baska"})
-		_menu_ogeler.append({"ad": "Yeni kat…", "eylem": "tasi_yeni"})
+			_menu_ogeler.append({"ad": Dil.t("Başka kat… (adını yaz)"), "eylem": "tasi_baska"})
+		_menu_ogeler.append({"ad": Dil.t("Yeni kat…"), "eylem": "tasi_yeni"})
 		if AyarKaynak.sozluk("oturum_sirket").has(_menu_mid.substr(0, 8)):
-			_menu_ogeler.append({"ad": "Otomatik (eşlemeyi kaldır)", "eylem": "tasi_oto"})
-		_menu_ogeler.append({"ad": "‹ Ana menü", "eylem": "anamenu"})
+			_menu_ogeler.append({"ad": Dil.t("Otomatik (eşlemeyi kaldır)"), "eylem": "tasi_oto"})
+		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("kat"):
 		_kat_menu_ogeleri(_menu_kat)
 	if alt == "" and b.is_empty() and gorunum == "ofis" and _menu_kat != "":
-		_menu_ogeler.append({"ad": "Ofisini düzenle…", "eylem": "duzenle"})
+		_menu_ogeler.append({"ad": Dil.t("Ofisini düzenle…"), "eylem": "duzenle"})
+	if alt == "dil":
+		var dk := "en" if Dil.en_mi() else "tr"
+		_menu_ogeler.append({"ad": "Language / Dil", "baslik": true, "eylem": ""})   # dil: yok
+		_menu_ogeler.append({"ad": "English", "eylem": "dil:en", "secili": dk == "en"})
+		_menu_ogeler.append({"ad": "Türkçe", "eylem": "dil:tr", "secili": dk == "tr"})   # dil: yok
+		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "gorunum":
 		for i in PLAZA_GORUNUMLER.size():
-			_menu_ogeler.append({"ad": PLAZA_GORUNUM_AD[i], "eylem": "pg:%s" % PLAZA_GORUNUMLER[i], "secili": plaza_gorunum == PLAZA_GORUNUMLER[i]})
-		_menu_ogeler.append({"ad": "‹ Ana menü", "eylem": "anamenu"})
+			_menu_ogeler.append({"ad": Dil.t(PLAZA_GORUNUM_AD[i]), "eylem": "pg:%s" % PLAZA_GORUNUMLER[i], "secili": plaza_gorunum == PLAZA_GORUNUMLER[i]})
+		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("mid") and not _mudur_bul(String(b["mid"])).is_empty():
 		var bm := _mudur_bul(String(b["mid"]))
-		_menu_ogeler.append({"ad": "Adını değiştir…", "eylem": "isim:%s:%s" % [b["mid"], b["wid"]]})
+		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:%s:%s" % [b["mid"], b["wid"]]})
 		if String(b["wid"]) == "":   # v9.6: oturumu başka kata taşı
-			_menu_ogeler.append({"ad": "Başka kata taşı  ›", "eylem": "tasim"})
+			_menu_ogeler.append({"ad": Dil.t("Başka kata taşı  ›"), "eylem": "tasim"})
 		var kad := String(bm.get("ad", ""))
 		var ktur := "mudur"
 		if String(b["wid"]) != "":
@@ -2271,25 +2330,26 @@ func menu_ac(p: Vector2, alt := "") -> void:
 				if String(kw.get("id", "")) == String(b["wid"]):
 					kad = String(kw.get("ad", ""))
 		if kad != "":
-			_menu_ogeler.append({"ad": "Kariyer", "eylem": "kariyer:%s:%s" % [ktur, kad]})
+			_menu_ogeler.append({"ad": Dil.t("Kariyer"), "eylem": "kariyer:%s:%s" % [ktur, kad]})
 		if String(b["wid"]) == "" and claude_url_of(String(bm.get("local_id", ""))) != "":
-			_menu_ogeler.append({"ad": "Claude'a cevap yaz…", "eylem": "cevap:%s" % b["mid"]})
-			_menu_ogeler.append({"ad": "Oturumu aç", "eylem": "ac:%s" % b["mid"]})
+			_menu_ogeler.append({"ad": Dil.t("Claude'a cevap yaz…"), "eylem": "cevap:%s" % b["mid"]})
+			_menu_ogeler.append({"ad": Dil.t("Oturumu aç"), "eylem": "ac:%s" % b["mid"]})
 		if String(b["wid"]) == "" and String(bm.get("state", "")) == "waiting":
-			_menu_ogeler.append({"ad": "Boşver (cevap gerekmiyor)", "eylem": "bosver:%s" % b["mid"]})
+			_menu_ogeler.append({"ad": Dil.t("Boşver (cevap gerekmiyor)"), "eylem": "bosver:%s" % b["mid"]})
 	if alt == "":
 		if gorunum != "plaza":
-			_menu_ogeler.append({"ad": "Geri", "eylem": "geri"})
+			_menu_ogeler.append({"ad": Dil.t("Geri"), "eylem": "geri"})
 		if gorunum != "puantaj":
-			_menu_ogeler.append({"ad": "Puantaj (Mesai Defteri)", "eylem": "puantaj"})
-		_menu_ogeler.append({"ad": "Plaza görünümü  ›", "eylem": "pgm"})
-		_menu_ogeler.append({"ad": "Hep üstte", "eylem": "ust", "kutu": true})
-		for o in [[1.0, "Boyut 1×"], [1.5, "Boyut 1,5×"], [2.0, "Boyut 2×"]]:
+			_menu_ogeler.append({"ad": Dil.t("Puantaj (Mesai Defteri)"), "eylem": "puantaj"})
+		_menu_ogeler.append({"ad": Dil.t("Plaza görünümü  ›"), "eylem": "pgm"})
+		_menu_ogeler.append({"ad": Dil.t("Hep üstte"), "eylem": "ust", "kutu": true})
+		for o in [[1.0, Dil.t("Boyut 1×")], [1.5, Dil.t("Boyut 1,5×")], [2.0, Dil.t("Boyut 2×")]]:
 			_menu_ogeler.append({"ad": o[1], "eylem": "olcek:%s" % str(o[0]), "secili": absf(olcek - o[0]) < 0.01})
-		_menu_ogeler.append({"ad": "Şerit modu", "eylem": "mod:serit"})
-		_menu_ogeler.append({"ad": "Yalnız bildirim", "eylem": "mod:bildirim"})
-		_menu_ogeler.append({"ad": "Lejant", "eylem": "lejant"})
-		_menu_ogeler.append({"ad": "Kapat", "eylem": "kapat"})
+		_menu_ogeler.append({"ad": Dil.t("Şerit modu"), "eylem": "mod:serit"})
+		_menu_ogeler.append({"ad": Dil.t("Yalnız bildirim"), "eylem": "mod:bildirim"})
+		_menu_ogeler.append({"ad": "Language / Dil  ›", "eylem": "dilm"})   # dil: yok (iki dilli etiket)
+		_menu_ogeler.append({"ad": Dil.t("Lejant"), "eylem": "lejant"})
+		_menu_ogeler.append({"ad": Dil.t("Kapat"), "eylem": "kapat"})
 	var mw := MENU_W
 	var mh := _menu_ogeler.size() * MENU_SATIR + 12.0
 	_menu_pos = Vector2(clampf(p.x, 4.0, W - mw - 4.0), clampf(p.y, 4.0, H - mh - 4.0))
@@ -2303,6 +2363,10 @@ func menu_ac(p: Vector2, alt := "") -> void:
 func _menu_calistir(e: String) -> void:
 	if e == "pgm":
 		menu_ac(_menu_nokta, "gorunum")
+	elif e == "dilm":
+		menu_ac(_menu_nokta, "dil")
+	elif e.begins_with("dil:"):
+		dil_ayarla(e.substr(4))
 	elif e == "anamenu":
 		menu_ac(_menu_nokta)
 	elif e == "katad":
@@ -2329,11 +2393,11 @@ func _menu_calistir(e: String) -> void:
 		yeni_kat_sor(_menu_mid)
 	elif e == "tasi_baska":
 		var mid_t := _menu_mid
-		_metin_ac("Overtime · Başka kat", "Kat adı (var olan ya da yeni)", "", "Enter: taşı · Esc: vazgeç",
+		_metin_ac(Dil.t("Overtime · Başka kat"), Dil.t("Kat adı (var olan ya da yeni)"), "", Dil.t("Enter: taşı · Esc: vazgeç"),
 				func(t: String): baska_kata_tasi(mid_t, t))
 	elif e == "altina_baska":
 		var kat_t := _menu_kat
-		_metin_ac("Overtime · Başka kat", "Hangi katın altına? Kat adı", "", "Enter: altına al · Esc: vazgeç",
+		_metin_ac(Dil.t("Overtime · Başka kat"), Dil.t("Hangi katın altına? Kat adı"), "", Dil.t("Enter: altına al · Esc: vazgeç"),
 				func(t: String): baska_kata_altina(kat_t, t))
 	elif e == "tasi_oto":
 		oturum_tasi(_menu_mid, "")
@@ -2371,7 +2435,7 @@ func _ust_ciz() -> void:
 	if gorunum != "plaza" and gorunum != "duzenle":   # düzenle panelinin kendi "‹ Geri" düğmesi var (ofis_duzenle.gd)
 		Yazi.kutu(_ust, _geri_r, Yazi.KOYU, 8.0, Color("9fb4ff") if _dugme_hover == "geri" else Color(1, 1, 1, 0.25), 1.5)
 		Yazi.ikon(_ust, "geri", _geri_r.position + Vector2(15, 15), 6.0, Color("cfe0ff"))
-		Yazi.yaz(_ust, "Geri", _geri_r.position + Vector2(26, 5), 14, Color.WHITE, Yazi.KOYU)
+		Yazi.yaz(_ust, Dil.t("Geri"), _geri_r.position + Vector2(26, 5), 14, Color.WHITE, Yazi.KOYU)
 	if gorunum == "ofis" and not _menu_acik and not _lejant_acik and not _hosgeldin_acik:
 		_duzenle_dugme_ciz()
 	if _dugme_goster > 0.0 and not _menu_acik and not _lejant_acik and not _hosgeldin_acik:
@@ -2496,26 +2560,26 @@ func _kart_ciz(h: Dictionary) -> void:
 		var started := float(w.get("started", now))
 		var dur := (now - started) if durum == "working" else (float(w.get("last_active", now)) - started)
 		var lt := Serit.arac_fiil(String(w.get("last_tool", "")), String(w.get("type", "")))
-		satirlar.append({"m": "%s · %d araç · %s" % [Detay.fmt_dur(dur), int(w.get("tool_count", 0)), lt if lt != "" else "—"], "px": 11, "renk": Color("b8c2dc")})
+		satirlar.append({"m": Dil.t("%s · %d araç · %s") % [Detay.fmt_dur(dur), int(w.get("tool_count", 0)), lt if lt != "" else "—"], "px": 11, "renk": Color("b8c2dc")})
 	elif not m.is_empty():
-		baslik = "%s · %s" % [String(m.get("ad", "")), String(m.get("rol", "Müdür"))] if String(m.get("ad", "")) != "" else "Müdür"
+		baslik = "%s · %s" % [String(m.get("ad", "")), String(m.get("rol", Dil.t("Müdür")))] if String(m.get("ad", "")) != "" else Dil.t("Müdür")
 		durum = String(m.get("state", "idle"))
 		for l in Yazi.sar(Yazi.duz(String(m.get("title", ""))), 12, 230.0, 2):
 			satirlar.append({"m": l, "px": 12, "renk": Color("f2f4fa")})
-		satirlar.append({"m": "Son hareket %s önce" % Detay.fmt_dur(now - float(m.get("last_active", now))), "px": 11, "renk": Color("b8c2dc")})
+		satirlar.append({"m": Dil.t("Son hareket %s önce") % Detay.fmt_dur(now - float(m.get("last_active", now))), "px": 11, "renk": Color("b8c2dc")})
 		var ct := String(m.get("current_step", ""))
 		if ct != "":
-			satirlar.append({"m": "Adım: " + Yazi.duz(ct), "px": 11, "renk": Color("b8c2dc")})
+			satirlar.append({"m": Dil.t("Adım: ") + Yazi.duz(ct), "px": 11, "renk": Color("b8c2dc")})
 	elif tip == "kat":
 		var f := _floor_bul(String(h.get("kat_key", "")))
 		if f.is_empty():
 			return
 		baslik = String(f.get("name", ""))
 		var s := Detay.kat_sayilari(f)
-		satirlar.append({"m": "%d oturum · %d çalışıyor · %d işçi" % [s["oturum"], s["calisan"], s["isci"]], "px": 12, "renk": Color("f2f4fa")})
+		satirlar.append({"m": Dil.t("%d oturum · %d çalışıyor · %d işçi") % [s["oturum"], s["calisan"], s["isci"]], "px": 12, "renk": Color("f2f4fa")})
 		if s["bekleyen"] > 0:
-			satirlar.append({"m": "%d oturum seni bekliyor" % s["bekleyen"], "px": 12, "renk": Color("ffd23f")})
-		satirlar.append({"m": "Tıkla: ofisi aç", "px": 11, "renk": Color("b8c2dc")})
+			satirlar.append({"m": Dil.t("%d oturum seni bekliyor") % s["bekleyen"], "px": 12, "renk": Color("ffd23f")})
+		satirlar.append({"m": Dil.t("Tıkla: ofisi aç"), "px": 11, "renk": Color("b8c2dc")})
 	else:
 		return
 	var cw := 252.0
@@ -2549,24 +2613,24 @@ func _kart_ciz(h: Dictionary) -> void:
 		y += Yazi.yuk(int(s["px"])) + 1.0
 
 var lejant_alt_y := 0.0   ## test: lejant içeriğinin son satırının alt kenarı (kart sınırı r.end.y - 30)
-var lejant_metin_r: Array = []   ## test: "Kat plakasında" açıklama bloklarının dikdörtgenleri (kesişmemeli, kart içinde)
+var lejant_metin_r: Array = []   ## test: "Kat plakasında" açıklama bloklarının dikdörtgenleri (kesişmemeli, kart içinde) # dil: yok (yorum)
 
 func _lejant_ciz() -> void:
 	var r := Rect2(Vector2(14, 10), Vector2(392, 640))
 	lejant_metin_r.clear()
 	Yazi.kutu(_ust, r, Yazi.KAGIT, 12.0, Color("2a2433"), 2.0)
-	Yazi.yaz(_ust, "Overtime: bu bina ne anlatıyor?", r.position + Vector2(18, 12), 18, Yazi.KAGIT_YAZI, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Overtime: bu bina ne anlatıyor?"), r.position + Vector2(18, 12), 18, Yazi.KAGIT_YAZI, Yazi.KAGIT)
 	var x := r.position.x + 18.0
 	var y := r.position.y + 42.0
 	var bw := r.size.x - 36.0
 	var baslik_renk := Color("5a4a6a")
 	var aciklama := {
-		"working": "Oturum ya da işçi çalışıyor.",
-		"delegating": "Müdür işçileri bekliyor.",
-		"waiting": "Soru sordu, cevabını bekliyor.",
-		"idle": "İş bitti, oturum boşta.",
-		"stale": "İşçi bir süredir yanıt vermedi.",
-		"away": "Uzun süredir hareket yok.",
+		"working": Dil.t("Oturum ya da işçi çalışıyor."),
+		"delegating": Dil.t("Müdür işçileri bekliyor."),
+		"waiting": Dil.t("Soru sordu, cevabını bekliyor."),
+		"idle": Dil.t("İş bitti, oturum boşta."),
+		"stale": Dil.t("İşçi bir süredir yanıt vermedi."),
+		"away": Dil.t("Uzun süredir hareket yok."),
 	}
 	for d in ["waiting", "working", "delegating", "idle", "stale", "away"]:
 		Yazi.cip(_ust, d, Vector2(x, y), 12)
@@ -2576,7 +2640,7 @@ func _lejant_ciz() -> void:
 		y += 25.0
 	# v9.5: kat plakasını okumak (simgeler, bekleme yaşı, arka plan, z, bağlam halkası)
 	y += 3.0
-	Yazi.yaz(_ust, "Kat plakasında", Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Kat plakasında"), Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
 	y += Yazi.yuk(13) + 3.0
 	var sol_w := 100.0
 	var tx := x + sol_w + 6.0
@@ -2585,38 +2649,38 @@ func _lejant_ciz() -> void:
 	var sk := [Color("c0392b"), Color("2f7fd0"), Color("2f9e6a"), Color("8a5a2b"), Color("c27a10"), Color("b0408a")]
 	for i in 6:
 		PlazaP.logo_ciz(_ust, [0, 1, 2, 3, 4, 5][i], Vector2(x + 8.0 + i * 16.0, y + 10.0), 5.0, sk[i])
-	y += _lejant_satir(tx, y, tw, "Kat simgesi + renk = şirket.")
+	y += _lejant_satir(tx, y, tw, Dil.t("Kat simgesi + renk = şirket."))
 	# 2) bekleme yaşı
-	var br := Rect2(Vector2(x, y + 2.0), Vector2(_lejant_rozet_w("14 dk"), Yazi.yuk(11) + 4.0))
+	var br := Rect2(Vector2(x, y + 2.0), Vector2(_lejant_rozet_w(Dil.t("14 dk")), Yazi.yuk(11) + 4.0))
 	Yazi.kutu(_ust, br, Bekleme.KEHRIBAR_KOYU, 5.0, Color(0.1, 0.1, 0.15, 0.9), 1.0)
 	Yazi.ikon(_ust, "kum", br.position + Vector2(12.0, br.size.y * 0.5), 4.4, Yazi.yazi_rengi(Bekleme.KEHRIBAR_KOYU), Bekleme.KEHRIBAR_KOYU)
-	Yazi.yaz(_ust, "14 dk", br.position + Vector2(21.0, 2.0), 11, Yazi.yazi_rengi(Bekleme.KEHRIBAR_KOYU), Bekleme.KEHRIBAR_KOYU)
-	y += _lejant_satir(tx, y, tw, "Kum saati = seni bu kadar süredir bekliyor (2 · 14 dk = 2 oturum, en eskisi).")
+	Yazi.yaz(_ust, Dil.t("14 dk"), br.position + Vector2(21.0, 2.0), 11, Yazi.yazi_rengi(Bekleme.KEHRIBAR_KOYU), Bekleme.KEHRIBAR_KOYU)
+	y += _lejant_satir(tx, y, tw, Dil.t("Kum saati = seni bu kadar süredir bekliyor (2 · 14 dk = 2 oturum, en eskisi)."))
 	# 3) arka plan
-	var ar := Rect2(Vector2(x, y + 2.0), Vector2(_lejant_rozet_w("arka plan"), Yazi.yuk(11) + 4.0))
+	var ar := Rect2(Vector2(x, y + 2.0), Vector2(_lejant_rozet_w(Dil.t("arka plan")), Yazi.yuk(11) + 4.0))
 	var ab := Color("9fb0d0")
 	Yazi.kutu(_ust, ar, ab, 5.0, Color(0.1, 0.1, 0.15, 0.9), 1.0)
 	_plaza._cark_ciz(_ust, ar.position + Vector2(12.0, ar.size.y * 0.5), 5.0, Yazi.yazi_rengi(ab))
-	Yazi.yaz(_ust, "arka plan", ar.position + Vector2(21.0, 2.0), 11, Yazi.yazi_rengi(ab), ab)
-	y += _lejant_satir(tx, y, tw, "arka plan = komut arka planda çalışıyor.")
+	Yazi.yaz(_ust, Dil.t("arka plan"), ar.position + Vector2(21.0, 2.0), 11, Yazi.yazi_rengi(ab), ab)
+	y += _lejant_satir(tx, y, tw, Dil.t("arka plan = komut arka planda çalışıyor."))
 	# 4) z
 	var zr := Rect2(Vector2(x + 2.0, y + 1.0), Vector2(18, 18))
 	Yazi.kutu(_ust, zr, Yazi.KOYU, 5.0, Color(1, 1, 1, 0.5), 1.0)
 	Yazi.ikon(_ust, "z", zr.get_center(), 3.8, Color("cfe0ff"))
-	y += _lejant_satir(tx, y, tw, "Z = uzun süredir yanıt yok, takılmış olabilir.")
+	y += _lejant_satir(tx, y, tw, Dil.t("Z = uzun süredir yanıt yok, takılmış olabilir."))
 	# 5) bağlam halkası: üç seviye
 	var hk := [{"oran": 0.3, "seviye": "normal"}, {"oran": 0.7, "seviye": "uyari"}, {"oran": 0.95, "seviye": "devir"}]
 	for i in 3:
 		Bekleme.halka_ciz(_ust, Vector2(x + 10.0 + i * 26.0, y + 10.0), 8.0, hk[i], 3.0)
-	y += _lejant_satir(tx, y, tw, "halka = bağlam doluluğu. Sarı ≈300k, turuncu ≈400k: yeni oturum öner.")
+	y += _lejant_satir(tx, y, tw, Dil.t("halka = bağlam doluluğu. Sarı ≈300k, turuncu ≈400k: yeni oturum öner."))
 	# v8: ofis yoğunluğu (bina ve şerit)
-	Yazi.yaz(_ust, "Ofis yoğunluğu (bina, ofis içi, şerit)", Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Ofis yoğunluğu (bina, ofis içi, şerit)"), Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
 	y += Yazi.yuk(13) + 3.0
 	var seviye_ad := {
-		"sakin": ["sakin", "pencereler loş, çatıda kuş, herkes kahvede", Color("cfd8ec")],
-		"normal": ["normal", "çalışan katların ışığı yanık", Color("9fe3b5")],
-		"yogun": ["yoğun", "katlardan tık parçacıkları, masada kupalar", Color("ffe27a")],
-		"haldir": ["haldır huldur", "BUSY! neonu, yanıp sönen anten, Pip koşar", Color("ffa58a")],
+		"sakin": [Dil.t("sakin"), Dil.t("pencereler loş, çatıda kuş, herkes kahvede"), Color("cfd8ec")],
+		"normal": [Dil.t("normal"), Dil.t("çalışan katların ışığı yanık"), Color("9fe3b5")],
+		"yogun": [Dil.t("yoğun"), Dil.t("katlardan tık parçacıkları, masada kupalar"), Color("ffe27a")],
+		"haldir": [Dil.t("haldır huldur"), Dil.t("BUSY! neonu, yanıp sönen anten, Pip koşar"), Color("ffa58a")],
 	}
 	for sv in ["sakin", "normal", "yogun", "haldir"]:
 		var sd: Array = seviye_ad[sv]
@@ -2624,19 +2688,19 @@ func _lejant_ciz() -> void:
 		Yazi.yaz(_ust, String(sd[1]), Vector2(x + 104, y + 1), 12, Yazi.KAGIT_YAZI, Yazi.KAGIT, r.end.x - x - 104.0 - 12.0)
 		y += pl.size.y + 3.0
 	y += 3.0
-	Yazi.yaz(_ust, "Puantaj (Mesai Defteri)", Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Puantaj (Mesai Defteri)"), Vector2(x, y), 13, baslik_renk, Yazi.KAGIT)
 	y += Yazi.yuk(13) + 1.0
-	for l in Yazi.sar("Ekip saatleri (≈): düğme, sağ tık, lobi tabelası, tepsi.", 12, bw, 1):
+	for l in Yazi.sar(Dil.t("Ekip saatleri (≈): düğme, sağ tık, lobi tabelası, tepsi."), 12, bw, 1):
 		Yazi.yaz(_ust, String(l), Vector2(x, y), 12, Yazi.KAGIT_YAZI, Yazi.KAGIT)
 		y += Yazi.yuk(12)
 	y += 5.0
-	for metin in ["Kişiye tıkla: detay · Kata tıkla: ofis · Esc: geri · Sağ tık: menü · Sürükle: taşı · Modlar: binanın üstüne gel."]:
+	for metin in [Dil.t("Kişiye tıkla: detay · Kata tıkla: ofis · Esc: geri · Sağ tık: menü · Sürükle: taşı · Modlar: binanın üstüne gel.")]:
 		for l in Yazi.sar(String(metin), 12, bw, 3):
 			Yazi.yaz(_ust, String(l), Vector2(x, y), 12, Yazi.KAGIT_YAZI, Yazi.KAGIT)
 			y += Yazi.yuk(12)
 		y += 3.0
 	lejant_alt_y = y
-	Yazi.yaz(_ust, "Kapatmak için tıkla", Vector2(x, r.end.y - 26), 12, baslik_renk, Yazi.KAGIT)
+	Yazi.yaz(_ust, Dil.t("Kapatmak için tıkla"), Vector2(x, r.end.y - 26), 12, baslik_renk, Yazi.KAGIT)
 
 func _lejant_rozet_w(metin: String) -> float:
 	return 6.0 + 12.0 + 3.0 + Yazi.olc(metin, 11) + 6.0

@@ -16,7 +16,7 @@ const HAP_W := 196
 const HAP_H := 36
 const KART_W := 372
 const KART_H := 84
-const KART_METIN := "Bildirim modu: geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla"
+const KART_METIN := "Bildirim modu: geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla"   # dil: yok (kullanılmıyor)
 
 var app: Node
 var sahte_konum := Vector2i(-1, -1)
@@ -102,7 +102,7 @@ func hap_goster() -> void:
 	_hap_bitis = Time.get_ticks_msec() + int(HAP_SN * 1000.0)
 	if DisplayServer.get_name() == "headless":
 		return
-	var w := _pencere(HAP_W, HAP_H, "Overtime'a dön", true)
+	var w := _pencere(HAP_W, HAP_H, "Overtime'a dön", true)   # dil: yok (pencere başlığı: görev çubuğu gözcüsü "Overtime" önekini arar)
 	var c := HapDugme.new()
 	c.app = app
 	w.add_child(c)
@@ -127,7 +127,7 @@ func hap_kapat() -> void:
 ## Bildirim moduna girerken onay kartı.
 func kart_goster() -> void:
 	kart_say += 1
-	_kart_ac("Overtime — Bildirim modu", "Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla.", KART_SN)
+	_kart_ac(Dil.t("Overtime — Bildirim modu"), Dil.t("Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla."), KART_SN)
 
 ## v9.4: kısa ipucu (ör. "Panoya kopyalandı · Claude'da Ctrl+V, sonra Enter"). Aynı tıklama geçiren kart; başlık "Overtime…" olduğundan görev çubuğunda görünmez.
 var ipucu_say := 0
@@ -141,7 +141,7 @@ func _kart_ac(baslik: String, metin: String, sn: float) -> void:
 	kart_kapat()
 	if DisplayServer.get_name() == "headless":
 		return
-	var w := _pencere(KART_W, KART_H, "Overtime ipucu", false)
+	var w := _pencere(KART_W, KART_H, "Overtime ipucu", false)   # dil: yok (pencere başlığı)
 	var c := OnayKarti.new()
 	c.baslik = baslik
 	c.metin = metin
@@ -193,13 +193,13 @@ class HapDugme extends Control:
 		var bg := Color("34406a") if hover else Yazi.KOYU
 		Yazi.kutu(self, Rect2(1, 1, size.x - 2, size.y - 2), bg, 14.0, Color("ffd24a"), 2.0)
 		Yazi.ikon(self, "ev", Vector2(22, size.y * 0.5 + 0.5), 6.0, Color("ffd24a"), bg)
-		Yazi.yaz(self, "Overtime'a dön", Vector2(40, (size.y - Yazi.yuk(14)) * 0.5), 14, Color.WHITE, bg)
+		Yazi.yaz(self, Dil.t("Overtime'a dön"), Vector2(40, (size.y - Yazi.yuk(14)) * 0.5), 14, Color.WHITE, bg)
 
 
 ## Bildirim modu onay kartı (tıklama geçirir).
 class OnayKarti extends Control:
-	var baslik := "Overtime — Bildirim modu"
-	var metin := "Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla."
+	var baslik := Dil.t("Overtime — Bildirim modu")
+	var metin := Dil.t("Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla.")
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(GeriYol.KART_W, GeriYol.KART_H)

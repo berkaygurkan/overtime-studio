@@ -643,7 +643,7 @@ func _ciz() -> void:
 	var ad := String(f.get("name", ""))
 	var sr := Yazi.sirket_renk(ad)
 	var pl := Yazi.plaka(c, ad, Vector2(96, 10), 15, Yazi.yazi_rengi(sr), sr, Vector2(8, 3), 8.0, 190.0, Color(1, 1, 1, 0.5))
-	var pl2 := Yazi.plaka(c, "%d çalışıyor · %d işçi" % [s["calisan"], s["isci"]], Vector2(96, pl.end.y + 4), 12, Color("c9d2ea"), Yazi.KOYU, Vector2(8, 1), 6.0, 250.0)
+	var pl2 := Yazi.plaka(c, Detay.isci_ozet(int(s["calisan"]), int(s["isci"])), Vector2(96, pl.end.y + 4), 12, Color("c9d2ea"), Yazi.KOYU, Vector2(8, 1), 6.0, 250.0)
 	_seviye_plakasi(c, Vector2(96, pl2.end.y + 4))
 	_plaka_rect = pl.merge(pl2)
 	if seviye != "normal":
@@ -669,11 +669,11 @@ func _satirlari_hesapla() -> void:
 func _kartlar(c: CanvasItem) -> void:
 	var away := _arsivdekiler()
 	var yon := _liste_oturumlari()
-	var etiket := "Arşivdeki oturumlar" if _arsiv_acik else "Oturumlar · %d" % yon.size()
+	var etiket := Dil.t("Arşivdeki oturumlar") if _arsiv_acik else Dil.t("Oturumlar · %d") % yon.size()
 	Yazi.plaka(c, etiket, Vector2(16, KART_Y - 30), 13, Color.WHITE, Yazi.KOYU, Vector2(8, 2), 6.0)
 	_arsiv_r = Rect2()
 	if away.size() > 0 or _arsiv_acik:
-		var t := "Aktiflere dön" if _arsiv_acik else "Arşiv · %d" % away.size()
+		var t := Dil.t("Aktiflere dön") if _arsiv_acik else Dil.t("Arşiv · %d") % away.size()
 		var w := Yazi.olc(t, 12) + 40.0
 		var r := Rect2(W - 16 - w, KART_Y - 31, w, 24)
 		var hv := String(_hedef.get("tip", "")) == "arsiv"
@@ -688,7 +688,7 @@ func _liste_ciz() -> void:
 	_satirlari_hesapla()
 	var org := LISTE_R.position
 	if _satirlar.is_empty():
-		Yazi.plaka(c, "Burada gösterilecek oturum yok", Vector2(16, 8), 13, Color("c9d2ea"), Yazi.KOYU, Vector2(10, 4), 8.0)
+		Yazi.plaka(c, Dil.t("Burada gösterilecek oturum yok"), Vector2(16, 8), 13, Color("c9d2ea"), Yazi.KOYU, Vector2(10, 4), 8.0)
 		return
 	var sirket_renk := Yazi.sirket_renk(String(floor_d.get("name", "")))
 	for s in _satirlar:
@@ -713,7 +713,7 @@ func _liste_ciz() -> void:
 		for w in m.get("workers", []):
 			if w.get("state", "") == "working":
 				ncal += 1
-		var sayi := "%d çalışıyor · %d işçi" % [ncal + (1 if st == "working" or st == "delegating" else 0), nw]
+		var sayi := Detay.isci_ozet(ncal + (1 if st == "working" or st == "delegating" else 0), nw)
 		var tot: int = m.get("plan_total", 0)
 		var done: int = m.get("plan_done", 0)
 		var sag := r.end.x - 12.0
@@ -751,7 +751,7 @@ func _liste_ciz() -> void:
 		var sx := r.position.x + 14.0
 		sx += Yazi.yaz(c, sayi, Vector2(sx, y4), 11, Color("c9d2ea"), bg, maxf(sag4 - sx, 0.0)) + 10.0
 		if bool(m.get("arka_plan", false)) and sx < sag4 - 40.0:
-			Yazi.plaka(c, Yazi.ARKA_PLAN_METIN, Vector2(sx, y4 - 1.0), 11, Color("dfe6ff"), Color("2e3a5e"), Vector2(6, 0), 6.0, sag4 - sx, Color("6f86c8"))
+			Yazi.plaka(c, Yazi.arka_plan(), Vector2(sx, y4 - 1.0), 11, Color("dfe6ff"), Color("2e3a5e"), Vector2(6, 0), 6.0, sag4 - sx, Color("6f86c8"))
 	kay.ciz(c, org, Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.9))
 
 ## v8: ofis yoğunluk etiketi (sakin / yoğun / haldır huldur; normal'de yok).
@@ -761,15 +761,15 @@ func _seviye_plakasi(c: CanvasItem, pos: Vector2) -> void:
 	var fg := Color.WHITE
 	match seviye:
 		"sakin":
-			ad = "ofis sakin"
+			ad = Dil.t("ofis sakin")
 			ic = "ay"
 			fg = Color("cfe0ff")
 		"yogun":
-			ad = "ofis yoğun"
+			ad = Dil.t("ofis yoğun")
 			ic = "play"
 			fg = Color("ffe27a")
 		"haldir":
-			ad = "haldır huldur"
+			ad = Dil.t("haldır huldur")
 			ic = "alev"
 			fg = Color("ffc58a")
 		_:
@@ -1251,12 +1251,12 @@ func _ziyaret_denetle() -> void:
 		var nok := Vector2(p.x, p.z)
 		for en in _engeller:
 			if (en["r"] as Rect2).grow(-0.02).has_point(nok):
-				ihlaller.append("%s kutusu içinde (%.2f, %.2f)" % [en["ad"], p.x, p.z])
+				ihlaller.append("%s kutusu içinde (%.2f, %.2f)" % [en["ad"], p.x, p.z])   # dil: yok
 		for o in _ziyaret:
 			if o != v and int(o["id"]) < int(v["id"]):
 				var q: Vector3 = (o["e"]["k"] as Node3D).position
 				if Vector2(p.x - q.x, p.z - q.z).length() < 0.25:
-					ihlaller.append("kişi çakışması (%.2f, %.2f)" % [p.x, p.z])
+					ihlaller.append("kişi çakışması (%.2f, %.2f)" % [p.x, p.z])   # dil: yok
 
 ## Test: n tık (5 fps adım) ilerletir.
 func maket_tik(adet: int) -> void:

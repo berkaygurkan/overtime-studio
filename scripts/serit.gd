@@ -85,7 +85,7 @@ var _og_imza := ""
 var _og_deg := -1
 
 ## v8 B: yoğunluk görselleri (≤ 5 fps) ve rekor konfetisi
-const SAKIN_V8 := 540                    ## Puantaj verisi varken sakin hap: "Ofis sakin · bugün ekip ≈13,9 sa mesai yaptı"
+const SAKIN_V8 := 540                    ## Puantaj verisi varken sakin hap: "Ofis sakin · bugün ekip ≈13,9 sa mesai yaptı" # dil: yok (yorum)
 const KONFETI_SN := 2.0
 const KONFETI_RENK := [Color("ff5d5d"), Color("ffd23f"), Color("46c878"), Color("4aa8ff"), Color("ff7ee0"), Color("ffffff")]
 var seviye := "normal"                  ## sakin | normal | yogun | haldir (uygulama yogunluk_ver ile besler)
@@ -171,14 +171,14 @@ func en_eski_yas() -> float:
 
 ## v9.5: etiketli çipler: "2 bekliyor · 14 dk" (yaş ≥ 1 dk ise) / "1 bitti".
 func _bek_cip_metni() -> String:
-	var t := "%d bekliyor" % bekleyen
+	var t := Dil.t("%d bekliyor") % bekleyen
 	var y := en_eski_yas()
 	if y >= 60.0:
 		t += " · " + Bekleme.yas_metni(y)
 	return t
 
 func _bitti_cip_metni() -> String:
-	return "%d bitti" % bitti_say()
+	return Dil.t("%d bitti") % bitti_say()
 
 ## Bu oturum bekliyorsa canlı yaşı (sn), değilse -1.
 func _yas_it(it: Dictionary) -> float:
@@ -291,7 +291,7 @@ func haldir_aktif() -> bool:
 	return seviye == "haldir" and _olay.is_empty() and not isler.is_empty()
 
 func haldir_metni() -> String:
-	return "haldır huldur: %d iş aynı anda" % maxi(eszaman, 1)
+	return Dil.t("haldır huldur: %d iş aynı anda") % maxi(eszaman, 1)
 
 # ---------------------------------------------------------------- veri
 ## Araç adı -> sade fiil (TASARIM_V5 §2).
@@ -300,30 +300,30 @@ static func arac_fiil(t: String, tip := "") -> String:
 		return ""
 	if t.begins_with("mcp__"):
 		if "blender" in t:
-			return "Blender'da çalışıyor"
+			return Dil.t("Blender'da çalışıyor")
 		if "figma" in t:
-			return "Figma'da çalışıyor"
+			return Dil.t("Figma'da çalışıyor")
 		if "godot" in t:
-			return "Godot'yu kullanıyor"
+			return Dil.t("Godot'yu kullanıyor")
 		if "browser" in t.to_lower() or "chrome" in t:
-			return "tarayıcıda geziyor"
-		return "bir araç kullanıyor"
+			return Dil.t("tarayıcıda geziyor")
+		return Dil.t("bir araç kullanıyor")
 	match t:
 		"Bash", "PowerShell":
-			return "test koşuyor" if tip == "test-kosucu" else "komut çalıştırıyor"
+			return Dil.t("test koşuyor") if tip == "test-kosucu" else Dil.t("komut çalıştırıyor")
 		"Read", "Grep", "Glob":
-			return "dosya okuyor"
+			return Dil.t("dosya okuyor")
 		"WebSearch", "WebFetch":
-			return "web'de arıyor"
+			return Dil.t("web'de arıyor")
 		"Edit", "Write", "NotebookEdit":
-			return "kod yazıyor"
+			return Dil.t("kod yazıyor")
 		"Agent", "Task":
-			return "işleri dağıtıyor"
-	return "çalışıyor"
+			return Dil.t("işleri dağıtıyor")
+	return Dil.t("çalışıyor")
 
 func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 	var st := String(m.get("state", ""))
-	var ad := String(m.get("ad", "Müdür"))
+	var ad := String(m.get("ad", Dil.t("Müdür")))
 	var guncel := Yazi.duz(String(m.get("guncel_is", "")))
 	if guncel == "":
 		guncel = Yazi.duz(String(m.get("title", "")))
@@ -341,7 +341,7 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		if adim == "" and surum != "" and (st == "working" or st == "delegating") and guncel == Yazi.duz(String(m.get("title", ""))):
 			# yalnız (eskiyebilen) chat başlığı kaldıysa onu gösterme: sürüm + son araç fiili
 			var fiil := arac_fiil(String(m.get("last_tool", "")))
-			bir = "%s · %s" % [surum, fiil if fiil != "" else "çalışıyor"]
+			bir = "%s · %s" % [surum, fiil if fiil != "" else Dil.t("çalışıyor")]
 	var satirlar: Array = []
 	if st == "waiting":
 		satirlar.append({"m": "%s · %s" % [Bekleme.bekliyor_metni(m), ad], "tur": "bekliyor"})   # v10a: "Seni bekliyor · 14 dk · Geronimo"
@@ -349,7 +349,7 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		for x in m.get("secenekler", []):
 			sec_s.append(Detay.secenek_temiz(String(x)))
 		if not sec_s.is_empty():   # v9.3: seçenekler 2. satırda
-			satirlar.insert(0, {"m": "Seçenekler: " + " / ".join(PackedStringArray(sec_s.slice(0, 3))), "tur": "bekliyor"})
+			satirlar.insert(0, {"m": Dil.t("Seçenekler: %s") % " / ".join(PackedStringArray(sec_s.slice(0, 3))), "tur": "bekliyor"})
 	var arac := ""
 	var isci_var := false
 	for w in m.get("workers", []):
@@ -367,31 +367,31 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		var durum_satiri := ""
 		if st == "working":
 			if ptot > 0:
-				durum_satiri = "Adım %d/%d · %s çalışıyor" % [mini(pdone + 1, ptot), ptot, ad]
+				durum_satiri = Dil.t("Adım %d/%d · %s çalışıyor") % [mini(pdone + 1, ptot), ptot, ad]
 			elif arac != "":
 				durum_satiri = "%s %s" % [ad, arac]
 			else:
-				durum_satiri = "%s çalışıyor · son hareket %s önce" % [ad, yas]
+				durum_satiri = Dil.t("%s çalışıyor · son hareket %s önce") % [ad, yas]
 		elif not isci_var:
-			durum_satiri = "%s işçileri izliyor · son hareket %s önce" % [ad, yas]
+			durum_satiri = Dil.t("%s işçileri izliyor · son hareket %s önce") % [ad, yas]
 		if durum_satiri != "":
 			satirlar.insert(0, {"m": durum_satiri, "tur": ""})
 		if bool(m.get("bekleyen_arac", false)):   # uzun komut: transcript'e satır yazılmaz ama çalışıyor
 			var ad_t := String(m.get("bekleyen_arac_ad", ""))
-			var yazi_t := "arka planda komut çalışıyor" if ad_t == "ArkaPlan" else ("uzun komut çalışıyor" if ad_t in ["Bash", "PowerShell"] else arac_fiil(ad_t))
+			var yazi_t := Dil.t("arka planda komut çalışıyor") if ad_t == "ArkaPlan" else (Dil.t("uzun komut çalışıyor") if ad_t in ["Bash", "PowerShell"] else arac_fiil(ad_t))
 			satirlar.insert(0, {"m": "%s · %s" % [yazi_t, Detay.fmt_dur(now - float(m.get("bekleyen_arac_ts", now)))], "tur": ""})
 	if bool(m.get("arka_plan", false)) and String(m.get("bekleyen_arac_ad", "")) != "ArkaPlan" and st != "waiting":
-		satirlar.insert(0, {"m": "arka planda komut çalışıyor", "tur": ""})   # v10a: arka_plan bayrağı var ama süre/ad yoksa aynı metin
+		satirlar.insert(0, {"m": Dil.t("arka planda komut çalışıyor"), "tur": ""})   # v10a: arka_plan bayrağı var ama süre/ad yoksa aynı metin
 	if arac != "":
-		satirlar.append({"m": "son: " + arac, "tur": ""})
+		satirlar.append({"m": Dil.t("son: %s") % arac, "tur": ""})
 	var bgl: Dictionary = m.get("baglam", {}) if m.get("baglam") is Dictionary else {}
 	if String(bgl.get("seviye", "")) == "devir":   # v10a: devirde 2. satır dönüşüne bir kez
-		satirlar.append({"m": "Bağlam %s · yeni oturum öner" % Bekleme.token_metni(int(bgl.get("token", 0))), "tur": "baglam"})
+		satirlar.append({"m": Dil.t("Bağlam %s · yeni oturum öner") % Bekleme.token_metni(int(bgl.get("token", 0))), "tur": "baglam"})
 	var ozet := Yazi.ilk_cumle(String(m.get("recap", "")))
 	if ozet != "" and ozet != guncel:
 		satirlar.append({"m": Yazi.kisalt_sozcuk(ozet, 90), "tur": ""})
 	if satirlar.is_empty():
-		satirlar.append({"m": "%s · son hareket %s önce" % [ad, Detay.fmt_dur(now - float(m.get("last_active", now)))], "tur": ""})
+		satirlar.append({"m": Dil.t("%s · son hareket %s önce") % [ad, Detay.fmt_dur(now - float(m.get("last_active", now)))], "tur": ""})
 	return {
 		"mid": String(m.get("id", "")), "sirket": String(f.get("name", "")), "is": bir, "durum": st,
 		"plan_done": pdone, "plan_total": ptot, "n": n, "ad": ad, "satirlar": satirlar,
@@ -634,17 +634,17 @@ func olay(e: Dictionary) -> void:
 	var metin := ""
 	match tur:
 		"bekliyor":
-			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else "%s seni bekliyor" % (ad if ad != "" else "Müdür")
+			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else Dil.t("%s seni bekliyor") % (ad if ad != "" else Dil.t("Müdür"))
 		"bitti":
-			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else "İş tamam: %s" % (ad if ad != "" else "Müdür")
+			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else Dil.t("İş tamam: %s") % (ad if ad != "" else Dil.t("Müdür"))
 		"isci_bitti":
-			metin = "%s işini bitirdi · %s" % [ad if ad != "" else Sprites.unvan(String(e.get("tip", ""))), Detay.fmt_dur(float(e.get("sure", 0.0)))]
+			metin = Dil.t("%s işini bitirdi · %s") % [ad if ad != "" else Sprites.unvan(String(e.get("tip", ""))), Detay.fmt_dur(float(e.get("sure", 0.0)))]
 		"takildi":
-			metin = "%s takıldı · %s yanıt yok" % [ad if ad != "" else Sprites.unvan(String(e.get("tip", ""))), Detay.fmt_dur(float(e.get("sure", 0.0)))]
-		"gun_sonu":   # v8: "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max"
-			metin = String(e.get("metin", "")).trim_prefix("Günün özeti: ")
+			metin = Dil.t("%s takıldı · %s yanıt yok") % [ad if ad != "" else Sprites.unvan(String(e.get("tip", ""))), Detay.fmt_dur(float(e.get("sure", 0.0)))]
+		"gun_sonu":   # v8: "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max" # dil: yok (yorum)
+			metin = String(e.get("metin", "")).trim_prefix(Olaylar.gun_sonu_onek())
 		"rekor":
-			metin = String(e.get("metin", "Yeni rekor!"))
+			metin = String(e.get("metin", Dil.t("Yeni rekor!")))
 	if metin == "":
 		return
 	if og != null and not _son_veri.is_empty():
@@ -653,7 +653,7 @@ func olay(e: Dictionary) -> void:
 	var i := _idx_of(mid)
 	var it: Dictionary
 	if tur == "gun_sonu" or tur == "rekor":
-		it = {"mid": "", "sirket": "Mesai Defteri" if tur == "gun_sonu" else "Overtime", "is": "Günün özeti" if tur == "gun_sonu" else "Yeni rekor!", "durum": "idle" if tur == "gun_sonu" else "working",
+		it = {"mid": "", "sirket": Dil.t("Mesai Defteri") if tur == "gun_sonu" else "Overtime", "is": Dil.t("Günün özeti") if tur == "gun_sonu" else Dil.t("Yeni rekor!"), "durum": "idle" if tur == "gun_sonu" else "working",
 			"plan_done": 0, "plan_total": 0, "n": 0, "ad": "", "satirlar": []}
 	elif i >= 0:
 		it = isler[i].duplicate(true)
@@ -924,7 +924,7 @@ func _grip_ve_plaza(grip: Color, bg: Color) -> void:
 	var b := bg if not _plaza_hv else Color(0.2, 0.26, 0.45, 1.0)
 	Yazi.kutu(self, r, b, 10.0, Color(1, 1, 1, 0.75) if _plaza_hv else Color(1, 1, 1, 0.4), 1.0)
 	Yazi.ikon(self, "ev", r.position + Vector2(11, 10.5), 4.6, Color.WHITE, b)
-	Yazi.yaz(self, "Plaza", r.position + Vector2(21, 1), 12, Color.WHITE, Color(0.1, 0.12, 0.2))
+	Yazi.yaz(self, Dil.t("Plaza"), r.position + Vector2(21, 1), 12, Color.WHITE, Color(0.1, 0.12, 0.2))
 
 func _sakin_ciz() -> void:
 	var x := 100.0
@@ -936,9 +936,9 @@ func _sakin_ciz() -> void:
 	draw_rect(Rect2(x - 1, y + 11, 13, 2), kr)
 	draw_line(Vector2(x + 3, y - 1), Vector2(x + 3, y + 1), Color(1, 1, 1, 0.6), 1.0)
 	draw_line(Vector2(x + 7, y - 2), Vector2(x + 7, y + 1), Color(1, 1, 1, 0.6), 1.0)
-	var t := "Overtime sakin — %d şirket, bekleyen yok" % sirket_say
+	var t := Dil.t("Overtime sakin — 1 şirket, bekleyen yok") if sirket_say == 1 else Dil.t("Overtime sakin — %d şirket, bekleyen yok") % sirket_say
 	if ekip_sn >= 0.0:   # v8: Puantaj verisi varsa mesai özeti
-		t = "Ofis sakin · bugün ekip ≈%s mesai yaptı" % Olaylar.sure_metni(ekip_sn)
+		t = Dil.t("Ofis sakin · bugün ekip ≈%s mesai yaptı") % Olaylar.sure_metni(ekip_sn)
 	Yazi.yaz(self, t, Vector2(x + 24, (yuk - Yazi.yuk(13)) * 0.5), 13, Color("c9d2ea"), HAP, float(genislik) - x - 40.0)
 
 ## Sol blok metni: ŞİRKET ADI + "▶ N" (o şirketin çalışan oturum sayısı).
@@ -967,7 +967,7 @@ func _blok_metin(c: Control, it: Dictionary, oy: float, _renk: Color) -> void:
 	Yazi.yaz(c, ad, Vector2(0, 5 + oy), 14, ink, rk, c.size.x)
 	var durum := String(it["durum"])
 	var cy := 27.0 + oy
-	if not rz.is_empty():   # v8b: simge + kısa etiket ("⏳ BEKLİYOR" / "✓ BİTTİ")
+	if not rz.is_empty():   # v8b: simge + kısa etiket ("⏳ BEKLİYOR" / "✓ BİTTİ") # dil: yok (yorum)
 		Yazi.ikon(c, OlayGorsel.simge(String(rz["tur"])), Vector2(6, cy + 8), 4.8, ink, rk)
 		var et_s := OlayGorsel.etiket(String(rz["tur"]))
 		if String(rz["tur"]) == "bekliyor" and _yas_it(it) >= 60.0:
@@ -977,7 +977,7 @@ func _blok_metin(c: Control, it: Dictionary, oy: float, _renk: Color) -> void:
 	Yazi.ikon(c, "play" if durum != "waiting" else "unlem", Vector2(5, cy + 8), 4.4, ink, rk)
 	var n_txt := "%d" % int(it["n"]) if int(it["n"]) > 0 else ""
 	if durum == "waiting":   # v10a: "bekliyor · 14 dk"
-		n_txt = "bekliyor" + (" · " + Bekleme.yas_metni(_yas_it(it)) if _yas_it(it) >= 60.0 else "")
+		n_txt = Dil.t("bekliyor") + (" · " + Bekleme.yas_metni(_yas_it(it)) if _yas_it(it) >= 60.0 else "")
 	if n_txt != "":
 		Yazi.yaz(c, n_txt, Vector2(15, cy), 12, ink, rk)
 

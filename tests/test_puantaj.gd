@@ -231,6 +231,17 @@ func _init() -> void:
 	var bas := FileAccess.get_file_as_bytes(csv_yol).slice(0, 3)
 	esit("csv UTF-8 BOM (Excel Türkçe karakter)", bas == PackedByteArray([0xEF, 0xBB, 0xBF]), true)
 	esit("csv başlık Türkçe + noktalı virgül", satirlar[0].contains("Tarih;Sen (dk);Ekip (dk)"), true)
+	# v10: İngilizce CSV başlığı; sütun değerleri ve biçim dilden bağımsız
+	Dil.kod = "en"
+	Dil.yenile()
+	var csv_yol_en := "user://puantaj_test/cikti/puantaj_en.csv"
+	esit("csv_kaydet (en)", p.csv_kaydet(csv_yol_en), true)
+	var satirlar_en := FileAccess.get_file_as_string(csv_yol_en).strip_edges().split("\n")
+	esit("csv başlık İngilizce", satirlar_en[0].contains("Date;You (min);Team (min);Overtime (min)"), true)
+	esit("csv başlık İngilizce: sütun sayısı aynı", satirlar_en[0].split(";").size(), satirlar[0].split(";").size())
+	esit("csv en: D1 satırı değişmedi", satirlar_en[2], satirlar[2])
+	Dil.kod = "tr"
+	Dil.yenile()
 
 	# ---- artımlı okuma
 	p.tara_senkron()

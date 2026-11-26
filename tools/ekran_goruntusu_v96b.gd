@@ -24,6 +24,7 @@ func _kontrol(ad: String, ok: bool) -> void:
 	print("KONTROL ", ad, ": ", "TAMAM" if ok else "BASARISIZ")
 
 func _yazi_var(t: String) -> bool:
+	t = Dil.t(t)   # v10: İngilizce koşuda beklenen metin çevrilir
 	for k in Yazi.kayit:
 		if String(k.get("m", "")).find(t) >= 0:
 			return true
@@ -180,7 +181,7 @@ func _testler(key: String) -> void:
 	panel.kay.ofs = 0.0
 	await _olc("panel üst")
 	await _kaydet("panel_ust")
-	_kontrol("başlık 'Ofisini düzenle · %s'" % ad, _yazi_var("Ofisini düzenle · " + ad))
+	_kontrol("başlık 'Ofisini düzenle · %s'" % ad, _yazi_var(Dil.t("Ofisini düzenle · %s") % ad))
 	for t in ["Değiştir…", "Otomatik", "Otomatik (proje logosu)", "Baş harf rozeti", "Dosya seç…"]:
 		_kontrol("metin tam sığıyor: " + t, _yazi_var(t))
 	panel.kay.ofs = panel.kay.maks()

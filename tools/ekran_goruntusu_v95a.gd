@@ -262,8 +262,8 @@ func _bolum_plaka() -> void:
 		_kontrol("[%s] Fluff Frenzy plakada tam ad (… yok)" % v, fluff_tam or not ornek)
 		_kontrol("[%s] plaka öğeleri pencere dışına taşmıyor ('%s')" % [v, tasan.strip_edges()], tasan == "")
 		if ornek:
-			_kontrol("[%s] örnek: '15 dk' metni çizildi" % v, _yazi_icerir("15 dk"))
-			_kontrol("[%s] örnek: 'arka plan' metni çizildi" % v, _yazi_icerir("arka plan") or goz_arka > 0)
+			_kontrol("[%s] örnek: '15 dk' metni çizildi" % v, _yazi_icerir(Bekleme.yas_metni(900.0)))
+			_kontrol("[%s] örnek: 'arka plan' metni çizildi" % v, _yazi_icerir(Dil.t("arka plan")) or goz_arka > 0)
 		else:
 			_not("gerçek veri: bekleyen kat %d, arka plan kat %d" % [beklenen_bek, beklenen_arka], "")
 		# renk dili: yalnız renk değil simge + metin; kırmızı yok
@@ -340,8 +340,8 @@ func _bolum_gizli_cip() -> void:
 			var_mi = true
 			metin = String(ok["metin"])
 	_not("gizli çip kaydı", str(pz.ok_kayit))
-	_kontrol("gizli kat çipi bekleyen varken kum saati + yaş gösteriyor ('%s')" % metin, var_mi and metin.find("kat daha ·") >= 0 and metin.find("15 dk") >= 0)
-	_kontrol("gizli kat çipi: '15 dk' çizildi", _yazi_icerir("15 dk"))
+	_kontrol("gizli kat çipi bekleyen varken kum saati + yaş gösteriyor ('%s')" % metin, var_mi and metin.find(Dil.t("%d kat daha").replace("%d ", "") + " ·") >= 0 and metin.find(Bekleme.yas_metni(900.0)) >= 0)
+	_kontrol("gizli kat çipi: '15 dk' çizildi", _yazi_icerir(Bekleme.yas_metni(900.0)))
 	var tasma := false
 	for ok in pz.ok_kayit:
 		var rr: Rect2 = ok["rect"]
@@ -455,7 +455,7 @@ func _bolum_balon() -> void:
 	pz._ovr.queue_redraw()
 	await _kare(3)
 	var yas := Bekleme.yas_sn(app._mudur_bul(mid))
-	var beklenen := "Seni bekliyor · " + Bekleme.yas_metni(yas)
+	var beklenen := Dil.t("Seni bekliyor · %s") % Bekleme.yas_metni(yas)
 	var balon_ok := false
 	for b in pz.balon_kayit:
 		if String(b["mid"]) == mid and String(b["metin"]).find(beklenen) >= 0:
@@ -467,7 +467,7 @@ func _bolum_balon() -> void:
 	pz._og_tik()
 	pz._ovr.queue_redraw()
 	await _topla(_plaza_cizim())
-	_kontrol("bekliyor rozeti kalıcı + metni 'BEKLİYOR · yaş'", pz.rozet_kayit.has(mid) and (yas < 60.0 or _yazi_icerir("BEKLİYOR · " + Bekleme.yas_metni(yas))))
+	_kontrol("bekliyor rozeti kalıcı + metni 'BEKLİYOR · yaş'", pz.rozet_kayit.has(mid) and (yas < 60.0 or _yazi_icerir(OlayGorsel.etiket("bekliyor") + " · " + Bekleme.yas_metni(yas))))
 	_kaydet_img(_plaza_img(), "rozet_yas")
 	# nabız: yaşlı bekleyende 2× hızlı (periyot), çizim ≤ 5 fps korunur
 	_kontrol("nabız periyodu: <30 dk 2 sn, ≥30 dk 1 sn", is_equal_approx(Bekleme.nabiz_sn(600.0), 2.0) and is_equal_approx(Bekleme.nabiz_sn(2000.0), 1.0))
@@ -482,13 +482,20 @@ func _bolum_lejant() -> void:
 	app.lejant_ac()
 	await _topla([app._ust])
 	_kontrol("lejant açıldı", app._lejant_acik)
-	_kontrol("lejant: 'Kat plakasında' bölümü", _yazi_icerir("Kat plakasında"))
-	_kontrol("lejant: kat simgesi satırı", _yazi_icerir("Kat simgesi"))
-	_kontrol("lejant: kum saati '14 dk' = bekleme yaşı satırı", _yazi_icerir("Kum saati = seni bu kadar") and _yazi_icerir("bekliyor"))
-	_kontrol("lejant: arka plan satırı", _yazi_icerir("arka plan = komut arka planda"))
-	_kontrol("lejant: Z = uzun süredir yanıt yok / takılmış olabilir", _yazi_icerir("Z = uzun süredir yanıt yok"))
-	_kontrol("lejant: bağlam halkası (sarı ≈300k, turuncu ≈400k yeni oturum öner)", _yazi_icerir("halka = bağlam doluluğu") and _yazi_icerir("300k") and _yazi_icerir("400k"))
-	_kontrol("lejant: eski bölümler korunuyor (durum, yoğunluk, Puantaj)", _yazi_icerir("Ofis yoğunluğu") and _yazi_icerir("Puantaj (Mesai Defteri)") and _yazi_icerir("BUSY!") and _yazi_icerir("Seni bekliyor"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: 'Kat plakasında' bölümü", _yazi_icerir("Kat plakasında"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: kat simgesi satırı", _yazi_icerir("Kat simgesi"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: kum saati '14 dk' = bekleme yaşı satırı", _yazi_icerir("Kum saati = seni bu kadar") and _yazi_icerir("bekliyor"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: arka plan satırı", _yazi_icerir("arka plan = komut arka planda"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: Z = uzun süredir yanıt yok / takılmış olabilir", _yazi_icerir("Z = uzun süredir yanıt yok"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: bağlam halkası (sarı ≈300k, turuncu ≈400k yeni oturum öner)", _yazi_icerir("halka = bağlam doluluğu") and _yazi_icerir("300k") and _yazi_icerir("400k"))
+	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
+		_kontrol("lejant: eski bölümler korunuyor (durum, yoğunluk, Puantaj)", _yazi_icerir("Ofis yoğunluğu") and _yazi_icerir("Puantaj (Mesai Defteri)") and _yazi_icerir("BUSY!") and _yazi_icerir("Seni bekliyor"))
 	var kesisen := 0
 	var kart_r := Rect2(14, 10, 392, 640)
 	for i in app.lejant_metin_r.size():

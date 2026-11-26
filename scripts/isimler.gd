@@ -10,7 +10,7 @@ extends RefCounted
 const ISCI_TIPLERI := ["kidemli", "uygulayici", "asset-ustasi", "test-kosucu", "tarayici"]
 const SIRA_OMUR := 7.0 * 86400.0
 const VARSAYILAN := {
-	"mudur": {"Fluff Frenzy": "Geronimo", "MagicSell": "Morgan", "Uğrak": "Ruby"},
+	"mudur": {"Fluff Frenzy": "Geronimo", "MagicSell": "Morgan", "Uğrak": "Ruby"},   # dil: yok
 	"havuz": ["Felix", "Juno", "Milo", "Vera"],
 	"isci": {
 		"kidemli": "Ada", "uygulayici": "Max", "asset-ustasi": "Iris",
@@ -18,8 +18,8 @@ const VARSAYILAN := {
 	},
 }
 ## v5/v6 varsayılanları: kullanıcı katmanında bunlardan biri duruyorsa elle değiştirilmiş sayılmaz.
-const ESKI := ["Geronimo", "Sihirbaz Selim", "Uğur Bey", "Baron Bilal", "Kaptan Kayra", "Doktor Dolores", "Maestro Mahmut",
-	"Profesör Tuncay", "Kodcu Kemal", "Poligon Pınar", "Kırıcı Kâzım", "Stajyer Sinan", "Serbest Ferda"]
+const ESKI := ["Geronimo", "Sihirbaz Selim", "Uğur Bey", "Baron Bilal", "Kaptan Kayra", "Doktor Dolores", "Maestro Mahmut",   # dil: yok
+	"Profesör Tuncay", "Kodcu Kemal", "Poligon Pınar", "Kırıcı Kâzım", "Stajyer Sinan", "Serbest Ferda"]   # dil: yok
 
 static var harita: Dictionary = {}
 static var sira: Dictionary = {}          ## oturum_id -> n
@@ -209,7 +209,7 @@ static func mudur_temel(sirket: String) -> String:
 		return String(havuz_atama[sirket])
 	var h: Array = harita["havuz"]
 	if h.is_empty():
-		return "Müdür"
+		return Dil.t("Müdür")
 	var kullanilan: Array = havuz_atama.values()
 	for k in harita["mudur"]:
 		kullanilan.append(harita["mudur"][k])
@@ -225,7 +225,7 @@ static func mudur_temel(sirket: String) -> String:
 	return secim
 
 static func rol_etiketi(n: int) -> String:
-	return "Müdür" if n <= 1 else "Müdür (%d. masa)" % n
+	return Dil.t("Müdür") if n <= 1 else Dil.t("Müdür (%d. masa)") % n   # çevrilmiş yazılır; isle() her veri turunda yeniler
 
 ## Veriyi yerinde adlandırır (idempotent).
 static func isle(d: Dictionary) -> void:

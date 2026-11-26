@@ -20,11 +20,6 @@ const BUYUK_OKUMA := 24 * 1024 * 1024 ## artımlı tarama bundan çoksa iş par�
 const UZUN_ARAC_SN := 3600.0          ## tool_use ile sonucu arasındaki boşluk en çok bu kadar sayılır
 const KAYIT_ARALIK := 300.0           ## dosyalar.json en sık bu aralıkla yazılır
 const GORUNEN_GOREV := ["task-notification", "peer", "coordinator"]
-const ARAC_UNVAN := {
-	"Bash": "Bash ustası", "PowerShell": "PowerShell ustası", "Edit": "Kod cerrahı", "Write": "Dosya yazarı", "Read": "Okuma kurdu",
-	"Grep": "Arama avcısı", "Glob": "Dosya avcısı", "Agent": "Takım kurucu", "WebFetch": "Web kaşifi", "WebSearch": "Web kaşifi",
-	"NotebookEdit": "Defter ustası", "Skill": "Yetenek ustası", "Monitor": "Nöbetçi", "Artifact": "Sayfa ustası",
-}
 
 var kok: String
 var veri_dizini := "user://puantaj"
@@ -32,7 +27,7 @@ var ayar_yolu := "user://ofis_ayarlar.json"
 var esik_sn := 600.0                  ## mesajlar arası boşluk bundan kısaysa aktif sayılır (ayar: puantaj_esik_sn)
 var gun_sonu_acik := true             ## ayar: gun_sonu_bildirim
 var tz_sn := 0.0                      ## yerel saat farkı (sn); testler sabitler
-var simdi_sn := -1.0                  ## test için sahte "şimdi" (unix); <0: gerçek saat
+var simdi_sn := -1.0                  ## test için sahte "şimdi" (unix); <0: gerçek saat # dil: yok (yorum)
 var okuyucu: Okuyucu                  ## şirket çözümü için (sirketler / ad_haritasi testlerde ezilebilir)
 
 var ilerleme := 0.0                   ## ilk tarama ilerlemesi 0–1
@@ -813,7 +808,7 @@ static func mudur_adi_oku(sirket: String) -> String:
 		return ad
 	if Isimler.havuz_atama.has(sirket):
 		return String(Isimler.havuz_atama[sirket])
-	return sirket + " müdürü"
+	return sirket + " müdürü"   # dil: yok (günlük kayıtta saklanan yer tutucu; çevrilmez)
 
 
 func _mudur_adi(sirket: String, onbellek: Dictionary) -> String:
@@ -1228,7 +1223,7 @@ func kariyer(ad: String) -> Dictionary:
 	var bugun := bugun_anahtar()
 	var hb := hafta_baslangici(bugun)
 	var sirket_sn := {}
-	var ekip := {}   # v9.2: tüm çalışanların araç sayıları (unvan = ekipten AYIRAN araç; yoksa herkes "Bash ustası" çıkıyordu)
+	var ekip := {}   # v9.2: tüm çalışanların araç sayıları (unvan = ekipten AYIRAN araç; yoksa herkes "Bash ustası" çıkıyordu) # dil: yok (yorum)
 	_kilit.lock()
 	# v9.4.2: müdür masaları ekranda "Juno #4" diye numaralı, puantaj ise şirket müdürünü tek adla ("Juno") tutar.
 	# Numaralı adın kendi kaydı yoksa temel adın (şirketin tüm müdür masaları) kaydı gösterilir.
@@ -1243,7 +1238,7 @@ func kariyer(ad: String) -> Dictionary:
 				break
 		if not var_mi:
 			ad = rm.get_string(1)
-			k["birlesik"] = true   # kart: "tüm müdür masaları birlikte"
+			k["birlesik"] = true   # kart: "tüm müdür masaları birlikte" # dil: yok (yorum)
 	k["kayit_ad"] = ad   # puantajdaki gerçek kayıt adı (kart müdür ek sayıları için bunu kullanır)
 	for tarih in _gunler:
 		var hepsi: Dictionary = _gunler[tarih]["calisan"]
@@ -1340,22 +1335,34 @@ static func imza_araci(kisi: Dictionary, ekip: Dictionary) -> String:
 static func arac_unvani(arac: String) -> String:
 	if arac == "":
 		return ""
-	if ARAC_UNVAN.has(arac):
-		return String(ARAC_UNVAN[arac])
+	match arac:
+		"Bash": return Dil.t("Bash ustası")
+		"PowerShell": return Dil.t("PowerShell ustası")
+		"Edit": return Dil.t("Kod cerrahı")
+		"Write": return Dil.t("Dosya yazarı")
+		"Read": return Dil.t("Okuma kurdu")
+		"Grep": return Dil.t("Arama avcısı")
+		"Glob": return Dil.t("Dosya avcısı")
+		"Agent": return Dil.t("Takım kurucu")
+		"WebFetch", "WebSearch": return Dil.t("Web kaşifi")
+		"NotebookEdit": return Dil.t("Defter ustası")
+		"Skill": return Dil.t("Yetenek ustası")
+		"Monitor": return Dil.t("Nöbetçi")
+		"Artifact": return Dil.t("Sayfa ustası")
 	if arac.begins_with("mcp__"):
 		var a := arac.to_lower()
 		if a.contains("browser") or a.contains("chrome"):
-			return "Tarayıcı kaşifi"
+			return Dil.t("Tarayıcı kaşifi")
 		if a.contains("figma"):
-			return "Figma sanatçısı"
+			return Dil.t("Figma sanatçısı")
 		if a.contains("screenshot"):
-			return "Ekran fotoğrafçısı"
+			return Dil.t("Ekran fotoğrafçısı")
 		if a.contains("blender"):
-			return "Blender heykeltıraşı"
+			return Dil.t("Blender heykeltıraşı")
 		if a.contains("godot"):
-			return "Godot ustası"
-		return "Konnektör ustası"
-	return arac + " ustası"
+			return Dil.t("Godot ustası")
+		return Dil.t("Konnektör ustası")
+	return Dil.t("%s ustası") % arac
 
 
 ## İç/koordinasyon araçları unvan olamaz (kişiyi anlatmaz).
@@ -1372,7 +1379,7 @@ func csv_kaydet(yol: String) -> bool:
 	if f == null:
 		return false
 	f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))   # BOM: Excel Türkçe karakterleri ve "–" işaretini doğru okusun
-	f.store_line(CSV_BASLIK)
+	f.store_line(csv_baslik())
 	var anahtarlar: Array = []
 	_kilit.lock()
 	anahtarlar = _gunler.keys()
@@ -1423,10 +1430,14 @@ func _boyut(yol: String) -> int:
 	return n
 
 
-const CSV_BASLIK := "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"
+const CSV_BASLIK := "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"   # dil: yok (csv_baslik() çevirir)
 
 ## Bir CSV satırı: [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor] -> "26.11.2026;25;…".
 ## v9.6.5: süreler TAM DAKİKA (ondalık yok): "1,49" bazı araçlarda 149 (binlik ayraç) okunuyordu; tam sayı her yerde aynı.
+## Dile göre CSV başlığı (sütun değerleri ve biçim dilden bağımsız).
+static func csv_baslik() -> String:
+	return Dil.t(CSV_BASLIK)
+
 static func csv_satir(s: Array) -> String:
 	var p := String(s[0]).split("-")
 	var parca: Array = ["%s.%s.%s" % [p[2], p[1], p[0]] if p.size() == 3 else String(s[0])]

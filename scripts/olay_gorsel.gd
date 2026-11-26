@@ -38,27 +38,29 @@ static func simge(tur: String) -> String:
 
 static func etiket(tur: String) -> String:
 	match tur:
-		"bekliyor": return "BEKLİYOR"
-		"bitti": return "BİTTİ"
-		"gun_sonu": return "ÖZET"
-		"rekor": return "REKOR"
+		"bekliyor": return Dil.t("BEKLİYOR")
+		"bitti": return Dil.t("BİTTİ")
+		"gun_sonu": return Dil.t("ÖZET")
+		"rekor": return Dil.t("REKOR")
 	return ""
 
 ## Türkçe ilgi eki: "Max'in", "Geronimo'nun", "Morgan'ın". Okunuşu İngilizce adlar tabloda.
-const _EK_TABLO := {"max": "in", "sam": "in", "pip": "in", "iris": "in", "felix": "in", "ruby": "nin", "ada": "nın", "otto": "nun", "juno": "nun", "milo": "nun", "vera": "nın", "geronimo": "nun", "morgan": "ın", "müdür": "ün"}
+const _EK_TABLO := {"max": "in", "sam": "in", "pip": "in", "iris": "in", "felix": "in", "ruby": "nin", "ada": "nın", "otto": "nun", "juno": "nun", "milo": "nun", "vera": "nın", "geronimo": "nun", "morgan": "ın", "müdür": "ün"}   # dil: yok
 
 static func tamlama(ad: String) -> String:
-	var a := ad if ad != "" else "Müdür"
+	var a := ad if ad != "" else Dil.t("Müdür")
+	if Dil.en_mi():
+		return "%s's" % a   # İngilizce iyelik
 	var ek := String(_EK_TABLO.get(a.to_lower(), ""))
 	if ek == "":
-		var ses := "aıoueiöü"
+		var ses := "aıoueiöü"   # dil: yok
 		var son := ""
 		for i in range(a.length() - 1, -1, -1):
 			var ch := a.substr(i, 1).to_lower()
 			if ch in ses:
 				son = ch
 				break
-		var harf := {"a": "ı", "ı": "ı", "o": "u", "u": "u", "e": "i", "i": "i", "ö": "ü", "ü": "ü"}
+		var harf := {"a": "ı", "ı": "ı", "o": "u", "u": "u", "e": "i", "i": "i", "ö": "ü", "ü": "ü"}   # dil: yok
 		var h := String(harf.get(son, "i"))
 		var unlu_son := a.substr(a.length() - 1, 1).to_lower() in ses
 		ek = ("n" + h) if unlu_son else (h + "n")
@@ -102,15 +104,15 @@ static func balon_metni(k: Dictionary) -> String:
 			var s := String(k.get("soru", ""))
 			if s == "":
 				s = String(k.get("yedek", ""))
-			return "%s · Seni bekliyor: %s" % [ad if ad != "" else "Müdür", Yazi.kisalt_sozcuk(s, 59)]
+			return Dil.t("%s · Seni bekliyor: %s") % [ad if ad != "" else Dil.t("Müdür"), Yazi.kisalt_sozcuk(s, 59)]
 		"bitti":
 			var r := String(k.get("ozet", ""))
 			if r == "":
 				r = String(k.get("yedek", ""))
-			return "%s işi bitti: %s" % [tamlama(ad), Yazi.kisalt_sozcuk(r, 59)]
+			return Dil.t("%s işi bitti: %s") % [tamlama(ad), Yazi.kisalt_sozcuk(r, 59)]
 		"gun_sonu":
-			return String(k.get("metin", "")).trim_prefix("Günün özeti: ")
-	return String(k.get("metin", "Yeni rekor!"))
+			return String(k.get("metin", "")).trim_prefix(Olaylar.gun_sonu_onek())
+	return String(k.get("metin", Dil.t("Yeni rekor!")))
 
 static func yas_sn(k: Dictionary, simdi: int) -> float:
 	return float(simdi - int(k["t0"])) / 1000.0

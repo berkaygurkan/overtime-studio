@@ -128,7 +128,7 @@ func _bilgi(tur: String, m: Dictionary, kat: String, mid: String) -> Dictionary:
 	if tur == "bitti" and recap == "" and not bool(m.get("son_tur_wrapup", true)):
 		var sm := Yazi.ilk_cumle(Yazi.duz(String(m.get("son_mesaj", ""))))
 		if sm != "":
-			met = "Cevap verdi: " + sm   # v9.6: düz metin cevap (wrap_up'sız insan turu)
+			met = Dil.t("Cevap verdi: %s") % sm   # v9.6: düz metin cevap (wrap_up'sız insan turu)
 	return {
 		"tur": tur, "ad": String(m.get("ad", "")), "kat": kat, "baslik": String(m.get("title", "")), "mid": mid, "durum": String(m.get("state", "")),
 		"guncel_is": String(m.get("guncel_is", "")), "soru": soru, "secenekler": m.get("secenekler", []), "recap": recap, "zaman": float(m.get("last_active", 0.0)),
@@ -139,9 +139,9 @@ func _bilgi(tur: String, m: Dictionary, kat: String, mid: String) -> Dictionary:
 static func metin_olustur(tur: String, soru: String, recap: String, yedek: String) -> String:
 	if tur == "bekliyor":
 		var s := Yazi.duz(soru)
-		return "Seni bekliyor: " + (s if s != "" else Yazi.duz(yedek))
+		return Dil.t("Seni bekliyor: %s") % (s if s != "" else Yazi.duz(yedek))
 	var r := Yazi.ilk_cumle(recap)
-	return "İş tamam: " + (r if r != "" else Yazi.duz(yedek))
+	return Dil.t("İş tamam: %s") % (r if r != "" else Yazi.duz(yedek))
 
 func _ekle(liste: Array, tur: String, kimlik: String, ogeler: Dictionary, bilgi: Dictionary) -> void:
 	var anahtar := "%s|%s|%s" % [tur, kimlik, str(snappedf(float(ogeler.get("last_active", 0.0)), 1.0))]
@@ -173,17 +173,22 @@ static func gun_sonu_karar(gun: Dictionary, yerel_saat: float, sessiz_sn: float,
 	return ""
 
 static func saat_metni(sn: float) -> String:
-	return ("%.1f" % (sn / 3600.0)).replace(".", ",")
+	var s := "%.1f" % (sn / 3600.0)
+	return s if Dil.en_mi() else s.replace(".", ",")
 
 ## v8 B: arayüz süresi ("≈" önüne eklenir): 1 saatten kısa "36 dk", değilse "13,9 sa".
 static func sure_metni(sn: float) -> String:
 	if sn < 3600.0:
-		return "%d dk" % int(roundf(sn / 60.0))
-	return saat_metni(sn) + " sa"
+		return Dil.t("%d dk") % int(roundf(sn / 60.0))
+	return Dil.t("%s sa") % saat_metni(sn)
 
 ## "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max"
+## Gün sonu metninin öneki ("Günün özeti: "); kart/şerit/balon bunu kırpar.
+static func gun_sonu_onek() -> String:
+	return Dil.t("Günün özeti: ")
+
 static func gun_sonu_metni(gun: Dictionary) -> String:
-	var m := "Günün özeti: sen ≈%s sa, ekip ≈%s sa · %d görev" % [saat_metni(float(gun.get("sen_sn", 0))), saat_metni(float(gun.get("ekip_sn", 0))), int(gun.get("gorev_toplam", 0))]
+	var m := gun_sonu_onek() + Dil.t("sen ≈%s sa, ekip ≈%s sa · %d görev") % [saat_metni(float(gun.get("sen_sn", 0))), saat_metni(float(gun.get("ekip_sn", 0))), int(gun.get("gorev_toplam", 0))]
 	var en := ""
 	var en_sn := -1
 	for c in gun.get("calisan_sira", []):
@@ -191,7 +196,7 @@ static func gun_sonu_metni(gun: Dictionary) -> String:
 			en_sn = int(c["sn"])
 			en = String(c.get("ad", ""))
 	if en != "":
-		m += " · en çalışkan: " + en
+		m += " · " + Dil.t("en çalışkan: %s") % en
 	return m
 
 static func gun_sonu_olayi(gun: Dictionary, karar: String, zaman: float) -> Dictionary:
