@@ -495,7 +495,7 @@ func _bolum_csv() -> void:
 	await _bekle(0.4)
 	_kontrol("B1 CSV: dosya yazıldı (%s)" % yol.get_file(), FileAccess.file_exists(yol))
 	var satirlar := FileAccess.get_file_as_string(yol).split("\n", false) if FileAccess.file_exists(yol) else PackedStringArray()
-	_kontrol("B1 CSV: başlık + günlük satırlar (%d satır, %d gün)" % [satirlar.size(), pz.gunler_listesi().size()], satirlar.size() == pz.gunler_listesi().size() + 1 and String(satirlar[0]).begins_with("tarih,sen_sa,ekip_sa,overtime_sa"))
+	_kontrol("B1 CSV: başlık + günlük satırlar (%d satır, %d gün)" % [satirlar.size(), pz.gunler_listesi().size()], satirlar.size() == pz.gunler_listesi().size() + 1 and String(satirlar[0]).contains("Tarih;Sen (saat);Ekip (saat)"))
 	_kontrol("B1 CSV: dialog açılmadı (yeni FileDialog/pencere yok)", root.get_child_count() == onceki_pencere)
 	_kontrol("B1 CSV: yol plakada gösteriliyor ('Kaydedildi: …/puantaj_%s.csv')" % D2, String(app._pano.csv_mesaj).begins_with("Kaydedildi: ") and String(app._pano.csv_mesaj).ends_with("puantaj_%s.csv" % D2))
 	await _topla("pano csv")

@@ -225,9 +225,12 @@ func _init() -> void:
 	esit("csv_kaydet", p.csv_kaydet(csv_yol), true)
 	var satirlar := FileAccess.get_file_as_string(csv_yol).strip_edges().split("\n")
 	esit("csv satır sayısı", satirlar.size(), 4)
-	esit("csv D0 satırı", satirlar[1], "2026-11-23,0.10,1.84,1.74,1.76,0.00,1,0,3,13:00–14:00,2")
-	esit("csv D1 satırı", satirlar[2], "2026-11-24,0.15,0.59,0.44,0.37,0.18,1,3,2,21:00–22:00,2")
-	esit("csv D2 satırı", satirlar[3], "2026-11-25,0.12,0.77,0.65,0.58,0.77,1,2,2,00:00–01:00,3")
+	esit("csv D0 satırı", satirlar[1], "23.11.2026;0,10;1,84;1,74;1,76;0,00;1;0;3;13:00–14:00;2")
+	esit("csv D1 satırı", satirlar[2], "24.11.2026;0,15;0,59;0,44;0,37;0,18;1;3;2;21:00–22:00;2")
+	esit("csv D2 satırı", satirlar[3], "25.11.2026;0,12;0,77;0,65;0,58;0,77;1;2;2;00:00–01:00;3")
+	var bas := FileAccess.get_file_as_bytes(csv_yol).slice(0, 3)
+	esit("csv UTF-8 BOM (Excel Türkçe karakter)", bas == PackedByteArray([0xEF, 0xBB, 0xBF]), true)
+	esit("csv başlık Türkçe + noktalı virgül", satirlar[0].contains("Tarih;Sen (saat);Ekip (saat)"), true)
 
 	# ---- artımlı okuma
 	p.tara_senkron()

@@ -1362,7 +1362,8 @@ static func arac_unvani(arac: String) -> String:
 const IMZA_DISI := ["SubagentHandback", "ToolSearch", "ReadNotifications", "SendMessage", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskStop", "ListAgents", "AskUserQuestion", "ScheduleWakeup"]
 
 
-## Günlük satırlar (kronolojik). Başlık + her gün bir satır; saat değerleri 2 ondalık. Yazılamazsa false.
+## Günlük satırlar (kronolojik). Türkçe Excel biçimi (v9.6.4): UTF-8 BOM, ";" ayraç, ondalık virgül, tarih GG.AA.YYYY, okunur başlıklar.
+## Başlık + her gün bir satır; saat değerleri 2 ondalık. Yazılamazsa false.
 func csv_kaydet(yol: String) -> bool:
 	var dizin := yol.get_base_dir()
 	if dizin != "":
@@ -1370,7 +1371,8 @@ func csv_kaydet(yol: String) -> bool:
 	var f := FileAccess.open(yol, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_line("tarih,sen_sa,ekip_sa,overtime_sa,yokken_sa,gece_sa,gorev_isci,gorev_adim,gorev_tur,en_yogun_saat,rekor_eszaman")
+	f.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))   # BOM: Excel Türkçe karakterleri ve "–" işaretini doğru okusun
+	f.store_line(CSV_BASLIK)
 	var anahtarlar: Array = []
 	_kilit.lock()
 	anahtarlar = _gunler.keys()
@@ -1378,8 +1380,9 @@ func csv_kaydet(yol: String) -> bool:
 	anahtarlar.sort()
 	for t in anahtarlar:
 		var g := _gun_kopya(String(t))
-		f.store_line("%s,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%s,%d" % [t, g["sen_sn"] / 3600.0, g["ekip_sn"] / 3600.0, g["overtime_sn"] / 3600.0,
-			g["yokken_sn"] / 3600.0, g["gece_sn"] / 3600.0, g["gorev"]["isci"], g["gorev"]["adim"], g["gorev"]["tur"], g["en_yogun_saat"], g["rekor_eszaman"]])
+		var s := [t, g["sen_sn"] / 3600.0, g["ekip_sn"] / 3600.0, g["overtime_sn"] / 3600.0,
+			g["yokken_sn"] / 3600.0, g["gece_sn"] / 3600.0, g["gorev"]["isci"], g["gorev"]["adim"], g["gorev"]["tur"], g["en_yogun_saat"], g["rekor_eszaman"]]
+		f.store_line(csv_satir(s))
 	f.close()
 	return true
 
@@ -1418,3 +1421,18 @@ func _boyut(yol: String) -> int:
 	var n := f.get_length()
 	f.close()
 	return n
+
+
+const CSV_BASLIK := "Tarih;Sen (saat);Ekip (saat);Fazla mesai (saat);Sen yokken (saat);Gece (saat);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"
+
+## Bir CSV satırı (Türkçe Excel): [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor] -> "26.11.2026;0,41;…".
+static func csv_satir(s: Array) -> String:
+	var p := String(s[0]).split("-")
+	var parca: Array = ["%s.%s.%s" % [p[2], p[1], p[0]] if p.size() == 3 else String(s[0])]
+	for i in range(1, 6):
+		parca.append(("%.2f" % float(s[i])).replace(".", ","))
+	for i in range(6, 9):
+		parca.append(str(int(s[i])))
+	parca.append(String(s[9]))
+	parca.append(str(int(s[10])))
+	return ";".join(parca)
