@@ -1,0 +1,30 @@
+# Godot
+.godot/
+*.translation
+
+# Derlemeler ve ekran görüntüleri (gerçek proje adları içerir)
+build/
+shots/
+
+# Kişisel eşlemeler: her kullanıcı kendi ayarlar_kisisel.json'unu oluşturur (bkz. ayarlar_kisisel.ornek.json)
+ayarlar_kisisel.json
+
+# Derlenmiş yardımcılar (kaynak .cs repoda; exe'ler Releases'te)
+*.exe
+*.pdb
+
+# İç çalışma notları (geliştiricinin kişisel süreci, gerçek proje adları)
+CLAUDE.md
+DEVIR_NOTU.md
+FIKIR_VE_ARASTIRMA.md
+YAPIMCI_URUN_INCELEMESI.md
+INCELEME_v*/
+QA_RAPOR_v*.md
+
+# Yerel / araç dosyaları
+.claude/
+*.log
+*.tmp
+TASARIM_V9_SIRKET_TEMALARI.md
+/.json
+tools/yayin_hazirla.ps1

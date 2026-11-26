@@ -1,0 +1,31 @@
+{
+  "baglam": {
+    "devir": 400000.0,
+    "pencere": 1000000.0,
+    "uyari": 300000.0
+  },
+  "gizli_klasorler": [
+    "scratch-*"
+  ],
+  "isimler": {
+    "havuz": [
+      "Felix",
+      "Juno",
+      "Milo",
+      "Vera",
+      "Nora",
+      "Teo",
+      "Lila",
+      "Bruno"
+    ],
+    "isci": {
+      "asset-ustasi": "Iris",
+      "kidemli": "Ada",
+      "serbest": "Sam",
+      "tarayici": "Pip",
+      "test-kosucu": "Otto",
+      "uygulayici": "Max"
+    }
+  },
+  "katla_gun": 7.0
+}

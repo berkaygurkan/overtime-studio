@@ -1,0 +1,64 @@
+{
+  "now": 1795600000.0,
+  "floors": [
+    {
+      "key": "C--Users-pc-oyun-pelus", "name": "Fluff Frenzy", "path": "C:/Users/pc/oyun/pelus",
+      "last_active": 1795599995.0, "lit": true,
+      "managers": [
+        {
+          "id": "m1", "title": "Fluff Frenzy ana oturum", "state": "working", "last_active": 1795599995.0, "arka_plan": true, "baglam": {"token": 312000, "pencere": 1000000, "oran": 0.312, "seviye": "uyari"},
+          "plan": [
+            {"content": "Silah sistemini çıkar", "status": "completed"},
+            {"content": "Boss animasyonlarını yap", "status": "in_progress"},
+            {"content": "QA botunu koş", "status": "pending"},
+            {"content": "Sürüm derle", "status": "pending"}
+          ],
+          "plan_done": 1, "plan_total": 4, "current_step": "Boss animasyonlarını yap",
+          "recap": "", "last_text": "Baron animasyonları için asset-ustasi'ya iş verdim.",
+          "workers": [
+            {"id": "w1", "type": "asset-ustasi", "desc": "Baron yürüme ve saldırı animasyonları", "model": "sonnet", "state": "working", "started": 1795599400.0, "last_active": 1795599990.0, "tool_count": 23, "last_tool": "mcp__blender__execute_blender_code"},
+            {"id": "w2", "type": "test-kosucu", "desc": "v66 denge botu 200 koşu", "model": "sonnet", "state": "working", "started": 1795599700.0, "last_active": 1795599985.0, "tool_count": 6, "last_tool": "Bash"},
+            {"id": "w3", "type": "tarayici", "desc": "i18n eksik anahtarları say", "model": "haiku", "state": "done", "started": 1795598000.0, "last_active": 1795598300.0, "tool_count": 9, "last_tool": "Grep"},
+            {"id": "w4", "type": "kidemli", "desc": "Ağ senkron hatasını düzelt", "model": "opus", "state": "stale", "started": 1795597000.0, "last_active": 1795599000.0, "tool_count": 41, "last_tool": "Edit"}
+          ]
+        },
+        {
+          "id": "m2", "soru": "v76'ya geçeyim mi?", "secenekler": ["Evet, v76'ya geç (Recommended)", "Önce v75 QA"], "title": "Fluff Frenzy yapımcı: pazarlama araştırması + roadmap", "state": "waiting", "last_active": 1795599100.0, "bekleme_bas": 1795599100.0, "baglam": {"token": 120000, "pencere": 1000000, "oran": 0.12, "seviye": "normal"},
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "Tasarımcı hikâye işini yaptı: TASARIMCI/HIKAYE.md hazır. Onayın bekleniyor.",
+          "last_text": "Dostum haklıydın, oyunun bir bağlamı yoktu.",
+          "workers": [
+            {"id": "w5", "type": "general-purpose", "desc": "Steam takvim/kurallar araştırması", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "C--Users-pc-magic-magic-sell", "name": "MagicSell", "path": "C:/Users/pc/magic/magic-sell",
+      "last_active": 1795598000.0, "lit": true,
+      "managers": [
+        {
+          "id": "m3", "title": "Ödeme sayfası yeniden tasarım", "state": "delegating", "last_active": 1795598000.0, "baglam": {"token": 430000, "pencere": 1000000, "oran": 0.43, "seviye": "devir"},
+          "plan": [{"content": "Figma'dan bileşenleri çıkar", "status": "completed"}, {"content": "Bileşenleri uygula", "status": "in_progress"}],
+          "plan_done": 1, "plan_total": 2, "current_step": "Bileşenleri uygula",
+          "recap": "", "last_text": "uygulayici çalışıyor, bitince kontrol edeceğim.",
+          "workers": [
+            {"id": "w6", "type": "uygulayici", "desc": "Checkout bileşenlerini uygula", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
+            {"id": "w7", "type": "Explore", "desc": "Ödeme akışı dosyalarını bul", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"}
+          ]
+        }
+      ]
+    },
+    {
+      "key": "C--Users-pc-ugrak", "name": "Uğrak", "path": "C:/Users/pc/ugrak",
+      "last_active": 1795570000.0, "lit": false,
+      "managers": [
+        {
+          "id": "m4", "title": "Panel yeniden tasarım", "state": "away", "last_active": 1795570000.0,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "Panel tamamlandı, PR açıldı.", "last_text": "", "workers": []
+        }
+      ]
+    }
+  ]
+}

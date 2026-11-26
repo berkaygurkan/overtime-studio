@@ -1,0 +1,44 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Overtime"
+config/description="Overtime: Claude Code oturumların için masaüstü plazası (salt okunur)"
+config/icon="res://brand/simge_256.png"
+config/windows_native_icon="res://brand/overtime.ico"
+run/main_scene="res://scenes/uygulama.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/low_processor_mode=true
+run/low_processor_mode_sleep_usec=33000
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.08, 0.07, 0.12, 1)
+
+[display]
+window/dpi/allow_hidpi.macos=false
+
+window/size/viewport_width=420
+window/size/viewport_height=660
+window/size/resizable=false
+window/size/borderless=true
+window/size/always_on_top=false
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
+window/size/no_focus=true
+window/size/initial_position_type=0
+window/size/initial_position=Vector2i(-6000, -6000)
+window/stretch/mode="canvas_items"
+window/stretch/scale_mode="fractional"
+window/stretch/aspect="keep"
+window/energy_saving/keep_screen_on=false
+
+[rendering]
+textures/vram_compression/import_etc2_astc=true
+
+renderer/rendering_method="gl_compatibility"
+viewport/transparent_background=true
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
+environment/defaults/default_clear_color=Color(0.08, 0.07, 0.12, 1)

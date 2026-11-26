@@ -1,0 +1,28 @@
+{
+  "_aciklama": "ÖRNEK. Kopyala: ayarlar_kisisel.json (repoya girmez, .gitignore). Hiçbiri zorunlu değil; çoğu şey arayüzden de yapılır (sağ tık).",
+  "sirketler": {
+    "Kafe Sitesi": ["kafe", "coffee-shop"],
+    "Uzay Kedisi": ["uzay-kedisi", "space cat"]
+  },
+  "kat_adlari": {
+    "coffee-shop": "Kafe Sitesi"
+  },
+  "gruplar": {
+    "Kafe Sitesi": ["Kafe Admin"]
+  },
+  "proje_klasoru": {
+    "Uzay Kedisi": "C:/Users/<kullanici>/oyunlar/uzay-kedisi"
+  },
+  "temalar": {
+    "Uzay Kedisi": "atari"
+  },
+  "isimler": {
+    "mudur": {
+      "Uzay Kedisi": "Geronimo"
+    }
+  },
+  "ad_sabit": [],
+  "logolar": {},
+  "oturum_sirket": {},
+  "yeniden_adlandir": {}
+}
