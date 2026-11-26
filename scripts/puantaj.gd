@@ -1362,7 +1362,7 @@ static func arac_unvani(arac: String) -> String:
 const IMZA_DISI := ["SubagentHandback", "ToolSearch", "ReadNotifications", "SendMessage", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskStop", "ListAgents", "AskUserQuestion", "ScheduleWakeup"]
 
 
-## Günlük satırlar (kronolojik). Türkçe Excel biçimi (v9.6.4): UTF-8 BOM, ";" ayraç, ondalık virgül, tarih GG.AA.YYYY, okunur başlıklar.
+## Günlük satırlar (kronolojik). Türkçe Excel biçimi (v9.6.4–5): UTF-8 BOM, ";" ayraç, süreler tam dakika, tarih GG.AA.YYYY, okunur başlıklar.
 ## Başlık + her gün bir satır; saat değerleri 2 ondalık. Yazılamazsa false.
 func csv_kaydet(yol: String) -> bool:
 	var dizin := yol.get_base_dir()
@@ -1423,14 +1423,15 @@ func _boyut(yol: String) -> int:
 	return n
 
 
-const CSV_BASLIK := "Tarih;Sen (saat);Ekip (saat);Fazla mesai (saat);Sen yokken (saat);Gece (saat);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"
+const CSV_BASLIK := "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"
 
-## Bir CSV satırı (Türkçe Excel): [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor] -> "26.11.2026;0,41;…".
+## Bir CSV satırı: [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor] -> "26.11.2026;25;…".
+## v9.6.5: süreler TAM DAKİKA (ondalık yok): "1,49" bazı araçlarda 149 (binlik ayraç) okunuyordu; tam sayı her yerde aynı.
 static func csv_satir(s: Array) -> String:
 	var p := String(s[0]).split("-")
 	var parca: Array = ["%s.%s.%s" % [p[2], p[1], p[0]] if p.size() == 3 else String(s[0])]
 	for i in range(1, 6):
-		parca.append(("%.2f" % float(s[i])).replace(".", ","))
+		parca.append(str(roundi(float(s[i]) * 60.0)))
 	for i in range(6, 9):
 		parca.append(str(int(s[i])))
 	parca.append(String(s[9]))
