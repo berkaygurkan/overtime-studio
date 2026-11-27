@@ -92,6 +92,7 @@ const KONFETI_RENK := [Color("ff5d5d"), Color("ffd23f"), Color("46c878"), Color(
 var seviye := "normal"                  ## sakin | normal | yogun | haldir (uygulama yogunluk_ver ile besler)
 var eszaman := 0                        ## aynı anda çalışan müdür + işçi
 var ekip_sn := -1.0                     ## bugün ekip süresi (Puantaj); < 0: veri yok
+var token_satiri := ""                  ## v10.3: serit_token açıkken "Bugün ≈X token · yönetici %Y" (boş: yok)   # dil: yok
 var _konfeti_bas := 0                   ## msec; 0: yok
 
 ## Kırpılmış alt bölge (kayan metin için).
@@ -261,7 +262,7 @@ func _boyut_duzelt() -> void:
 
 ## Sakin hap genişliği: Puantaj verisi varsa uzun metin için geniş (v8), yoksa v7 genişliği.
 func sakin_genislik() -> int:
-	return SAKIN_V8 if ekip_sn >= 0.0 else SAKIN
+	return (SAKIN_V8 if ekip_sn >= 0.0 else SAKIN) + (int(ceilf(Yazi.olc(" · " + token_satiri, 13))) if token_satiri != "" else 0)   # v10.3: token satırı açıkken hap genişler
 
 ## v8: yoğunluk seviyesi (şerit görseli) + bugünkü ekip süresi. Değişince yeniden boyutlanır / çizilir.
 func yogunluk_ver(sev: String, esz: int, ekip: float) -> void:
@@ -272,6 +273,18 @@ func yogunluk_ver(sev: String, esz: int, ekip: float) -> void:
 	if degisti:
 		_boyut_duzelt()
 		_yenile()
+
+## v10.3: isteğe bağlı token satırı ("Bugün ≈1,2M token · yönetici %62"); boş = kapalı (şerit çizimi v10.2 ile aynı). Hesap uygulama.gd'de, burada yalnız çizilir.
+func token_ver(metin: String) -> void:
+	if metin == token_satiri:
+		return
+	token_satiri = metin
+	_boyut_duzelt()
+	_yenile()
+
+## Token satırı genişliği (şerit tam modunda satır-2 metninden ayrılan pay); kapalıyken 0.
+func _tok_pay() -> float:
+	return Yazi.olc(token_satiri, 11) + 18.0 if token_satiri != "" else 0.0
 
 ## v8: rekor anı, 2 sn konfeti (ses yok).
 func konfeti_baslat() -> void:
@@ -918,6 +931,9 @@ func _ana_ciz() -> void:
 	var tc := Color(ink.r, ink.g, ink.b, 0.6)
 	var ptc := Color(0, 0, 0, 0.42) if ink == Yazi.MUREKKEP else Color(0, 0, 0, 0.42)
 	_grip_ve_plaza(tc, ptc)
+	if token_satiri != "":   # v10.3: satır-2 sağında küçük token satırı (yükseklik değişmez)
+		var tkw := Yazi.olc(token_satiri, 11)
+		Yazi.yaz(self, token_satiri, Vector2(_sag_kenar(guncel_is()) - 18.0 - tkw, 28), 11, Yazi.yazi_rengi(zemin) if flash else SOLUK, zemin)
 	var it := guncel_is()
 	# ilerleme (1. satır sağı) + bekleyen rozeti
 	var rx := g - 14.0
@@ -994,6 +1010,8 @@ func _sakin_ciz() -> void:
 	var t := Dil.t("Overtime sakin — 1 şirket, bekleyen yok") if sirket_say == 1 else Dil.t("Overtime sakin — %d şirket, bekleyen yok") % sirket_say
 	if ekip_sn >= 0.0:   # v8: Puantaj verisi varsa mesai özeti
 		t = Dil.t("Ofis sakin · bugün ekip ≈%s mesai yaptı") % Olaylar.sure_metni(ekip_sn)
+	if token_satiri != "":   # v10.3
+		t += " · " + token_satiri
 	Yazi.yaz(self, t, Vector2(x + 24, (yuk - Yazi.yuk(13)) * 0.5), 13, Color("c9d2ea"), HAP, float(genislik) - x - 40.0)
 
 ## Sol blok metni: ŞİRKET ADI + "▶ N" (o şirketin çalışan oturum sayısı).
@@ -1101,7 +1119,7 @@ static func marquee_ofs(tasma: float, t: float) -> float:
 func _s2_ciz(c: Control) -> void:
 	if not _tam_mod():
 		return
-	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0, 40.0)
+	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0 - _tok_pay(), 40.0)
 	var hh := c.size.y
 	var kay := _kay2
 	var yeni := satir2_metni()

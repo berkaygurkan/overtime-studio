@@ -16,9 +16,9 @@
           "recap": "", "last_text": "I split the art pass between the team and I'll review each piece.",
           "son_mesaj": "I split the art pass between the team:\n- Engineer: lighting rework\n- Artist: hero sprites\nI'll review each piece before the demo build.",
           "workers": [
-            {"id": "w9", "type": "kidemli", "desc": "Rework the lighting pipeline", "model": "opus", "state": "working", "started": 1795599000.0, "last_active": 1795599990.0, "tool_count": 31, "last_tool": "Edit"},
-            {"id": "w10", "type": "asset-ustasi", "desc": "Hero sprite sheet, 8 directions", "model": "sonnet", "state": "working", "started": 1795599300.0, "last_active": 1795599992.0, "tool_count": 17, "last_tool": "mcp__blender__execute_blender_code"},
-            {"id": "w11", "type": "test-kosucu", "desc": "Smoke test the demo build", "model": "sonnet", "state": "done", "started": 1795598500.0, "last_active": 1795598900.0, "tool_count": 8, "last_tool": "Bash"}
+            {"id": "w9", "tur_say": 1, "type": "kidemli", "desc": "Rework the lighting pipeline", "model": "opus", "state": "working", "started": 1795599000.0, "last_active": 1795599990.0, "tool_count": 31, "last_tool": "Edit"},
+            {"id": "w10", "tur_say": 1, "type": "asset-ustasi", "desc": "Hero sprite sheet, 8 directions", "model": "sonnet", "state": "working", "started": 1795599300.0, "last_active": 1795599992.0, "tool_count": 17, "last_tool": "mcp__blender__execute_blender_code"},
+            {"id": "w11", "tur_say": 2, "type": "test-kosucu", "desc": "Smoke test the demo build", "model": "sonnet", "state": "done", "started": 1795598500.0, "last_active": 1795598900.0, "tool_count": 8, "last_tool": "Bash"}
           ]
         }
       ]
@@ -38,10 +38,10 @@
           "plan_done": 1, "plan_total": 4, "current_step": "Animate the boss",
           "recap": "", "last_text": "I handed the boss animations to the art worker.",
           "workers": [
-            {"id": "w1", "type": "asset-ustasi", "desc": "Boss walk and attack animations", "model": "sonnet", "state": "working", "started": 1795599400.0, "last_active": 1795599990.0, "tool_count": 23, "last_tool": "mcp__blender__execute_blender_code"},
-            {"id": "w2", "type": "test-kosucu", "desc": "Balance bot, 200 runs", "model": "sonnet", "state": "working", "started": 1795599700.0, "last_active": 1795599985.0, "tool_count": 6, "last_tool": "Bash"},
-            {"id": "w3", "type": "tarayici", "desc": "Count missing translation keys", "model": "haiku", "state": "done", "started": 1795598000.0, "last_active": 1795598300.0, "tool_count": 9, "last_tool": "Grep"},
-            {"id": "w4", "type": "kidemli", "desc": "Fix the network sync bug", "model": "opus", "state": "stale", "started": 1795597000.0, "last_active": 1795599000.0, "tool_count": 41, "last_tool": "Edit"}
+            {"id": "w1", "tur_say": 1, "type": "asset-ustasi", "desc": "Boss walk and attack animations", "model": "sonnet", "state": "working", "started": 1795599400.0, "last_active": 1795599990.0, "tool_count": 23, "last_tool": "mcp__blender__execute_blender_code"},
+            {"id": "w2", "tur_say": 1, "type": "test-kosucu", "desc": "Balance bot, 200 runs", "model": "sonnet", "state": "working", "started": 1795599700.0, "last_active": 1795599985.0, "tool_count": 6, "last_tool": "Bash"},
+            {"id": "w3", "tur_say": 2, "type": "tarayici", "desc": "Count missing translation keys", "model": "haiku", "state": "done", "started": 1795598000.0, "last_active": 1795598300.0, "tool_count": 9, "last_tool": "Grep"},
+            {"id": "w4", "tur_say": 1, "type": "kidemli", "desc": "Fix the network sync bug", "model": "opus", "state": "stale", "started": 1795597000.0, "last_active": 1795599000.0, "tool_count": 41, "last_tool": "Edit"}
           ]
         },
         {
@@ -50,7 +50,7 @@
           "recap": "The designer finished the story pass: DESIGN/STORY.md is ready. Waiting for your approval.",
           "last_text": "You were right, the game had no context.",
           "workers": [
-            {"id": "w5", "type": "general-purpose", "desc": "Research Steam release rules and calendar", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
+            {"id": "w5", "tur_say": 3, "type": "general-purpose", "desc": "Research Steam release rules and calendar", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
           ]
         },
         {
@@ -101,9 +101,9 @@
           "plan_done": 1, "plan_total": 2, "current_step": "Add dark mode toggle",
           "recap": "", "last_text": "The developer is working on it, I'll review when it's done.",
           "workers": [
-            {"id": "w6", "type": "uygulayici", "desc": "Implement the checkout components", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
-            {"id": "w7", "type": "Explore", "desc": "Find the payment flow files", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"},
-            {"id": "w8", "type": "general-purpose", "desc": "Review the checkout design direction", "model": "fable", "state": "working", "started": 1795599500.0, "last_active": 1795599980.0, "tool_count": 5, "last_tool": "Read"}
+            {"id": "w6", "tur_say": 1, "type": "uygulayici", "desc": "Implement the checkout components", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
+            {"id": "w7", "tur_say": 2, "type": "Explore", "desc": "Find the payment flow files", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"},
+            {"id": "w8", "tur_say": 1, "type": "general-purpose", "desc": "Review the checkout design direction", "model": "fable", "state": "working", "started": 1795599500.0, "last_active": 1795599980.0, "tool_count": 5, "last_tool": "Read"}
           ]
         }
       ]

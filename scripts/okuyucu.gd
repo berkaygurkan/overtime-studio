@@ -884,7 +884,7 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 		if ob != null and ob["mtime"] == mt and ob["size"] == boyut:
 			ozet = ob["veri"]
 		else:
-			ozet = _isci_ozeti(jyol)
+			ozet = _isci_ozeti(jyol, ob["veri"] if ob != null else {})
 			_onbellek[jyol] = {"mtime": mt, "size": boyut, "veri": ozet}
 		# son hareket = son GERÇEK mesaj satırının zaman damgası (meta satırları dosya mtime'ını ilerletir)
 		var ts_son := float(ozet.get("son_ts", 0.0))
@@ -907,6 +907,7 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 			"tool_count": ozet.get("arac_sayisi", 0),
 			"last_tool": ozet.get("son_arac", ""),
 			"bekleyen": "arka" if arka_bekliyor else ("arac" if arac_bekliyor else ""),
+			"tur_say": 1 + int(ozet.get("tur_ek", 0)),   # v10.3: ilk istem + yöneticiden gelen ek talimatlar
 		})
 	sonuc.sort_custom(func(a, b):
 		var ca := 0 if a["state"] == "working" else 1
@@ -917,8 +918,9 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 	return sonuc.slice(0, MAX_ISCI)
 
 
-func _isci_ozeti(jyol: String) -> Dictionary:
-	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false}
+func _isci_ozeti(jyol: String, eski: Dictionary = {}) -> Dictionary:
+	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false, "tur_ek": 0, "tur_ofset": 0}
+	_tur_say_isle(jyol, eski, o)
 	var f := FileAccess.open(jyol, FileAccess.READ)
 	if f == null:
 		return o
@@ -948,6 +950,49 @@ func _isci_ozeti(jyol: String) -> Dictionary:
 					o["arac_sayisi"] += 1
 					o["son_arac"] = String(p.get("name", ""))
 	return o
+
+
+## v10.3 E4: işçiye DIŞARIDAN gelen ek talimat sayısı (ilk istem hariç; tur_say = 1 + tur_ek). Artımlı: eski özetin tur_ofset'inden okur.
+## Sayılan: origin.kind == "coordinator" olan user satırı (SendMessage / çalışırken gelen mesaj) ya da attachment.queued_command.
+## Sayılmayan: tool_result, task-notification, peer (alt işçinin hand-back raporu), isMeta sistem satırları, ilk istem.
+const KOORD := "\"origin\":{\"kind\":\"coordinator\""
+
+func _tur_say_isle(jyol: String, eski: Dictionary, o: Dictionary) -> void:
+	var ofs := int(eski.get("tur_ofset", 0))
+	var ek := int(eski.get("tur_ek", 0))
+	var f := FileAccess.open(jyol, FileAccess.READ)
+	if f == null:
+		return
+	var boyut := f.get_length()
+	if boyut < ofs:
+		ofs = 0
+		ek = 0
+	f.seek(ofs)
+	var kalan := PackedByteArray()
+	var pos := ofs
+	while pos < boyut:
+		var buf := f.get_buffer(mini(16 * 1024 * 1024, boyut - pos))
+		if buf.size() == 0:
+			break
+		pos += buf.size()
+		if kalan.size() > 0:
+			buf = kalan + buf
+		var s := 0
+		while true:
+			var e := buf.find(10, s)
+			if e < 0:
+				break
+			if e - s > 24 and buf[s] == 123 and buf[s + 2] == 112:   # {"p...
+				var bas := buf.slice(s, mini(e, s + 700)).get_string_from_ascii()
+				var aday := bas.find("\"type\":\"queued_command\"") >= 0 \
+						or (bas.find("\"type\":\"user\"") >= 0 and bas.find("\"tool_result\"") < 0)
+				if aday and buf.slice(s, e).get_string_from_ascii().find(KOORD) >= 0:
+					ek += 1
+			s = e + 1
+		kalan = buf.slice(s)
+	f.close()
+	o["tur_ofset"] = pos - kalan.size()
+	o["tur_ek"] = ek
 
 
 ## v9.2: ana oturumda başlatılıp <task-notification> bildirimi gelmemiş arka plan görevleri {id: başlangıç ts}.

@@ -27,5 +27,6 @@
       "uygulayici": "Max"
     }
   },
-  "katla_gun": 7.0
+  "katla_gun": 7.0,
+  "serit_token": false
 }

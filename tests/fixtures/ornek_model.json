@@ -16,10 +16,10 @@
           "plan_done": 1, "plan_total": 4, "current_step": "Boss animasyonlarını yap",
           "recap": "", "last_text": "Baron animasyonları için asset-ustasi'ya iş verdim.",
           "workers": [
-            {"id": "w1", "type": "asset-ustasi", "desc": "Baron yürüme ve saldırı animasyonları", "model": "sonnet", "state": "working", "started": 1795599400.0, "last_active": 1795599990.0, "tool_count": 23, "last_tool": "mcp__blender__execute_blender_code"},
-            {"id": "w2", "type": "test-kosucu", "desc": "v66 denge botu 200 koşu", "model": "sonnet", "state": "working", "started": 1795599700.0, "last_active": 1795599985.0, "tool_count": 6, "last_tool": "Bash"},
-            {"id": "w3", "type": "tarayici", "desc": "i18n eksik anahtarları say", "model": "haiku", "state": "done", "started": 1795598000.0, "last_active": 1795598300.0, "tool_count": 9, "last_tool": "Grep"},
-            {"id": "w4", "type": "kidemli", "desc": "Ağ senkron hatasını düzelt", "model": "opus", "state": "stale", "started": 1795597000.0, "last_active": 1795599000.0, "tool_count": 41, "last_tool": "Edit"}
+            {"id": "w1", "tur_say": 1, "type": "asset-ustasi", "desc": "Baron yürüme ve saldırı animasyonları", "model": "sonnet", "state": "working", "started": 1795599400.0, "last_active": 1795599990.0, "tool_count": 23, "last_tool": "mcp__blender__execute_blender_code"},
+            {"id": "w2", "tur_say": 1, "type": "test-kosucu", "desc": "v66 denge botu 200 koşu", "model": "sonnet", "state": "working", "started": 1795599700.0, "last_active": 1795599985.0, "tool_count": 6, "last_tool": "Bash"},
+            {"id": "w3", "tur_say": 2, "type": "tarayici", "desc": "i18n eksik anahtarları say", "model": "haiku", "state": "done", "started": 1795598000.0, "last_active": 1795598300.0, "tool_count": 9, "last_tool": "Grep"},
+            {"id": "w4", "tur_say": 1, "type": "kidemli", "desc": "Ağ senkron hatasını düzelt", "model": "opus", "state": "stale", "started": 1795597000.0, "last_active": 1795599000.0, "tool_count": 41, "last_tool": "Edit"}
           ]
         },
         {
@@ -28,7 +28,7 @@
           "recap": "Tasarımcı hikâye işini yaptı: TASARIMCI/HIKAYE.md hazır. Onayın bekleniyor.",
           "last_text": "Dostum haklıydın, oyunun bir bağlamı yoktu.",
           "workers": [
-            {"id": "w5", "type": "general-purpose", "desc": "Steam takvim/kurallar araştırması", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
+            {"id": "w5", "tur_say": 3, "type": "general-purpose", "desc": "Steam takvim/kurallar araştırması", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
           ]
         },
         {
@@ -85,8 +85,8 @@
           "plan_done": 1, "plan_total": 2, "current_step": "Bileşenleri uygula",
           "recap": "", "last_text": "uygulayici çalışıyor, bitince kontrol edeceğim.",
           "workers": [
-            {"id": "w6", "type": "uygulayici", "desc": "Checkout bileşenlerini uygula", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
-            {"id": "w7", "type": "Explore", "desc": "Ödeme akışı dosyalarını bul", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"}
+            {"id": "w6", "tur_say": 1, "type": "uygulayici", "desc": "Checkout bileşenlerini uygula", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
+            {"id": "w7", "tur_say": 2, "type": "Explore", "desc": "Ödeme akışı dosyalarını bul", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"}
           ]
         }
       ]

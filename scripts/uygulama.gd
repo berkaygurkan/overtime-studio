@@ -78,6 +78,8 @@ var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (v
 var _pano: PuantajPano
 var _kariyer: KariyerKarti
 var _ekip: EkipAgaci                    ## v10.2b: Ekip ağacı kâğıt kartı
+var _brifing: BrifingKarti              ## v10.3 E5: Günün brifingi kâğıt kartı
+var _brifing_kaynak := "plaza"        ## brifing hangi görünümden açıldı (geri dönüş hedefi; "ekip" olabilir)
 var _ekip_kaynak := "plaza"            ## ekip ağacı hangi görünümden açıldı (geri dönüş hedefi)
 var _kariyer_kaynak := "plaza"          ## kariyer kartı hangi görünümden açıldı (geri dönüş hedefi)
 var zorla_seviye := ""                  ## OFIS_YOGUNLUK=sakin|normal|yogun|haldir (test/önizleme); boş: gerçek yoğunluk
@@ -247,6 +249,8 @@ func _sahneleri_kur() -> void:
 	_kariyer.app = self
 	_ekip = EkipAgaci.new()
 	_ekip.app = self
+	_brifing = BrifingKarti.new()
+	_brifing.app = self
 	_detay.set("app", self)
 	_duzenle = null
 	if ResourceLoader.exists("res://scripts/ofis_duzenle.gd"):   # v9.6: başka işçi yazıyor; yoksa/derlenmiyorsa bağlantı sessizce pasif
@@ -262,7 +266,7 @@ func _sahneleri_kur() -> void:
 	_plaza.og = olay_gorsel
 	_plaza.app = self
 	_plaza.gorunum_tipi = plaza_gorunum
-	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _duzenle, _ust]:
+	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _brifing, _duzenle, _ust]:
 		if n != null:
 			add_child(n)
 	if _duzenle != null:
@@ -272,6 +276,7 @@ func _sahneleri_kur() -> void:
 	_pano.visible = false
 	_kariyer.visible = false
 	_ekip.visible = false
+	_brifing.visible = false
 	_ofis.visible = false
 	_plaza.saat = saat
 	_ofis.saat = saat
@@ -286,7 +291,7 @@ func _sahneleri_kur() -> void:
 
 ## 3B sahneleri tamamen serbest bırak (şerit ve bildirim modlarında yalnız 2B çizim kalır).
 func _sahneleri_birak() -> void:
-	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _duzenle, _ust]:
+	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _brifing, _duzenle, _ust]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
 			n.queue_free()
@@ -296,6 +301,7 @@ func _sahneleri_birak() -> void:
 	_pano = null
 	_kariyer = null
 	_ekip = null
+	_brifing = null
 	_duzenle = null
 	_ust = null
 	_hedef = {}
@@ -551,7 +557,34 @@ func gorev_gizle_durdur() -> void:
 		OS.kill(gozcu_pid)
 	gozcu_pid = -1
 
-## Tepsi menüsü "Görev çubuğunda göster": goster=true -> gözcü durur, Godot pencere stilini yeniden kurar (APPWINDOW döner).
+## v10.3: şerit token satırı varsayılanı = res://ayarlar.json "serit_token" (yoksa false).
+func _serit_token_varsayilan() -> bool:
+	var y := "res://ayarlar.json"
+	if FileAccess.file_exists(y):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(y))
+		if d is Dictionary:
+			return bool(d.get("serit_token", false))
+	return false
+
+## Tepsi menüsü "Şeritte token satırı": kullanıcı ayarına yazılır (kişisel katmana değil).
+func serit_token_ayarla(a: bool) -> void:
+	serit_token = a
+	_stok_t = -100.0
+	_ayar_kaydet()
+	yogunluk_uygula()
+
+## Şerit satırı metni "Bugün ≈1,2M token · yönetici %62"; kapalı / veri yok: "". 20 sn önbellek (çizimde hesap yok).
+func _serit_token_metni() -> String:
+	if not serit_token or puantaj == null or not puantaj.hazir_mi:
+		return ""
+	var t := Time.get_ticks_msec() / 1000.0
+	if t - _stok_t > 20.0:
+		_stok_t = t
+		var bu: Dictionary = puantaj.token_bugun()
+		var top := int(bu["toplam"]["token"])
+		_stok_metin = "" if top <= 0 else Dil.t("Bugün %s token · yönetici %s") % [Bekleme.token_metni(top), PuantajPano.yuzde(float(int(bu["yonetici"]["token"])) / float(top))]
+	return _stok_metin
+
 ## v10a tepsi "Tam ekranda yalnız bildirim (oyun/film)".
 func oyun_profili_ayarla(a: bool) -> void:
 	oyun_profili_acik = a
@@ -559,6 +592,7 @@ func oyun_profili_ayarla(a: bool) -> void:
 		oyun_profili.ayarla(a)
 	_ayar_kaydet()
 
+## Tepsi menüsü "Görev çubuğunda göster": goster=true -> gözcü durur, Godot pencere stilini yeniden kurar (APPWINDOW döner).
 func gorev_cubugu_ayarla(goster: bool) -> void:
 	gorev_cubugunda_gizle = not goster
 	if goster:
@@ -625,6 +659,7 @@ func _ayar_yukle() -> void:
 		dil_ayar = "en"   # v10: hiç ayar dosyası yok = yeni kurulum -> İngilizce
 		Dil.ayarla(Dil.varsayilan(dil_ayar))
 		_dil_yaz_gerek = true
+		serit_token = _serit_token_varsayilan()
 		return
 	var f := FileAccess.open(_ayar_yol, FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
@@ -662,6 +697,7 @@ func _ayar_yukle() -> void:
 		gorev_cubugunda_gizle = bool(d.get("gorev_cubugunda_gizle", true))
 		otomatik_yapistir = bool(d.get("otomatik_yapistir", true))
 		oyun_profili_acik = bool(d.get("oyun_profili", true))
+		serit_token = bool(d.get("serit_token", _serit_token_varsayilan()))
 		if (not test or OS.get_environment("OFIS_MOD_DOSYA") == "1") and _pg_norm(String(d.get("plaza_gorunum", "kesit"))) in PLAZA_GORUNUMLER:
 			pg_secildi = bool(d.get("pg_secildi", false))
 			plaza_gorunum = _pg_norm(String(d.get("plaza_gorunum", "kesit")))
@@ -681,7 +717,7 @@ func _ayar_kaydet() -> void:
 		if eski is Dictionary:
 			mevcut = eski   # kat_adlari gibi başka anahtarları koru
 	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
-			"mod": oyun_profili.kayit_modu(mod) if oyun_profili != null else mod, "oyun_profili": oyun_profili_acik, "ses": ses_acik, "duzey": ses_duzey, "bildir": bildir, "kart": kart_konum, "serit_cx": serit_cx, "serit_y": serit_y, "surum": SURUM, "bosverilen": bosverilen,
+			"mod": oyun_profili.kayit_modu(mod) if oyun_profili != null else mod, "oyun_profili": oyun_profili_acik, "serit_token": serit_token, "ses": ses_acik, "duzey": ses_duzey, "bildir": bildir, "kart": kart_konum, "serit_cx": serit_cx, "serit_y": serit_y, "surum": SURUM, "bosverilen": bosverilen,
 			"gun_sonu_bildirim": bool(bildir.get("gun_sonu", true)), "puantaj_esik_sn": mesai_esik_sn, "gorev_cubugunda_gizle": gorev_cubugunda_gizle, "otomatik_yapistir": otomatik_yapistir, "plaza_gorunum": plaza_gorunum, "pg_secildi": pg_secildi, "dil": dil_ayar if dil_ayar != "" else ("en" if Dil.en_mi() else "tr")}, true)
 	var f := FileAccess.open(_ayar_yol, FileAccess.WRITE)
 	if f:
@@ -736,7 +772,7 @@ func dil_ayarla(kod: String) -> void:
 		_pano.yenile()
 	elif gorunum == "kariyer" and _kariyer != null:
 		_kariyer.guncelle()
-	for c in [_detay, _pano, _kariyer, _ekip, _duzenle]:
+	for c in [_detay, _pano, _kariyer, _ekip, _brifing, _duzenle]:
 		if c != null and is_instance_valid(c):
 			c.queue_redraw()
 	if _ust != null:
@@ -935,6 +971,9 @@ var claude_gonder_say := 0
 var son_claude_url := ""
 var son_claude_metin := ""
 var oyun_profili_acik := true          ## v10a ayar: tam ekranda kendiliğinden yalnız bildirim (oyun_profili.gd)
+var serit_token := false               ## v10.3 ayar (kullanıcı): şeritte "Bugün ≈X token · yönetici %Y" satırı; varsayılan ayarlar.json (false)   # dil: yok
+var _stok_t := -100.0                  ## şerit token satırı önbelleği (20 sn)
+var _stok_metin := ""
 var oyun_profili: OyunProfili = null
 var otomatik_yapistir := true            ## ayar dosyası: otomatik_yapistir (yapistir.exe Ctrl+V yollar; Enter asla)
 var yapistir_pid := -1
@@ -1702,6 +1741,8 @@ func veri_ver(d: Dictionary) -> void:
 			_detay.guncelle(_mudur_bul(_mid), float(d.get("now", 0.0)))
 	if gorunum == "ekip" and _ekip != null:
 		_ekip.guncelle()
+	if gorunum == "brifing" and _brifing != null:
+		_brifing.guncelle()
 	_ust.queue_redraw()
 
 func _gorunen_kur() -> void:
@@ -1730,6 +1771,8 @@ func _arka(g: String) -> String:
 		return _arka(_kariyer_kaynak)
 	if g == "ekip":
 		return _arka(_ekip_kaynak)
+	if g == "brifing":
+		return _arka(_brifing_kaynak)
 	return "ofis"
 
 ## Kâğıt kart görünümleri (detay, puantaj, kariyer): ilgili denetim ya da null.
@@ -1739,6 +1782,7 @@ func _kart_gor() -> Control:
 		"puantaj": return _pano
 		"kariyer": return _kariyer
 		"ekip": return _ekip
+		"brifing": return _brifing
 		"duzenle": return _duzenle
 	return null
 
@@ -1746,7 +1790,7 @@ func _gorunum_ayarla(g: String) -> void:
 	gorunum = g
 	_hedef = {}
 	# pano / kariyer kartı açıkken plaza yazı katmanı gizlenir: kat plakası artığı "Geri" düğmesiyle çakışmasın (v9a)
-	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer" or g == "ekip") and _arka(g) == "plaza")
+	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer" or g == "ekip" or g == "brifing") and _arka(g) == "plaza")
 	_plaza.aktif(_arka(g) == "plaza")
 	_ofis.aktif(_arka(g) == "ofis")
 	_detay.visible = (g == "detay")
@@ -1755,6 +1799,9 @@ func _gorunum_ayarla(g: String) -> void:
 	_ekip.visible = (g == "ekip")
 	if g == "ekip":
 		_ekip.guncelle()
+	_brifing.visible = (g == "brifing")
+	if g == "brifing":
+		_brifing.guncelle()
 	if _duzenle != null:
 		_duzenle.visible = (g == "duzenle")
 	_gorunen_kur()
@@ -1793,7 +1840,10 @@ func detay_ac(mid: String) -> void:
 		_gorunum_ayarla("detay"))
 
 func geri() -> void:
-	if gorunum == "ekip":
+	if gorunum == "brifing":
+		var hedef_b := _brifing_kaynak
+		_gecis_yap(func(): _gorunum_ayarla(hedef_b))
+	elif gorunum == "ekip":
 		if _ekip.arsiv_acik_mi():
 			_ekip.arsiv_kapat()
 			_poli_iste()
@@ -1849,7 +1899,7 @@ func ekip_agaci_ac(kat_key_ := "") -> void:
 	_menu_acik = false
 	if gorunum != "ekip":
 		var g := gorunum
-		if g in ["kariyer", "puantaj", "duzenle"]:
+		if g in ["kariyer", "puantaj", "duzenle", "brifing"]:
 			g = _arka(g)
 		_ekip_kaynak = g
 	_gecis_yap(func():
@@ -1858,6 +1908,34 @@ func ekip_agaci_ac(kat_key_ := "") -> void:
 			_kat_key = key
 			_ofis_kirli = true
 		_gorunum_ayarla("ekip"))
+
+## v10.3 E5: Günün brifingi kartı (Ekip ağacındaki "Brifing" düğmesi, tepsi menüsü). kat_key boşsa ekip_agaci_ac ile aynı varsayılan kat.
+## Açıldığı görünüm saklanır (Esc / ← oraya döner; ekip ağacından açıldıysa ağaca).
+func brifing_ac(kat_key_ := "") -> void:
+	if mod != "plaza":
+		mod_uygula("plaza")
+	elif DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_WINDOWED
+	if _plaza == null or _gecis:
+		return
+	var key := kat_key_
+	if key == "" or _floor_bul(key).is_empty():
+		key = _ekip_varsayilan_kat()
+	if key == "" or _floor_bul(key).is_empty():
+		return
+	_lejant_acik = false
+	_menu_acik = false
+	if gorunum != "brifing":
+		var g := gorunum
+		if g in ["kariyer", "puantaj", "duzenle", "brifing"]:
+			g = _arka(g)
+		_brifing_kaynak = g
+	_gecis_yap(func():
+		_brifing.goster(key)
+		if _arka("brifing") == "ofis" and _kat_key != key:
+			_kat_key = key
+			_ofis_kirli = true
+		_gorunum_ayarla("brifing"))
 
 func _ekip_varsayilan_kat() -> String:
 	if gorunum == "plaza" and not _hedef.is_empty():
@@ -2020,6 +2098,7 @@ func kaydirici() -> Kaydirici:
 		"puantaj": return _pano.kay
 		"kariyer": return _kariyer.kay
 		"ekip": return _ekip.kay
+		"brifing": return _brifing.kay
 		"duzenle":
 			var dk = _duzenle.get("kay") if _duzenle != null else null
 			return dk as Kaydirici
@@ -2255,7 +2334,7 @@ func fare_hareket(p: Vector2) -> void:
 	if kz_h != null and kz_h.hover_ayarla(p):
 		match gorunum:
 			"ofis": _ofis._ovr.queue_redraw()
-			"detay", "puantaj", "kariyer", "ekip": _kart_gor()._ic.queue_redraw()
+			"detay", "puantaj", "kariyer", "ekip", "brifing": _kart_gor()._ic.queue_redraw()
 			"duzenle":
 				if _duzenle != null and "_ic" in _duzenle and _duzenle._ic != null:
 					_duzenle._ic.queue_redraw()
@@ -2397,6 +2476,8 @@ func _hedef_calistir(h: Dictionary) -> void:
 		"ekip_arsiv_geri":
 			_ekip.arsiv_kapat()
 			_poli_iste()
+		"brifing":
+			brifing_ac(String(h.get("kat_key", "")))
 
 func _surukle_hareket(ekran: Vector2i, p: Vector2) -> void:
 	if not _suruklendi and (p - _bas_nokta).length() < ESIK and (Vector2(ekran - _bas_ekran)).length() < ESIK * olcek:
@@ -2427,7 +2508,7 @@ func _baglam(p: Vector2) -> Dictionary:
 	if gorunum == "detay":
 		var dh: Dictionary = _detay.hedef_at(p)
 		return {"mid": _mid, "wid": String(dh.get("wid", "")) if String(dh.get("tip", "")) == "isci" else ""}
-	if gorunum == "puantaj" or gorunum == "kariyer" or gorunum == "duzenle" or gorunum == "ekip":
+	if gorunum == "puantaj" or gorunum == "kariyer" or gorunum == "duzenle" or gorunum == "ekip" or gorunum == "brifing":
 		return {}
 	var h: Dictionary = _sahne().hedef_at(p)
 	var tip := String(h.get("tip", ""))
@@ -2971,6 +3052,7 @@ func yogunluk_uygula() -> void:
 		_ofis.yogunluk_ver(sev, gece)
 	if _serit != null:
 		_serit.yogunluk_ver(sev, esz, _ekip_bugun())
+		_serit.token_ver(_serit_token_metni())
 
 ## Bugünkü ekip süresi (sn); Puantaj yok / hazır değil / 0 ise -1. 20 sn önbellek.
 func _ekip_bugun() -> float:

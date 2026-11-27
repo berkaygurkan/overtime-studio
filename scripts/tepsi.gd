@@ -118,6 +118,7 @@ func _doldur() -> void:
 	menu.set_item_checked(MOD_ID.get(app.mod, 0), true)
 	menu.add_item(Dil.t("Puantaj panosu (Mesai Defteri)"), 5)
 	menu.add_item(Dil.t("Ekip ağacı"), 6)   # v10.2b
+	menu.add_item(Dil.t("Günün brifingi"), 7)   # v10.3 E5
 	for i in GORUNUM.size():
 		_alt_gorunum.add_radio_check_item(Dil.t(GORUNUM_AD[i]), 70 + i)
 		_alt_gorunum.set_item_checked(i, app.plaza_gorunum == GORUNUM[i])
@@ -141,6 +142,8 @@ func _doldur() -> void:
 		_alt_esik.add_radio_check_item(Dil.t(ESIK_AD[i]), 60 + i)
 		_alt_esik.set_item_checked(i, int(app.mesai_esik_sn) == int(ESIK_SN[i]))
 	menu.add_submenu_node_item(Dil.t("Mesai eşiği"), _alt_esik)
+	menu.add_check_item(Dil.t("Şeritte token satırı"), 11)   # v10.3: kullanıcı ayarı (serit_token)
+	menu.set_item_checked(menu.get_item_index(11), bool(app.serit_token))
 	menu.add_check_item(Dil.t("Hep üstte (plaza)"), 20)
 	menu.set_item_checked(menu.get_item_index(20), bool(app.hep_ustte))
 	if not PlatformYol.mac():   # macOS: Dock gizleme Info.plist LSUIElement ile; oyun profili yardımcısı yalnız Windows
@@ -189,6 +192,8 @@ func _calistir(id: int) -> void:
 		2: app.mod_uygula("bildirim")
 		5: app.puantaj_ac()
 		6: app.ekip_agaci_ac()
+		7: app.brifing_ac()
+		11: app.serit_token_ayarla(not app.serit_token)
 		21: app.gorev_cubugu_ayarla(app.gorev_cubugunda_gizle)   # gizliyse göster, gösteriliyorsa gizle
 		22: app.oyun_profili_ayarla(not app.oyun_profili_acik)
 		10: app.ses_ayarla(not app.ses_acik, app.ses_duzey)

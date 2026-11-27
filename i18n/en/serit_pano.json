@@ -77,7 +77,7 @@
   "Godot ustası": "Godot wizard",
   "Konnektör ustası": "Connector wizard",
   "%s ustası": "%s wizard",
-  "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)": "Date;You (min);Team (min);Overtime (min);While you were away (min);Night (min);Worker tasks done;Plan steps done;Turns closed;Busiest hour;Record (concurrent jobs)",
+  "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş);Token;Önbellek token": "Date;You (min);Team (min);Overtime (min);While you were away (min);Night (min);Worker tasks done;Plan steps done;Turns closed;Busiest hour;Record (concurrent jobs);Tokens;Cache tokens",
   "%d bekliyor": "%d waiting",
   "%d bitti": "%d done",
   "haldır huldur: %d iş aynı anda": "hectic: %d jobs at once",

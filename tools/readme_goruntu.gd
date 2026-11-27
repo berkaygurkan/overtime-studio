@@ -135,6 +135,7 @@ func _puantaj_kur() -> void:
 		g["yogunluk_egri"] = _egri([[10.0, 3.0 + i * 0.2, 4.0], [44.0, 2.2, 5.0], [60.0, 1.8, 4.0], [82.0, 1.0, 5.0]])
 		g["rekor_eszaman"] = 3 + (i % 4)
 		g["en_yogun_saat"] = Puantaj.en_yogun_saat(g["yogunluk_egri"])
+		g["token"] = Puantaj.ornek_token_gun(i, "en" if Dil.en_mi() else "tr")   # v10.3: örnek token defteri
 		pz._kilit.lock()
 		pz._gunler[tarih] = g
 		pz._kilit.unlock()

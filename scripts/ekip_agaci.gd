@@ -32,6 +32,10 @@ var satir_rect := {}             ## test: {kimlik: Rect2 (_ic yerel)} (düğüml
 var arsiv_r := Rect2()           ## test: "arşiv · N" satırı (_ic yerel)   # dil: yok
 var geri_ok_r := Rect2()         ## test: arşiv listesinin geri oku (_ic yerel)
 var _hedefler: Array = []
+var _tok: Dictionary = {}        ## v10.3: {mid: token (müdür + işçileri, bugün)}; _tok_top = bu katın müdürlerinin toplamı (guncelle içinde hesaplanır)
+var _tok_top := 0
+var _tok_kat := {}               ## bu katın müdür id kümesi
+var brifing_r := Rect2()         ## test: "Brifing" düğmesi (_ic yerel)
 
 func _init() -> void:
 	size = Vector2(W, H)
@@ -56,9 +60,46 @@ func goster(k: String) -> void:
 func guncelle() -> void:
 	var veri: Dictionary = app.get("_veri") if app != null else {}
 	_agac = agac_kur(veri, kat_key, Bekleme.simdi())
+	_token_hesapla(veri)
 	queue_redraw()
 	if _ic:
 		_ic.queue_redraw()
+
+## v10.3: bugünkü token (veri turunda; çizimde Puantaj çağrısı yok). pay = müdür (yönetici + işçi) / bu katın bugünkü toplamı.
+func _token_hesapla(veri: Dictionary) -> void:
+	_tok = {}
+	_tok_top = 0
+	_tok_kat = {}
+	var p = app.get("puantaj") if app != null else null
+	for f in veri.get("floors", []):
+		if String(f.get("key", "")) == kat_key:
+			for m in f.get("managers", []):
+				_tok_kat[String(m.get("id", ""))] = true
+	if p == null or not p.hazir_mi:
+		return
+	var oturum: Dictionary = p.token_bugun()["oturum"]
+	for mid in oturum:
+		_tok[String(mid)] = int(oturum[mid]["token"])
+	for mid in _tok_kat:
+		_tok_top += int(_tok.get(String(mid), 0))
+
+## v10.3 E4: işçi tur rozeti. tur_say >= 2 ise "2. tur"; >= 3 kehribar. Boş dize: rozet yok.
+static func tur_rozet_metni(tur_say: int) -> String:
+	return Dil.t("%d. tur") % tur_say if tur_say >= 2 else ""
+
+## Rozet zemini: 2. tur sade kâğıt tonu, 3+ kehribar (Bekleme.KEHRIBAR_KOYU).
+static func tur_rozet_renk(tur_say: int) -> Color:
+	return Bekleme.KEHRIBAR_KOYU if tur_say >= 3 else Color("d9cfb4")
+
+## Rozeti çizer (plaka); sağ kenarı sag_x. Dönen: kapladığı genişlik (rozet yoksa 0).
+static func tur_rozet_ciz(c: CanvasItem, tur_say: int, sag_x: float, y: float, px := 11) -> float:
+	var t := tur_rozet_metni(tur_say)
+	if t == "":
+		return 0.0
+	var bg := tur_rozet_renk(tur_say)
+	var w := Yazi.olc(t, px) + 10.0
+	Yazi.plaka(c, t, Vector2(sag_x - w, y), px, Yazi.yazi_rengi(bg), bg, Vector2(5, 0), 4.0)
+	return w
 
 func kaydir(_dir: int) -> void:
 	pass
@@ -217,6 +258,7 @@ func _ic_ciz() -> void:
 	_hedefler.clear()
 	satir_rect.clear()
 	arsiv_r = Rect2()
+	brifing_r = Rect2()
 	geri_ok_r = Rect2()
 	var x := KENAR
 	var bw := KART.size.x - KENAR * 2.0 - 6.0
@@ -269,7 +311,25 @@ func _ic_ciz() -> void:
 		if dir:
 			Yazi.ikon(c, "yildiz", Vector2(tx + 6.0, y + SATIR_H * 0.5), 5.5, Color("8a5a00"), bg)
 			tx += 16.0
-		Yazi.yaz(c, ad, Vector2(tx, y + 3.0), 12 if mudur else 11, fg, bg, maxf(x + bw - yw - 12.0 - tx, 40.0))
+		var ekstra := 0.0   # v10.3: sağda (yaşın solunda) token payı (müdür) ya da tur rozeti (işçi)
+		var sag_x := x + bw - yw - 10.0
+		if mudur:
+			var mid_s := String(s["mid"])
+			if _tok_kat.has(mid_s) and _tok_top > 0 and int(_tok.get(mid_s, 0)) > 0:
+				var tp := PuantajPano.token_pay(int(_tok[mid_s]), _tok_top)
+				var tpw := Yazi.olc(tp, 11)
+				Yazi.yaz(c, tp, Vector2(sag_x - tpw, y + 4.0), 11, SOLUK, bg)
+				ekstra = tpw + 8.0
+			elif int(_tok.get(mid_s, 0)) > 0:
+				var tt := Bekleme.token_metni(int(_tok[mid_s]))
+				var ttw := Yazi.olc(tt, 11)
+				Yazi.yaz(c, tt, Vector2(sag_x - ttw, y + 4.0), 11, SOLUK, bg)
+				ekstra = ttw + 8.0
+		else:
+			var rw := tur_rozet_ciz(c, int((s["w"] as Dictionary).get("tur_say", 1)), sag_x, y + 4.0)
+			if rw > 0.0:
+				ekstra = rw + 6.0
+		Yazi.yaz(c, ad, Vector2(tx, y + 3.0), 12 if mudur else 11, fg, bg, maxf(x + bw - yw - 12.0 - ekstra - tx, 40.0))
 		Yazi.yaz(c, ys, Vector2(x + bw - yw - 4.0, y + 4.0), 11, SOLUK, bg)
 		satir_rect[kimlik] = r
 		_hedef_ekle(r, {"tip": "ekip_dugum", "mid": String(s["mid"]), "kimlik": kimlik})
@@ -293,6 +353,15 @@ func _ic_ciz() -> void:
 	arsiv_r = ar
 	if an > 0:
 		_hedef_ekle(ar, {"tip": "ekip_arsiv", "kimlik": "arsiv"})
+	# v10.3 E5: "Brifing" düğmesi (arşiv düğmesinin sağında) -> Günün brifingi kartı
+	var bt := Dil.t("Brifing")
+	var brr := Rect2(ar.end.x + 8.0, ar.position.y, Yazi.olc(bt, 12) + 22.0, ar.size.y)
+	var bhv := hover == "brifing"
+	var bbg := Color("34406a") if bhv else Yazi.KOYU
+	Yazi.kutu(c, brr, bbg, 8.0, Color("ffd24a"), 1.5)
+	Yazi.yaz(c, bt, brr.position + Vector2(11, 4), 12, Color.WHITE, bbg)
+	brifing_r = brr
+	_hedef_ekle(brr, {"tip": "brifing", "kat_key": kat_key, "kimlik": "brifing"})
 
 func _arsiv_ciz(c: CanvasItem, x: float, y: float, bw: float) -> void:
 	var gr := Rect2(x, y - 2.0, 34.0, Yazi.yuk(17) + 6.0)

@@ -27,6 +27,7 @@ func _init() -> void:
 	_v10a_baglam_ve_bekleme()
 	_v101_model()
 	_v102_zincir()
+	_v103_tur_say()
 	_canli_tarama()
 	if atlanan > 0:
 		print("ATLANDI: %d (kişisel eşleme yok)" % atlanan)
@@ -1330,3 +1331,49 @@ func _v101_model() -> void:
 	var o := O._oturum_ozeti(L)
 	esit("queued_command dizi prompt: oturum okunur, görev turu", [o["model"], o["son_tur_kaynak"]], ["fable", "gorev"])
 	esit("model_kisa meta biçimleri", [Okuyucu.model_kisa("claude-fable-5-2"), Okuyucu.model_kisa("sonnet"), Okuyucu.model_kisa("")], ["fable", "sonnet", ""])
+
+
+## v10.3 E4: işçi tur_say = 1 + yöneticiden gelen ek talimat (coordinator user satırı ya da queued_command); tool_result / task-notification / peer sayılmaz.
+func _v103_tur_say() -> void:
+	print("== v10.3 tur_say")
+	var kok := ProjectSettings.globalize_path("user://t_kok_tur")
+	var pdir := kok + "/proje"
+	var sdir := pdir + "/sessT/subagents"
+	DirAccess.make_dir_recursive_absolute(sdir)
+	var f := FileAccess.open(pdir + "/sessT.jsonl", FileAccess.WRITE)
+	f.store_line(_sat({"type": "user", "timestamp": _iso_once(30.0), "cwd": "C:/x/proje", "message": {"role": "user", "content": "isi yap"}}))
+	f.close()
+	var satirlar := [
+		{"type": "user", "timestamp": _iso_once(20.0), "message": {"role": "user", "content": "ilk istem: origin coordinator degil"}},
+		{"type": "user", "isMeta": true, "timestamp": _iso_once(19.9), "message": {"role": "user", "content": "<system-reminder>x</system-reminder>"}},
+		{"type": "assistant", "timestamp": _iso_once(19.0), "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"origin": {"kind": "coordinator"}}}]}},
+		{"type": "user", "timestamp": _iso_once(18.0), "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "{\"origin\":{\"kind\":\"coordinator\"}}"}]}},
+		{"type": "user", "isMeta": true, "origin": {"kind": "coordinator"}, "timestamp": _iso_once(17.0), "message": {"role": "user", "content": "The coordinator sent a message while you were working: ek is"}},
+		{"timestamp": _iso_once(16.0), "attachment": {"type": "queued_command", "prompt": "Ek is 2", "origin": {"kind": "coordinator"}}},
+		{"timestamp": _iso_once(15.0), "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>b1</task-id>", "origin": {"kind": "task-notification"}}},
+		{"timestamp": _iso_once(14.0), "attachment": {"type": "queued_command", "prompt": "<agent-message from=x>", "origin": {"kind": "peer", "from": "x"}}},
+		{"type": "user", "origin": {"kind": "task-notification"}, "isMeta": true, "timestamp": _iso_once(13.0), "message": {"role": "user", "content": "[SYSTEM NOTIFICATION]"}},
+	]
+	_isci_yaz(sdir, "wT", satirlar, false)
+	var ok = O.new(kok)
+	var jyol := sdir + "/agent-wT.jsonl"
+	var o1: Dictionary = ok._isci_ozeti(jyol)
+	esit("tur_say: ilk istem + coordinator user + queued coordinator = 3", 1 + int(o1["tur_ek"]), 3)
+	var w := ok._isciler_oku(sdir, Time.get_unix_time_from_system())
+	esit("tur_say işçi kaydında", w[0].get("tur_say", -1) if not w.is_empty() else -1, 3)
+	# artımlı: yalnız yeni bayt okunur, önceki sayı korunur
+	var ek := FileAccess.open(jyol, FileAccess.READ_WRITE)
+	ek.seek_end()
+	ek.store_line(_sat({"type": "user", "isMeta": true, "origin": {"kind": "coordinator"}, "timestamp": _iso_once(5.0), "message": {"role": "user", "content": "ucuncu ek"}}))
+	ek.close()
+	var o2: Dictionary = ok._isci_ozeti(jyol, o1)
+	esit("tur_say artımlı (önceki ofsetten) = 4", 1 + int(o2["tur_ek"]), 4)
+	esit("tur_say artımlı ofset ilerledi", int(o2["tur_ofset"]) > int(o1["tur_ofset"]), true)
+	esit("tur_say sıfırdan da 4", 1 + int(ok._isci_ozeti(jyol)["tur_ek"]), 4)
+	for p in DirAccess.get_files_at(sdir):
+		DirAccess.remove_absolute(sdir + "/" + p)
+	DirAccess.remove_absolute(sdir)
+	DirAccess.remove_absolute(pdir + "/sessT")
+	DirAccess.remove_absolute(pdir + "/sessT.jsonl")
+	DirAccess.remove_absolute(pdir)
+	DirAccess.remove_absolute(kok)

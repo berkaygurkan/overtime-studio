@@ -151,3 +151,31 @@ Okuyucu, şirketin **proje klasörüne** de BAKAR; yine YALNIZ OKUR (hiçbir dos
   Arşiv kuralı: state idle/away VE rutbe != direktor VE `torun_etkin` değil VE [sessizlik > 1 gün YA DA (rutbe "" VE `cocuk_say` > 0 VE sessizlik > 2 saat)].
 - `ESLEME_SURUM` artırılmadı: kat/şirket eşlemesi değişmedi (Puantaj imzası etkilenmez).
 - Gerçek veri ölçümü (2026-11-27, `tools/zincir_tablo.gd`): 51 müdür, 46'sı bağlı (spawnedFrom dolu), `ust` doğru 46/46 (%100). FF katı: 24 müdür (24 bağlı, 24 doğru); `Zincir.ozet`: direktör 1, şerit 2, görünen 7, arşiv 17 (torun yayılımı direktörde durur). İlk `tara()` 1555 → ~1630 ms (+%5).
+
+## v10.3 — token defteri (ne harcadım / kim harcadı) + işçi `tur_say` + brifing
+- Kaynak: Puantaj'ın mevcut artımlı satır döngüsü (`_ana_satir` / `_isci_satir` asistan dalı → `_token_isle`); satır başına JSON.parse YOK (dize araması, `rfind`).
+- Tanım: asistan satırındaki `message.usage`: in = `input_tokens`, cc = `cache_creation_input_tokens`, cr = `cache_read_input_tokens`, out = `output_tokens`.
+  **token = in + cc + out**; cr ayrı alan ("önbellek"). Para/fiyat hiçbir yerde yok. Model kısa adı `Okuyucu.model_kisa` (fable | opus | sonnet | haiku; bilinmeyen → "diger").
+- Atlananlar: dört alan da 0; model `<synthetic>`.
+- Tekilleştirme kararı (gerçek veri ölçümü, 2026-11-27, 355 jsonl / 3,2 GB, 22.735 istek):
+  1. Aynı istek (`requestId`, yoksa `message.id`) birden çok satıra bölünür; usage satırlarda **birebir aynı** (fark 0) ve satırlar **her zaman art arda** (araya giren 0). → dosya başına yalnız son anahtar tutulur (`tok_rid`), küme yok.
+  2. Dosyalar arası kopya: 530 anahtar >1 dosyada (dosya-içi toplam 147,4 M vs global 139,6 M, +%5,6). Hepsi fork/devirde kopyalanan satırlar: ana oturum kopyalarında satırın `sessionId`'si dosya adından farklı; işçi kopyalarında (subagents klasörü yeni oturum altına kopyalanmış) satırın `sessionId`'si üst klasör (müdür) adından farklı.
+     → **Kural: satırın `sessionId`'si dosyanın kendi oturumu (`own`: ana = dosya adı, işçi = üst oturum klasörü) değilse sayılmaz.** Global küme yok (RAM +0). Sonuç global tekilleştirmeyle **birebir** aynı (139.943.249 = 139.943.249; cr, istek, bugün, yönetici/işçi de eşit; bağımsız `tools/token_say.js`).
+     Bilinen sınır: kaynak oturum dosyası silinmiş bir fork'un kopya satırları hiç sayılmaz (ölçümde 0).
+- Kayıt (dosyalar.json, `Puantaj.SURUM` 1 → 2; eski önbellek bütünüyle yeniden okunur): `tok {gün: {model: [in, cc, cr, out, istek]}}`, `tok_rid`, `own`. Gün = yerel saatle satır `timestamp` (`tarih_of`).
+- Gün dosyası (`user://puantaj/YYYY-MM-DD.json`, kaynak silinse de kalır): `token: {oturum: {müdür_id: {sirket, y: {model: [5]}, i: {model: [5]}, teslim}}}`.
+  y = müdürün kendi istekleri (ana dosya, müdür_id = dosya adı = okuyucu `id`); i = o müdürün işçileri (işçi dosyası, müdür = `r.ana`). teslim = o gün biten (meta `finished`) işçi sayısı.
+- API (Puantaj, kilitli, kopya döner): `token_gun(tarih)`, `token_aralik(bas, bit)`, `token_bugun()`, `token_hafta()` →
+  `{bas, bit, toplam:{token, cr, istek, in, cc, out}, model:{ad:{token, cr, istek}}, yonetici:{token, cr, istek}, isci:{token, cr, istek},
+  oturum:{müdür_id:{token, cr, isci_token, yonetici_token, model, sirket, teslim}}, sirket:{ad:{token, cr}}}`. oturum.token = müdür + işçileri; oturum.model = müdürün en çok token harcadığı model.
+  `token_oturum(mid, tarih)` → tek oturum sözlüğü (yoksa sıfırlı).
+- CSV: mevcut sütunların sonuna `Token;Önbellek token` (EN `Tokens;Cache tokens`), tam sayı.
+- İşçi `tur_say` (okuyucu, int ≥ 1): 1 (ilk istem) + işçi transcriptinde `"origin":{"kind":"coordinator"}` taşıyan user satırı (SendMessage / çalışırken gelen mesaj) ya da `attachment.queued_command` sayısı.
+  Sayılmaz: tool_result, task-notification, peer (alt işçinin hand-back raporu), isMeta sistem satırları. Gerçek veri: 292 işçi dosyası, coordinator user 35 + queued coordinator 19, ikisi aynı mesajı tekrarlamıyor (çakışma 0).
+  Artımlı: okuyucu önbelleğindeki özette `tur_ofset` / `tur_ek`; yalnız yeni baytlar okunur.
+- Görünüm yardımcıları (`Zincir`, saf): `serit_anahtari(kat, m)` (direktör → "direktor"; kendi `serit`'i ya da ata zincirindeki en yakın şeridi; yoksa "diger"),
+  `token_serit(kat, token_oturum)` → `{serit: {token, pay}}`, `brifing(kat, token_oturum, gun_bas, gun_bit)` → `{serit: {teslim, tur, token, bekleyen:[müdür adı]}}`
+  (token_oturum = `token_gun(...)["oturum"]`; teslim gün boyu kesin; tur = gün içinde son hareketi olan pencere işçilerinin Σ(tur_say − 1), alt sınır; bekleyen = state waiting müdürlerin `ad`'ı).
+- Örnek veri: `tests/fixtures/ornek_token.json` + `Puantaj.ornek_token_gun(i, dil)` (ekran görüntüsü betiklerinin sentetik günleri); `ornek_model*.json` işçilerinde `tur_say` (w3 2, w5 3, w7 2; EN w11 2).
+- `ESLEME_SURUM` artırılmadı (kat eşlemesi değişmedi).
+- Ölçüm: Puantaj ilk tarama (boş önbellek, `tools/token_tablo.gd --tekrar 3`) 7381/7415/7709 → 7776/7780/7814 ms (+%4,9); okuyucu ilk `tara()` 2482/2496/2643 → 2505/2437/2456 ms (değişmedi).

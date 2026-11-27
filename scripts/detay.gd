@@ -515,9 +515,18 @@ func _isci_karti(c: CanvasItem, w: Dictionary, x: float, y: float, bw: float) ->
 		var bos := metin_w - cip_w - 8.0 - nw - 6.0 - md_w
 		if Yazi.olc(uv, 11) <= bos:   # sığıyorsa ünvan da yazılır, sığmıyorsa yalnız ad
 			nw += 6.0 + Yazi.yaz(c, uv, Vector2(cx + nw + 6.0, cy + 1.0), 11, SOLUK, KAGIT2)
+	var pk_son := cx + nw   # v10.3 E4: adın / model plakasının sağ kenarı (tur rozeti buradan sonra)
 	if md != "":
 		var rc: Color = Modeller.MODEL_RENK.get(md, Color("9aa0ad"))
-		Yazi.plaka(c, md.capitalize(), Vector2(cx + nw + 8, cy + 1), 11, Yazi.yazi_rengi(rc), rc, Vector2(5, 0), 4.0)
+		var mpk := Yazi.plaka(c, md.capitalize(), Vector2(cx + nw + 8, cy + 1), 11, Yazi.yazi_rengi(rc), rc, Vector2(5, 0), 4.0)
+		pk_son = mpk.end.x
+	var tsay := int(w.get("tur_say", 1))
+	var rzw := Yazi.olc(EkipAgaci.tur_rozet_metni(tsay), 11) + 10.0
+	if tsay >= 2:
+		if pk_son + 6.0 + rzw <= x + bw - 8.0 - cip_w - 6.0:
+			EkipAgaci.tur_rozet_ciz(c, tsay, pk_son + 6.0 + rzw, cy + 1.0)
+		else:
+			EkipAgaci.tur_rozet_ciz(c, tsay, x + bw - 8.0, y + h - 22.0)   # sığmazsa alt satırın sağına
 	# durum hapı: sağ üst köşeye sabit
 	var cp := Yazi.cip(c, st, Vector2(x + bw - 8.0 - cip_w, y + 6.0), 11, false)
 	cy += ust_h
