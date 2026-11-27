@@ -281,7 +281,10 @@ func tara_senkron() -> void:
 	_bitir_tarama()
 
 
+## Uygulama kapanırken (uygulama._exit_tree): süren taramaya dur der, iş parçacığını bekler (v10.4 hata 3: çıkışta betik
+## boşaltılırken iş parçacığı çalışıyordu -> "Nonexistent function" SCRIPT ERROR / ara sıra 0xC0000005). Yarım tur yazılmaz.
 func kapat() -> void:
+	_kapat = true
 	if _thread != null:
 		_thread.wait_to_finish()
 		_thread = null
@@ -343,16 +346,25 @@ func _uygula(isler: Array) -> void:
 	var kirli_ts := INF
 	if _tam_hesap:
 		kirli_ts = 0.0
+	# v10.4 (hata 3): kayıtlar tur sonunda tek seferde işlenir; kapanışta (_kapat) yarım tur hiçbir şey yazmadan bırakılır
+	# (yarım tur _dosyalar'a girseydi ofsetler ilerler ama günler yeniden hesaplanmaz -> eksik sayım kalıcı olurdu).
+	var yeni_kayit := {}
 	for d in isler:
+		if _kapat:
+			return
 		var yol := String(d["yol"])
 		var sonuc := _dosya_isle(yol, String(d["tip"]), String(d["pdir"]), _dosyalar.get(yol, {}), String(d["meta"]), String(d["ana"]))
 		if sonuc.is_empty():
 			continue
-		_kilit.lock()
-		_dosyalar[yol] = sonuc["kayit"]
-		_kilit.unlock()
+		yeni_kayit[yol] = sonuc["kayit"]
 		kirli_ts = minf(kirli_ts, float(sonuc["kirli"]))
 		okunan_dosya += 1
+	if _kapat:
+		return
+	_kilit.lock()
+	for yol in yeni_kayit:
+		_dosyalar[yol] = yeni_kayit[yol]
+	_kilit.unlock()
 	if kirli_ts < INF:
 		var yeni := _hesapla(kirli_ts)
 		_kilit.lock()
@@ -410,6 +422,9 @@ func _dosya_isle(yol: String, tip: String, pdir: String, eski: Dictionary, meta_
 		var kalan := PackedByteArray()
 		var pos := bas_ofset
 		while pos < boyut:
+			if _kapat:   # v10.4: kapanışta 16 MB'lık blok sınırında bırak
+				f.close()
+				return {}
 			var buf := f.get_buffer(mini(BLOK, boyut - pos))
 			if buf.size() == 0:
 				break

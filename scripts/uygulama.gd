@@ -127,7 +127,7 @@ var _ayin_onb_t := -100.0
 var mod := "plaza"                      ## "plaza" | "serit" | "bildirim"
 var ses_acik := true
 var ses_duzey := "orta"                 ## dusuk | orta | yuksek
-var bildir := {"bekliyor": true, "bitti": true, "isci_bitti": false, "takildi": false, "gun_sonu": true, "rekor": false}   ## v8: gun_sonu açık, rekor kapalı (konfeti her durumda)
+var bildir := {"bekliyor": true, "bitti": true, "isci_bitti": false, "takildi": false, "gun_sonu": true, "rekor": false, "izin": true}   ## v8: gun_sonu açık, rekor kapalı (konfeti her durumda)
 var kart_konum := "sag_ust"             ## sag_ust | sol_ust | sag_alt | sol_alt
 var serit_cx := -1                       ## şerit merkez x (ekran), -1: üst orta
 var serit_y := 0
@@ -197,6 +197,8 @@ func _ready() -> void:
 	add_child(oyun_profili)
 	_tepsi.app = self
 	add_child(_tepsi)
+	_hook = HookKopru.new()   # v10.4 E6
+	_hook_acik = _hook_durum_oku()
 	_geri_yol = GeriYol.new()
 	_geri_yol.app = self
 	add_child(_geri_yol)
@@ -658,16 +660,20 @@ func _ayar_yukle() -> void:
 	if not FileAccess.file_exists(_ayar_yol):
 		dil_ayar = "en"   # v10: hiç ayar dosyası yok = yeni kurulum -> İngilizce
 		Dil.ayarla(Dil.varsayilan(dil_ayar))
-		_dil_yaz_gerek = true
+		_dil_yaz_gerek = false   # v10.4: ilk açılışta hiçbir ayar dosyasına yazılmaz (ad durumu artık ofis_durum.json'da)
 		serit_token = _serit_token_varsayilan()
 		return
 	var f := FileAccess.open(_ayar_yol, FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
 	if d is Dictionary:
 		var kd := String(d.get("dil", ""))
-		dil_ayar = kd if kd in Dil.DILLER else "tr"   # v10: dosya var ama "dil" yok = eski kullanıcı -> Türkçe (bir kez yazılır)
+		# v10: dosya var ama "dil" yok = eski (v10 öncesi) kullanıcı -> Türkçe (bir kez yazılır).
+		# v10.4: eski kullanıcı dosyasında "surum" (her _ayar_kaydet) ya da "mudur_sira" (v10.4 öncesi ad durumu) vardır;
+		# yalnız kullanıcı katmanı yazımıyla (kat adı, şerit etiketi…) oluşmuş yeni dosya İngilizce kalır.
+		var eski_kullanici: bool = d.has("surum") or d.has("mudur_sira")
+		dil_ayar = kd if kd in Dil.DILLER else ("tr" if eski_kullanici else "en")
 		Dil.ayarla(Dil.varsayilan(dil_ayar))
-		_dil_yaz_gerek = kd == ""
+		_dil_yaz_gerek = kd == "" and eski_kullanici
 		olcek = clampf(float(d.get("olcek", 1.0)), 1.0, 2.0)
 		var sv := int(d.get("surum", 0))
 		if sv < SURUM:
@@ -866,6 +872,11 @@ func _process(delta: float) -> void:
 		_poli_say -= 1
 		if _poli_say == 0:
 			_poligon_hesapla()
+	if _hook_acik:   # v10.4 E6: kapalıyken 0 maliyet; açıkken 1 sn'de bir yalnız dizin listesi
+		_hook_t += delta
+		if _hook_t >= 1.0:
+			_hook_t = 0.0
+			_hook_yokla()
 	_saat_kontrol += delta
 	if _saat_kontrol >= 30.0:
 		_saat_kontrol = 0.0
@@ -1909,6 +1920,16 @@ func ekip_agaci_ac(kat_key_ := "") -> void:
 			_ofis_kirli = true
 		_gorunum_ayarla("ekip"))
 
+## v10.4 E7: tanılama metni (kişisel veri yok; Tanilama.metin). Pano yalnız kullanıcı tıklamasıyla yazılır; OFIS_TEST'te pano YOK, yalnız metin üretilir.
+func tanilama_metni() -> String:
+	return Tanilama.metin(_veri, {"surum": Tanilama.UYGULAMA_SURUMU, "mod": mod, "plaza_gorunum": plaza_gorunum, "dil": Dil.kod})
+
+func tanilama_kopyala() -> String:
+	var m := tanilama_metni()
+	if OS.get_environment("OFIS_TEST") != "1":
+		DisplayServer.clipboard_set(m)
+	return m
+
 ## v10.3 E5: Günün brifingi kartı (Ekip ağacındaki "Brifing" düğmesi, tepsi menüsü). kat_key boşsa ekip_agaci_ac ile aynı varsayılan kat.
 ## Açıldığı görünüm saklanır (Esc / ← oraya döner; ekip ağacından açıldıysa ağaca).
 func brifing_ac(kat_key_ := "") -> void:
@@ -2034,6 +2055,14 @@ func kapat() -> void:
 	if not test:
 		_ayar_kaydet()
 	get_tree().quit()
+
+## v10.4 (hata 3): çıkışta (kapat, --quit-after, pencere kapatma) arka iş parçacıkları betikler boşaltılmadan önce durdurulur/beklenir.
+func _exit_tree() -> void:
+	if puantaj != null:
+		puantaj.kapat()
+	if _tarama_gorev >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tarama_gorev)
+		_tarama_gorev = -1
 
 # ---------------------------------------------------------------- girdi
 func _notification(what: int) -> void:
@@ -3217,7 +3246,145 @@ func csv_yolu(tarih: String) -> String:
 ## HWND_TOPMOST ile yeniden en üste koyar ve kutu plazanın arkasında kalır (kullanıcı hatası 2026-11-26). Godot `transient` Windows'ta sahip kurmuyor.
 ## Uygulamanın tamamı odağı kaybederse (NOTIFICATION_APPLICATION_FOCUS_OUT) v9.6.1 kuralı aynen çalışır.
 func _diyalog_acik() -> bool:
-	for w in [_cevap_w, _metin_w, _isim_w]:
+	for w in [_cevap_w, _metin_w, _isim_w, _hook_w]:
 		if w != null and is_instance_valid(w) and (w as Window).visible:
 			return true
 	return false
+
+# ---------------------------------------------------------------- v10.4 E6: hook köprüsü (isteğe bağlı; ayrıntı VERI_SOZLESMESI.md)
+var _hook: HookKopru = null
+var _hook_acik := false                 ## önbellek: ayar dosyası yalnız açılışta ve açma/kapama anında okunur (kapalıyken 1 sn'lik yoklama yok)
+var _hook_t := 0.0
+var _hook_w: ConfirmationDialog = null
+var hook_olay_say := 0                   ## test: köprüden kart olarak dağıtılan olay sayısı
+var son_hook_olay: Dictionary = {}       ## test
+var hook_son_hata := ""                  ## test: son hata metni (AcceptDialog'da gösterilen)
+
+func _hook_durum_oku() -> bool:
+	if test and OS.get_environment("OFIS_HOOK_ACIK") == "1":
+		return true   # test kancası (yalnız OFIS_TEST'te): köprü açık sayılır, settings.json'a dokunulmaz
+	return HookKopru.acik_mi()
+
+func hook_acik_mi() -> bool:
+	return _hook_acik
+
+func _hook_yokla() -> void:
+	if _hook == null:
+		return
+	for h in _hook.oku(Time.get_unix_time_from_system()):
+		_hook_olay(h)
+
+## Köprüden gelen olay: mevcut bildirim kartı yolu (tür "izin"). Müdür okuyucu verisinden id == sid ile bulunur; yoksa kat "" ve ad = cwd son klasörü.
+func _hook_olay(h: Dictionary) -> Dictionary:
+	var sid := String(h.get("sid", ""))
+	var kat := ""
+	var ad := ""
+	var baslik := ""
+	var bulundu := false
+	if sid != "":
+		for f in _veri.get("floors", []):
+			for m in f.get("managers", []):
+				if String(m.get("id", "")) == sid and not bulundu:
+					bulundu = true
+					kat = String(f.get("name", ""))
+					ad = String(m.get("ad", ""))
+					baslik = String(m.get("title", ""))
+	if not bulundu:
+		ad = String(h.get("cwd", "")).replace("\\", "/").trim_suffix("/").get_file()
+	var arac := String(h.get("arac", ""))
+	var metin := (Dil.t("İzin istiyor: %s") % arac) if arac != "" else Dil.t("İzin istiyor")
+	var ozet := String(h.get("ozet", ""))
+	if ozet != "":
+		metin += " · " + ozet
+	var now := Time.get_unix_time_from_system()
+	var e := {"tur": "izin", "ad": ad, "kat": kat, "baslik": baslik, "mid": sid, "durum": "waiting", "guncel_is": "", "soru": "", "secenekler": [],
+		"recap": "", "zaman": now, "simdi": now, "metin": metin, "arac_ad": arac}
+	hook_olay_say += 1
+	son_hook_olay = e
+	if bool(bildir.get("izin", true)):
+		_olay_dagit(e)
+	return e
+
+## Tepsi: "Hook köprüsü: izin istemi kartı". YALNIZ kullanıcı tıklamasıyla; önce ne yazılacağı gösterilir, onayla uygulanır.
+func hook_kopru_tikla() -> void:
+	if not HookKopru.desteklenir() and not test:
+		return
+	if _hook_w != null and is_instance_valid(_hook_w):
+		return
+	var kapatiyor := HookKopru.acik_mi()   # gerçek durum ayar dosyasından
+	var on := HookKopru.onizle_kapat() if kapatiyor else HookKopru.onizle_ac()
+	if String(on.get("hata", "")) != "":
+		hook_hata_goster(String(on["hata"]))
+		return
+	var gov := VBoxContainer.new()
+	gov.custom_minimum_size = Vector2(600, 400)
+	gov.add_theme_constant_override("separation", 8)
+	var ust := Label.new()
+	ust.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ust.custom_minimum_size = Vector2(600, 0)
+	var yol := String(on["yol"])
+	if kapatiyor:
+		ust.text = Dil.t("Dosya: %s\nKaldırılacak girdiler (yalnız Overtime'ın işaretli hook'ları):") % yol
+	else:
+		ust.text = Dil.t("Dosya: %s\nEklenecek girdiler (var olan içerik korunur; yedek alınır):") % yol
+	gov.add_child(ust)
+	var te := TextEdit.new()
+	te.text = String(on["eklenecek_metin"])
+	te.editable = false
+	te.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	te.custom_minimum_size = Vector2(600, 240)
+	te.add_theme_font_size_override("font_size", 12)
+	gov.add_child(te)
+	var alt := Label.new()
+	alt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	alt.custom_minimum_size = Vector2(600, 0)
+	if kapatiyor:
+		alt.text = Dil.t("Dosya sizden sonra değişmediği için yedekten bayt bayt geri yüklenecek.") if bool(on.get("geri_yukle", false)) else Dil.t("Dosyayı siz de değiştirdiğiniz için yalnız Overtime'ın girdileri çıkarılacak; diğer içeriğe dokunulmaz.")
+	else:
+		alt.text = Dil.t("Claude Code yeni oturumlarda ya da dosya izleyicisiyle algılar.") + "\n" + Dil.t("Hook'lar yalnız gözlemcidir: izin kararına karışmaz, hiçbir şey yazdırmaz.")
+	gov.add_child(alt)
+	var dlg := ConfirmationDialog.new()
+	dlg.title = Dil.t("Overtime · Hook köprüsü")
+	dlg.dialog_text = ""
+	dlg.ok_button_text = Dil.t("Kaldır") if kapatiyor else Dil.t("Ekle")
+	dlg.cancel_button_text = Dil.t("Vazgeç")
+	dlg.exclusive = false
+	dlg.add_child(gov)
+	dlg.confirmed.connect(func(): hook_onayla(kapatiyor))
+	dlg.canceled.connect(hook_diyalog_kapat)
+	dlg.close_requested.connect(hook_diyalog_kapat)
+	get_tree().root.add_child(dlg)
+	_hook_w = dlg
+	odak_al()
+	dlg.popup_centered(Vector2i(640, 470))
+	if test:
+		dlg.position += test_ofset()
+
+func hook_diyalog_kapat() -> void:
+	if _hook_w != null and is_instance_valid(_hook_w):
+		_hook_w.queue_free()
+	_hook_w = null
+
+## "Ekle" / "Kaldır" onayı. Hata -> AcceptDialog, dosyaya dokunulmaz.
+func hook_onayla(kapat: bool) -> void:
+	hook_diyalog_kapat()
+	var h := HookKopru.kapat() if kapat else HookKopru.ac()
+	if h != "":
+		hook_hata_goster(h)
+		return
+	_hook_acik = not kapat
+	_hook_t = 0.0
+
+func hook_hata_goster(metin: String) -> void:
+	hook_son_hata = metin
+	var ad := AcceptDialog.new()
+	ad.title = Dil.t("Overtime · Hook köprüsü")
+	ad.dialog_text = metin
+	ad.ok_button_text = Dil.t("Tamam")
+	ad.exclusive = false
+	ad.confirmed.connect(ad.queue_free)
+	ad.canceled.connect(ad.queue_free)
+	get_tree().root.add_child(ad)
+	ad.popup_centered(Vector2i(480, 160))
+	if test:
+		ad.position += test_ofset()

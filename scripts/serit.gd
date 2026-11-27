@@ -92,6 +92,7 @@ const KONFETI_RENK := [Color("ff5d5d"), Color("ffd23f"), Color("46c878"), Color(
 var seviye := "normal"                  ## sakin | normal | yogun | haldir (uygulama yogunluk_ver ile besler)
 var eszaman := 0                        ## aynı anda çalışan müdür + işçi
 var ekip_sn := -1.0                     ## bugün ekip süresi (Puantaj); < 0: veri yok
+var serit_saglik_r := Rect2()           ## v10.4 D2: test: son çizimdeki veri uyarısı çipi (boş: yok)
 var token_satiri := ""                  ## v10.3: serit_token açıkken "Bugün ≈X token · yönetici %Y" (boş: yok)   # dil: yok
 var _konfeti_bas := 0                   ## msec; 0: yok
 
@@ -285,6 +286,10 @@ func token_ver(metin: String) -> void:
 ## Token satırı genişliği (şerit tam modunda satır-2 metninden ayrılan pay); kapalıyken 0.
 func _tok_pay() -> float:
 	return Yazi.olc(token_satiri, 11) + 18.0 if token_satiri != "" else 0.0
+
+## v10.4 D2: veri uyarısı çipinin satır-2 metninden ayırdığı pay (çip metnin üstüne binmesin); uyarı yokken 0.
+func _saglik_pay() -> float:
+	return Yazi.olc(Dil.t("Veri biçimi değişmiş olabilir"), 11) + 24.0 + 8.0 if Tanilama.uyari_var(_son_veri) else 0.0
 
 ## v8: rekor anı, 2 sn konfeti (ses yok).
 func konfeti_baslat() -> void:
@@ -701,6 +706,8 @@ func olay(e: Dictionary) -> void:
 	var ad := String(e.get("ad", ""))
 	var metin := ""
 	match tur:
+		"izin":   # v10.4 E6: hook köprüsü
+			metin = String(e.get("metin", ""))
 		"bekliyor":
 			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else Dil.t("%s seni bekliyor") % (ad if ad != "" else Dil.t("Müdür"))
 		"bitti":
@@ -730,7 +737,7 @@ func olay(e: Dictionary) -> void:
 			"plan_done": 0, "plan_total": 0, "n": 0, "ad": ad, "satirlar": []}
 	_odak_ata(it)       # ilgili oturum hemen öne gelir
 	_olay = {"metin": metin, "tur": tur, "bitis": Time.get_ticks_msec() + int(OLAY_SN * 1000.0), "item": it}
-	if tur == "bekliyor":
+	if tur == "bekliyor" or tur == "izin":
 		_parla_bitis = Time.get_ticks_msec() + 4000
 	_boyut_duzelt()
 	if og != null and _fl_tm != null and is_inside_tree():
@@ -934,6 +941,10 @@ func _ana_ciz() -> void:
 	if token_satiri != "":   # v10.3: satır-2 sağında küçük token satırı (yükseklik değişmez)
 		var tkw := Yazi.olc(token_satiri, 11)
 		Yazi.yaz(self, token_satiri, Vector2(_sag_kenar(guncel_is()) - 18.0 - tkw, 28), 11, Yazi.yazi_rengi(zemin) if flash else SOLUK, zemin)
+	serit_saglik_r = Rect2()
+	if Tanilama.uyari_var(_son_veri):   # v10.4 D2: tek satır kehribar çip (satır-2 sağı, token satırının solu); tıklanmaz
+		var sx := _sag_kenar(guncel_is()) - 18.0 - (Yazi.olc(token_satiri, 11) + 12.0 if token_satiri != "" else 0.0)
+		serit_saglik_r = Tanilama.serit_cipi_ciz(self, sx, 26.0)
 	var it := guncel_is()
 	# ilerleme (1. satır sağı) + bekleyen rozeti
 	var rx := g - 14.0
@@ -1119,7 +1130,7 @@ static func marquee_ofs(tasma: float, t: float) -> float:
 func _s2_ciz(c: Control) -> void:
 	if not _tam_mod():
 		return
-	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0 - _tok_pay(), 40.0)
+	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0 - _tok_pay() - _saglik_pay(), 40.0)
 	var hh := c.size.y
 	var kay := _kay2
 	var yeni := satir2_metni()
@@ -1151,7 +1162,7 @@ func _s2_metin(c: Control, metin: String, tur: String, oy: float) -> void:
 		renk = Yazi.yazi_rengi(zemin)
 		Yazi.ikon(c, OlayGorsel.simge(tur) if tur in OlayGorsel.TURLER else "unlem", Vector2(6, 9 + oy), 4.6, renk)
 		x = 16.0
-	elif tur == "bekliyor":   # v8b renk dili: kehribar + kum saati
+	elif tur == "bekliyor" or tur == "izin":   # v8b renk dili: kehribar + kum saati
 		renk = OlayGorsel.RENK_BEKLIYOR
 		Yazi.ikon(c, "kum", Vector2(6, 9 + oy), 4.4, renk)
 		x = 16.0

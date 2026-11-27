@@ -22,7 +22,7 @@ static func yukseklik(tikla: bool) -> int:
 
 ## Hangi olay türleri açılabilir (yalnız müdür/işçi olayları; gun_sonu ve rekor değişmez).
 static func tur_acilabilir(tur: String) -> bool:
-	return tur in ["bekliyor", "bitti", "isci_bitti", "takildi"]
+	return tur in ["bekliyor", "bitti", "isci_bitti", "takildi", "izin"]
 
 ## Olaydan görüntü içeriği: {durum, sirket, ust, orta, alt, rol}
 ## 1. satır şirket (renkli) · 2. satır soru ya da özet · 3. satır "Geronimo bekliyor · 2 dk önce" / "Max işini bitirdi · 14 dk".
@@ -67,6 +67,9 @@ static func _icerik_taban(e: Dictionary, simdi := -1.0) -> Dictionary:
 			if not sec.is_empty():   # v9.3: seçenekler kısa hâliyle ("A / B · 2 dk önce") # dil: yok (yorum)
 				alt_b = "%s · %s" % [" / ".join(PackedStringArray(sec.slice(0, 3))), yas_s]
 			return {"durum": "waiting", "sirket": kat, "ust": kat, "orta": String(e.get("metin", Dil.t("Seni bekliyor: %s") % ozet)), "alt": alt_b, "rol": "mudur"}
+		"izin":   # v10.4 E6: hook köprüsü (Claude Code izin istedi)
+			var kat_i := kat if kat != "" else "Claude Code"
+			return {"durum": "waiting", "sirket": kat_i, "ust": kat_i, "orta": String(e.get("metin", Dil.t("İzin istiyor"))), "alt": Dil.t("%s izin bekliyor · %s") % [mudur_ad, yas_s], "rol": "mudur"}
 		"bitti":
 			return {"durum": "idle", "sirket": kat, "ust": kat, "orta": String(e.get("metin", Dil.t("İş tamam: %s") % ozet)), "alt": Dil.t("%s · iş tamam · %s") % [mudur_ad, yas_s], "rol": "mudur"}
 		"isci_bitti":

@@ -453,7 +453,7 @@ func _v7_testleri() -> void:
 	esit("isim: eski mudur varsayilani gecer", Isimler.mudur_temel("MagicSell"), "Morgan")
 	esit("isim: roller", [Isimler.isci_ad("kidemli"), Isimler.isci_ad("asset-ustasi"), Isimler.isci_ad("test-kosucu"), Isimler.isci_ad("bilinmeyen")], ["Ada", "Iris", "Otto", "Sam"])
 	esit("rol etiketleri", [Sprites.unvan("kidemli"), Sprites.unvan("uygulayici"), Sprites.unvan("asset-ustasi"), Sprites.unvan("test-kosucu"), Sprites.unvan("tarayici"), Sprites.unvan("Explore")],
-		["Kıdemli Mühendis", "Geliştirici", "Görsel Sanatçı", "Test Uzmanı", "Stajyer", "Araştırmacı"])
+		Dil.ta(["Kıdemli Mühendis", "Geliştirici", "Görsel Sanatçı", "Test Uzmanı", "Stajyer", "Araştırmacı"]))
 	var v := {"now": 1000.0, "floors": [{"key": "Fluff Frenzy", "name": "Fluff Frenzy", "managers": [
 		{"id": "a", "state": "working", "last_active": 900.0, "workers": [{"type": "uygulayici"}]},
 		{"id": "b", "state": "idle", "last_active": 800.0, "workers": []}]}]}
@@ -462,7 +462,7 @@ func _v7_testleri() -> void:
 	var m_b: Dictionary = v["floors"][0]["managers"][1]
 	esit("isim: ilk Geronimo", m_a["ad"], "Geronimo")
 	esit("isim: ikinci Geronimo #2", m_b["ad"], "Geronimo #2")
-	esit("isim: rol 2. masa", m_b["rol"], "Müdür (2. masa)")
+	esit("isim: rol 2. masa", m_b["rol"], Dil.t("Müdür (%d. masa)") % 2)
 	# v10: İngilizce roller / etiketler (Dil.kod = "en"); sonra Türkçeye dön
 	var dil0 := Dil.kod
 	Dil.kod = "en"
@@ -511,12 +511,12 @@ func _v7_testleri() -> void:
 	for p2 in [eski, yeni]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p2))
 	# araç fiilleri
-	esit("fiil: Bash", Serit.arac_fiil("Bash"), "komut çalıştırıyor")
-	esit("fiil: test-kosucu Bash", Serit.arac_fiil("Bash", "test-kosucu"), "test koşuyor")
-	esit("fiil: dosya", [Serit.arac_fiil("Read"), Serit.arac_fiil("Grep"), Serit.arac_fiil("Glob")], ["dosya okuyor", "dosya okuyor", "dosya okuyor"])
-	esit("fiil: web", [Serit.arac_fiil("WebSearch"), Serit.arac_fiil("WebFetch")], ["web'de arıyor", "web'de arıyor"])
-	esit("fiil: kod", [Serit.arac_fiil("Edit"), Serit.arac_fiil("Write")], ["kod yazıyor", "kod yazıyor"])
-	esit("fiil: blender", Serit.arac_fiil("mcp__blender__execute_blender_code"), "Blender'da çalışıyor")
+	esit("fiil: Bash", Serit.arac_fiil("Bash"), Dil.t("komut çalıştırıyor"))
+	esit("fiil: test-kosucu Bash", Serit.arac_fiil("Bash", "test-kosucu"), Dil.t("test koşuyor"))
+	esit("fiil: dosya", [Serit.arac_fiil("Read"), Serit.arac_fiil("Grep"), Serit.arac_fiil("Glob")], [Dil.t("dosya okuyor"), Dil.t("dosya okuyor"), Dil.t("dosya okuyor")])
+	esit("fiil: web", [Serit.arac_fiil("WebSearch"), Serit.arac_fiil("WebFetch")], [Dil.t("web'de arıyor"), Dil.t("web'de arıyor")])
+	esit("fiil: kod", [Serit.arac_fiil("Edit"), Serit.arac_fiil("Write")], [Dil.t("kod yazıyor"), Dil.t("kod yazıyor")])
+	esit("fiil: blender", Serit.arac_fiil("mcp__blender__execute_blender_code"), Dil.t("Blender'da çalışıyor"))
 	# kaydırıcı
 	var kz := Kaydirici.new()
 	kz.duzen(Rect2(0, 0, 400, 100), Rect2(390, 0, 10, 100), 400.0, 100.0)
@@ -577,7 +577,7 @@ func _guncel_sirasi_ve_bosver() -> void:
 	esit("guncel: soru onde", O.guncel_is_sec("v76'ya geçeyim mi?", "Adım", "v75 bitti. Detay.", "Önceki", "Başlık"), "v76'ya geçeyim mi?")
 	esit("guncel: adim ikinci", O.guncel_is_sec("", "Boss animasyonu", "v75 bitti. Detay.", "Önceki", "Başlık"), "Boss animasyonu")
 	esit("guncel: recap ucuncu", O.guncel_is_sec("", "", "v75 bitti: boss eklendi. Detay.", "Önceki", "Başlık"), "v75 bitti: boss eklendi")
-	esit("guncel: Son: onekli", O.guncel_is_sec("", "", "", "Testi koş", "Başlık"), "Son: Testi koş")
+	esit("guncel: Son: onekli", O.guncel_is_sec("", "", "", "Testi koş", "Başlık"), Dil.t("Son: ") + "Testi koş")
 	esit("guncel: baslik en son", O.guncel_is_sec("", "", "", "", "Chat başlığı"), "Chat başlığı")
 	esit("guncel: markdown temiz", O.guncel_is_sec("**Devam** [edeyim](x) mi?", "", "", "", ""), "Devam edeyim mi?")
 	esit("son tamam adim", O.son_tamam_adim([{"content": "A", "status": "completed"}, {"content": "B", "status": "completed"}, {"content": "C", "status": "pending"}]), "B")
@@ -900,7 +900,7 @@ func _secenek_testleri() -> void:
 	esit("AskUserQuestion cevaplandı: waiting değil", String(r.get("state", "?")) != "waiting", true)
 	esit("seçenek temizliği (Recommended)", Detay.secenek_temiz("Ortak Ofis (Recommended)"), "Ortak Ofis")
 	var kd := Kart.icerik({"tur": "bekliyor", "kat": "Overtime", "ad": "Felix", "soru": "Hangi tur?", "secenekler": ["A (Recommended)", "B"], "zaman": 0.0})
-	esit("kart alt satırı seçenekler", String(kd["alt"]), "A / B · az önce")
+	esit("kart alt satırı seçenekler", String(kd["alt"]), "A / B · " + Dil.t("az önce"))
 	for f in DirAccess.get_files_at(pdir):
 		DirAccess.remove_absolute(pdir + "/" + f)
 	DirAccess.remove_absolute(pdir)
@@ -1152,10 +1152,10 @@ func _v10a_baglam_ve_bekleme() -> void:
 	Bekleme.sahte_sn = 10000.0
 	esit("yaş: bekliyor", Bekleme.yas_sn({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), 840.0)
 	esit("yaş: bekliyor değil", Bekleme.yas_sn({"state": "working", "bekleme_bas": 9000.0}), -1.0)
-	esit("metin 14 dk", Bekleme.bekliyor_metni({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), "Seni bekliyor · 14 dk")
-	esit("metin şimdi", Bekleme.yas_metni(20.0), "şimdi")
-	esit("metin 2 sa 5 dk", Bekleme.yas_metni(7500.0), "2 sa 5 dk")
-	esit("metin gün", Bekleme.yas_metni(3.0 * 86400.0), "3 gün")
+	esit("metin 14 dk", Bekleme.bekliyor_metni({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), Dil.t("Seni bekliyor · %s") % (Dil.t("%d dk") % 14))
+	esit("metin şimdi", Bekleme.yas_metni(20.0), Dil.t("şimdi"))
+	esit("metin 2 sa 5 dk", Bekleme.yas_metni(7500.0), Dil.t("%d sa %d dk") % [2, 5])
+	esit("metin gün", Bekleme.yas_metni(3.0 * 86400.0), Dil.t("%d gün") % 3)
 	esit("renk taze kehribar", Bekleme.renk(240.0), Bekleme.KEHRIBAR)
 	esit("renk yaşlı", Bekleme.renk(2400.0), Bekleme.KEHRIBAR_YASLI)
 	esit("nabız yaşlı 2x", Bekleme.nabiz_sn(2400.0), 1.0)
@@ -1163,8 +1163,8 @@ func _v10a_baglam_ve_bekleme() -> void:
 	var z := Bekleme.kat_ozet(kat)
 	esit("kat özeti", [z["bekleyen"], z["en_eski_sn"], z["en_eski_ad"], z["arka"]], [2, 1000.0, "Ada", 1])
 	esit("katlar özeti", Bekleme.katlar_ozet([kat, {"managers": [{"state": "waiting", "bekleme_bas": 5000.0}]}])["en_eski_sn"], 5000.0)
-	esit("token metni", [Bekleme.token_metni(312000), Bekleme.token_metni(1000000), Bekleme.token_metni(1200000)], ["≈312k", "≈1M", "≈1,2M"])
-	esit("baglam metni", Bekleme.baglam_metni(O.baglam_hesapla(430000, ay)), "Bağlam ≈430k / 1M · yeni oturum öner")
+	esit("token metni", [Bekleme.token_metni(312000), Bekleme.token_metni(1000000), Bekleme.token_metni(1200000)], ["≈312k", "≈1M", "≈1.2M" if Dil.en_mi() else "≈1,2M"])
+	esit("baglam metni", Bekleme.baglam_metni(O.baglam_hesapla(430000, ay)), Dil.t("Bağlam %s / %s") % ["≈430k", "1M"] + Dil.t(" · yeni oturum öner"))
 	Bekleme.sahte_sn = -1.0
 
 ## v10.2: üretim zinciri. Geçici Claude-Data: direktör (fable) -> 3 şerit (elle etiketli, başlıksız, başka projede)

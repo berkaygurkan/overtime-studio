@@ -179,3 +179,28 @@ Okuyucu, şirketin **proje klasörüne** de BAKAR; yine YALNIZ OKUR (hiçbir dos
 - Örnek veri: `tests/fixtures/ornek_token.json` + `Puantaj.ornek_token_gun(i, dil)` (ekran görüntüsü betiklerinin sentetik günleri); `ornek_model*.json` işçilerinde `tur_say` (w3 2, w5 3, w7 2; EN w11 2).
 - `ESLEME_SURUM` artırılmadı (kat eşlemesi değişmedi).
 - Ölçüm: Puantaj ilk tarama (boş önbellek, `tools/token_tablo.gd --tekrar 3`) 7381/7415/7709 → 7776/7780/7814 ms (+%4,9); okuyucu ilk `tara()` 2482/2496/2643 → 2505/2437/2456 ms (değişmedi).
+
+## v10.4 — hook köprüsü (isteğe bağlı)
+- Amaç: "kim izin bekliyor" transcriptten görünmez; Claude Code hook'u olayı ≤ 3 sn'de bırakır. Varsayılan KAPALI; tepsi "Hook köprüsü: izin istemi kartı" (yalnız Windows), önce dosya yolu + eklenecek JSON gösterilir, "Ekle" onayıyla yazılır.
+- Dosyalar: `~/.claude/settings.json` (ya da `OFIS_HOOK_SETTINGS`), biriktirme `%LOCALAPPDATA%/Overtime/hook/*.json` (`OFIS_HOOK_KLASOR`), yedek `user://hook_kopru/{yedek.json (ham bayt), meta.json {vardi, yazilan_sha256}}`.
+- Eklenen girdiler: `hooks.PermissionRequest` (matcher `""`) ve `hooks.Notification` (matcher `permission_prompt`), `shell:"powershell"`, `async:true`, `timeout:10`. Komut tek satır, kişisel yol içermez: `%LOCALAPPDATA%\Overtime\hook` klasörü VARSA stdin'i `<guid>.json` olarak yazar; stdout/decision üretmez. Komut sonu `# overtime-hook v1` = işaret; işaret geçen her hook girdisi Overtime'ındır.
+- Olay (`HookKopru.oku`, dosyayı okur ve siler): `{sid: session_id, olay: hook_event_name, arac: tool_name, ozet, ts, cwd}`. ozet = `tool_input.description || command || file_path || url` (Notification: `message`), tek satır, ≤ 80. Aynı sid için 30 sn içinde PermissionRequest + permission_prompt tek olay. > 10 dk eski dosya gösterilmeden silinir; ayrıştırılamayan dosya (≥ 3 sn yaşlı) silinir, `bozuk`++.
+- Kart: tür `"izin"` (`bildir.izin`, tepsi Bildirimler'den kapatılabilir), `mid = sid`; müdür `id == sid` ile bulunur, yoksa kat "" ve ad = cwd son klasörü. Köprü açıkken 1 sn'de bir yalnız dizin listelenir; kapalıyken maliyet 0 (durum önbelleği açılışta ayar dosyasından okunur).
+- Geri alma: ayar dosyası `yazilan_sha256` ile aynıysa yedek bayt bayt geri konur (dosya yoktuysa silinir); kullanıcı arada düzenlediyse yalnız işaretli girdiler çıkar, boşalan matcher/olay/`hooks` kaldırılır. Yazılırken tam sayı değerli float'lar int'e çevrilir (`30`, `30.0` değil), anahtar sırası korunur, JSON ayrıştırılamıyorsa ya da kök nesne değilse hata (dosyaya dokunulmaz).
+- Test güvenliği: `OFIS_TEST=1` iken `OFIS_HOOK_SETTINGS` yoksa her yazma hata döner; `OFIS_HOOK_ACIK=1` (yalnız testte) köprüyü ayar dosyasına dokunmadan açık sayar.
+
+## v10.4 — okuyucu sağlığı (D2)
+- `tara()` üst düzey `"saglik"`: `{satir, bozuk, bilinmeyen, bilinmeyen_turler (en sık 5), cc_surum, kanarya, uyari, sebep}`. Kaynak: ana transcript kuyruk satırları (`_oturum_ozeti` penceresi; işçi dosyaları sayılmaz); dosya başı sayaçlar özet önbelleğinde, her `tara()` penceredeki dosyaların toplamı.
+- Satır başına JSON.parse YOK (`Okuyucu.saglik_say`, dize araması). Tür: `{"type":"X"` ile başlayan satırda X; `parentUuid`'li satırda `"type":"X","uuid|message|subtype"`. `BILINEN_TUR` dışı = bilinmeyen.
+- bozuk: `{` ile başlamayan, `}` ile bitmeyen ya da tür bulunmayan satır. Son satır yazılmakta olabilir: bozuksa sayılmaz.
+- kanarya (true = sağlam): `satir < 50` ya da en az bir assistant (`message` + `usage` + `timestamp`) ve bir user satırı görüldü. cc_surum: en büyük `"version"` (bilgi; karar vermez).
+- uyari = kanarya false VEYA (satir ≥ 200 ve bozuk/satir > %2) VEYA (satir ≥ 200 ve bilinmeyen/satir > %25); sebep önceliği kanarya > bozuk > bilinmeyen. Eşikler `okuyucu.gd` başında sabit.
+- Gerçek veri (2026-11-27): satir 16 544, bozuk 0, bilinmeyen 0, cc_surum 2.1.330, uyari false.
+- Sağlamlık: okuyucuda JSON `JSON.new().parse` ile sessiz (`_json`), dize alanları null-güvenli (`_s`; `"stop_reason": null` artık SCRIPT ERROR değil).
+- NUL: araç çıktısındaki `\u0000` kaçışları (UTF-16 metin) Godot JSON'unda her biri "Unexpected NUL character" basıyordu; `_json` ayrıştırmadan önce `�` yapar (sonuç aynı: Godot da U+FFFD koyuyordu).
+- Hata 8: işçi `tur_say` artık yalnız gösterilen ≤6 işçide sayılır (değer aynı, tam ve artımlı); yalnız tool_result taşıyan satırlar kimlikleri için ayrıştırılmaz. `tara()` çıktısı A/B'de bayt bayt aynı (saglik hariç).
+
+## v10.4 — ad durumu ayrı dosyada (ilk açılışta ayar yazımı yok)
+- `Isimler` kalıcı durumu (`mudur_sira`, `mudur_sira_son`, `mudur_kat`, `havuz_atama`) `user://ofis_durum.json`'a yazılır (`Isimler.durum_yolu_of`: "ofis_ayarlar" → "ofis_durum"; testte `ofis_durum_test.json`; başka yolda aynı dosya). Okuma: ayar dosyasındaki eski anahtarlar + durum dosyası (durum ezer); ayar dosyasına artık yazılmaz. Elle isim (`isimler`) kullanıcı ayarıdır, ayar dosyasında kalır.
+- Dil: ayar dosyası yoksa İngilizce ve hiçbir şey yazılmaz. Dosya var ama `dil` yoksa: `surum` ya da `mudur_sira` varsa eski kullanıcı → Türkçe (bir kez yazılır), yoksa İngilizce (yazılmaz).
+- Doğrulama: `tools/ilk_acilis_testi.ps1 -Exe <dağıtım exe>` (boş sahte APPDATA, gizli masaüstü): ayar dosyası 0, exe klasörü farkı 0, `~/.claude/settings.json` değişmedi. `tests/test_ilk_acilis.gd` (headless).

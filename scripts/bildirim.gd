@@ -10,6 +10,7 @@ const SES_DB := {"dusuk": -20.0, "orta": -10.0, "yuksek": 0.0}
 const SESLER := {
 	"bekliyor": "res://ses/bekliyor.wav", "bitti": "res://ses/bitti.wav",
 	"isci_bitti": "res://ses/isci_bitti.wav", "takildi": "res://ses/takildi.wav",
+	"izin": "res://ses/bekliyor.wav",   # v10.4 E6: hook köprüsü izin istemi bekliyor sesini kullanır
 	"gun_sonu": "res://ses/bitti.wav",   # v8: gün sonu özeti bitti sesini kullanır; rekor sessiz
 }
 

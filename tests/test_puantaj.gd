@@ -211,10 +211,10 @@ func _init() -> void:
 	esit("kariyer Max sn/ort/araç", [km["sn_toplam"], km["ort_gorev_sn"], km["arac_cagrisi"]], [1080, 540, 3])
 	esit("kariyer Max şirket", km["sirketler"], [{"sirket": "Alfa", "sn": 600}, {"sirket": "delta", "sn": 480}])
 	esit("kariyer Max son görev", km["son_gorevler"], [{"baslik": "Build thing", "sn": 600, "sirket": "Alfa"}, {"baslik": "Rewoke job", "sn": 480, "sirket": "delta"}])
-	esit("kariyer Max araç/unvan", [km["sevdigi_arac"], km["unvan"]], ["Edit", "Kod cerrahı"])
+	esit("kariyer Max araç/unvan", [km["sevdigi_arac"], km["unvan"]], ["Edit", Dil.t("Kod cerrahı")])
 	var kp := p.kariyer("Pip")
 	esit("kariyer Pip (bitmemiş işçi görev sayılmaz)", [kp["gorev"]["toplam"], kp["sn_toplam"], kp["arac_cagrisi"], kp["son_gorevler"].size()], [0, 600, 4, 0])
-	esit("kariyer Pip unvan", kp["unvan"], "Okuma kurdu")
+	esit("kariyer Pip unvan", kp["unvan"], Dil.t("Okuma kurdu"))
 	var kmu := p.kariyer(ma)
 	esit("kariyer müdür", [kmu["tur"], kmu["gorev"]["toplam"], kmu["arac_cagrisi"]], ["mudur", 5, 5])
 	esit("kariyer müdür son görevler", [kmu["son_gorevler"][0]["baslik"], kmu["son_gorevler"][1]["baslik"]], ["Big job", "Build thing"])
@@ -230,8 +230,9 @@ func _init() -> void:
 	esit("csv D2 satırı", satirlar[3], "25.11.2026;7;46;39;35;46;1;2;2;00:00–01:00;3;0;0")
 	var bas := FileAccess.get_file_as_bytes(csv_yol).slice(0, 3)
 	esit("csv UTF-8 BOM (Excel Türkçe karakter)", bas == PackedByteArray([0xEF, 0xBB, 0xBF]), true)
-	esit("csv başlık Türkçe + noktalı virgül", satirlar[0].contains("Tarih;Sen (dk);Ekip (dk)"), true)
+	esit("csv başlık Türkçe + noktalı virgül", satirlar[0] == Puantaj.csv_baslik() and satirlar[0].split(";").size() == 13 and (Dil.en_mi() or satirlar[0].contains("Tarih;Sen (dk);Ekip (dk)")), true)
 	# v10: İngilizce CSV başlığı; sütun değerleri ve biçim dilden bağımsız
+	var dil0 := Dil.kod
 	Dil.kod = "en"
 	Dil.yenile()
 	var csv_yol_en := "user://puantaj_test/cikti/puantaj_en.csv"
@@ -240,7 +241,7 @@ func _init() -> void:
 	esit("csv başlık İngilizce", satirlar_en[0].contains("Date;You (min);Team (min);Overtime (min)"), true)
 	esit("csv başlık İngilizce: sütun sayısı aynı", satirlar_en[0].split(";").size(), satirlar[0].split(";").size())
 	esit("csv en: D1 satırı değişmedi", satirlar_en[2], satirlar[2])
-	Dil.kod = "tr"
+	Dil.kod = dil0
 	Dil.yenile()
 
 	# ---- artımlı okuma
@@ -296,7 +297,7 @@ func _init() -> void:
 	p.simdi_sn = float(Time.get_unix_time_from_datetime_string(D2 + "T23:30:00"))
 	var gs := Olaylar.gun_sonu_kontrol(p, {"floors": []})
 	esit("gün sonu: 23:30'da bir olay", gs.size(), 1)
-	esit("gün sonu: metin", gs[0]["metin"] if gs.size() > 0 else "", "Günün özeti: sen ≈0,1 sa, ekip ≈0,8 sa · 3 görev · en çalışkan: Ada")
+	esit("gün sonu: metin", gs[0]["metin"] if gs.size() > 0 else "", Dil.t("Günün özeti: ") + Dil.t("sen ≈%s sa, ekip ≈%s sa · %d görev") % ["0.1" if Dil.en_mi() else "0,1", "0.8" if Dil.en_mi() else "0,8", 3] + " · " + Dil.t("en çalışkan: %s") % "Ada")
 	esit("gün sonu: ikinci çağrıda yok (bildirildi)", Olaylar.gun_sonu_kontrol(p, {"floors": []}).size(), 0)
 	esit("gün sonu: işaretlendi", p.bildirildi_mi(D2), true)
 	p.gun_sonu_acik = false
@@ -457,7 +458,8 @@ func _token_testleri() -> void:
 	var csv := "user://puantaj_test/tok.csv"
 	p.csv_kaydet(csv)
 	var sat := FileAccess.get_file_as_string(csv).strip_edges().split("\n")
-	esit("csv başlık sonu Token;Önbellek token", sat[0].ends_with(";Token;Önbellek token"), true)
+	var bas_son := PackedStringArray(Dil.t(Puantaj.CSV_BASLIK).split(";")).slice(-2)
+	esit("csv başlık sonu Token;Önbellek token", sat[0].ends_with(";" + ";".join(bas_son)), true)
 	esit("csv D1 satırı token sütunları", sat[1].ends_with(";165;1300"), true)
 	esit("csv sütun sayısı başlık = satır", sat[1].split(";").size(), sat[0].split(";").size())
 	p.kapat()

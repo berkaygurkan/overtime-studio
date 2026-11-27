@@ -65,7 +65,7 @@ func _init() -> void:
 	esit("(c) 10 sn sonra hâlâ yok", o.karsilastir(_v(bek), ms + 11000).size(), 0)
 	var l := o.karsilastir(_v(bek), ms + 22000)
 	esit("(c) 21 sn sonra bekliyor", _turler(l), ["bekliyor"])
-	esit("(c) metin: 'Seni bekliyor: <soru>'", l[0]["metin"], "Seni bekliyor: v76'ya geçeyim mi?")
+	esit("(c) metin: 'Seni bekliyor: <soru>'", l[0]["metin"], Dil.t("Seni bekliyor: %s") % "v76'ya geçeyim mi?")
 	esit("(c) şirket", l[0]["kat"], "Sirket A")
 	esit("(c) tekrar yok", o.karsilastir(_v(bek), ms + 30000).size(), 0)
 	# ---- (d) wrap_up'lı, plan tamam, soru yok -> "bitti"
@@ -75,7 +75,7 @@ func _init() -> void:
 	o.karsilastir(_v(bit), ms + 1000)
 	l = o.karsilastir(_v(bit), ms + 22000)
 	esit("(d) bitti", _turler(l), ["bitti"])
-	esit("(d) metin: 'İş tamam: <recap ilk cümlesi>'", l[0]["metin"], "İş tamam: Derlendi ve test edildi")
+	esit("(d) metin: 'İş tamam: <recap ilk cümlesi>'", l[0]["metin"], Dil.t("İş tamam: %s") % "Derlendi ve test edildi")
 	# ---- (a) arka planda işçi açıp turu bitiren müdür -> bildirim yok
 	o = _yeni()
 	o.karsilastir(_v(_m("working")), ms)
@@ -149,7 +149,7 @@ func _init() -> void:
 	esit("(h) '?' yok (görev turu) -> yok", Olaylar.bildirim_turu(_m("idle", {"wrapup_kullanir": false, "son_tur_kaynak": "gorev"})), "")
 	var ob := Olaylar.new()
 	var bil: Dictionary = ob._bilgi("bitti", _m("idle", {"son_mesaj": "Tamam dostum, böyle kalıyor. Kararı yazdım."}), "Overtime", "m1")
-	esit("v9.6: düz cevap metni", bil["metin"], "Cevap verdi: Tamam dostum, böyle kalıyor")
+	esit("v9.6: düz cevap metni", bil["metin"], Dil.t("Cevap verdi: %s") % "Tamam dostum, böyle kalıyor")
 	esit("(h) işçi çalışırken -> yok", Olaylar.bildirim_turu(_m("delegating", duz.merged({"workers": [_w("working")]}))), "")
 	esit("(h) bekleyen araç -> yok", Olaylar.bildirim_turu(_m("working", duz.merged({"bekleyen_arac": true}))), "")
 	o = _yeni()
@@ -157,7 +157,7 @@ func _init() -> void:
 	o.karsilastir(_v(_m("waiting", duz)), ms + 1000)
 	l = o.karsilastir(_v(_m("waiting", duz)), ms + 22000)
 	esit("(h) 20 sn sonra bekliyor", _turler(l), ["bekliyor"])
-	esit("(h) metin", l[0]["metin"] if l.size() > 0 else "", "Seni bekliyor: Hangisini seçeyim?")
+	esit("(h) metin", l[0]["metin"] if l.size() > 0 else "", Dil.t("Seni bekliyor: %s") % "Hangisini seçeyim?")
 	# ---- okuyucu: metin_sorusu ve surum
 	esit("metin_sorusu: son cümle", Okuyucu.metin_sorusu("Bitti. Testler geçti.
 
@@ -167,11 +167,11 @@ func _init() -> void:
 	esit("surum: v0 + v3 -> v3", Okuyucu.surum_bul(["v0 ve v3"], ""), "v3")
 	esit("surum: başlıkta v0 -> boş", Okuyucu.surum_bul([""], "Bilardo v0"), "")
 	# ---- metin
-	esit("metin: bekliyor", Olaylar.metin_olustur("bekliyor", "**Devam** mı?", "", ""), "Seni bekliyor: Devam mı?")
-	esit("metin: bitti", Olaylar.metin_olustur("bitti", "", "Test geçti. Sonra rapor.", ""), "İş tamam: Test geçti")
+	esit("metin: bekliyor", Olaylar.metin_olustur("bekliyor", "**Devam** mı?", "", ""), Dil.t("Seni bekliyor: %s") % "Devam mı?")
+	esit("metin: bitti", Olaylar.metin_olustur("bitti", "", "Test geçti. Sonra rapor.", ""), Dil.t("İş tamam: %s") % "Test geçti")
 	# ---- (i) v8 gün sonu özeti kuralları
 	var gn := {"tarih": "2026-11-25", "sen_sn": 6480, "ekip_sn": 50040, "gorev_toplam": 44, "calisan_sira": [{"ad": "Geronimo", "tur": "mudur", "sn": 60000}, {"ad": "Max", "tur": "isci", "sn": 30000}, {"ad": "Ada", "tur": "isci", "sn": 1000}]}
-	esit("(i) metin", Olaylar.gun_sonu_metni(gn), "Günün özeti: sen ≈1,8 sa, ekip ≈13,9 sa · 44 görev · en çalışkan: Max")
+	esit("(i) metin", Olaylar.gun_sonu_metni(gn), Dil.t("Günün özeti: ") + Dil.t("sen ≈%s sa, ekip ≈%s sa · %d görev") % ["1.8" if Dil.en_mi() else "1,8", "13.9" if Dil.en_mi() else "13,9", 44] + " · " + Dil.t("en çalışkan: %s") % "Max")
 	esit("(i) a: 23:00 sonrası", Olaylar.gun_sonu_karar(gn, 23.2, 0.0, false), "a")
 	esit("(i) 22:59'da yok", Olaylar.gun_sonu_karar(gn, 22.9, 0.0, false), "")
 	esit("(i) b: 90 dk sessiz + 18:00 sonrası", Olaylar.gun_sonu_karar(gn, 19.0, 5400.0, false), "b")

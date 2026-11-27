@@ -51,7 +51,7 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 
 ## Privacy and safety
 
-- **Read-only.** Overtime only reads Claude Code's local session logs in `~/.claude/projects/` and the Claude desktop app's session index (for *Open session*). It never writes to them.
+- **Read-only.** Overtime only reads Claude Code's local session logs in `~/.claude/projects/` and the Claude desktop app's session index (for *Open session*). It never writes to them. The one exception is opt-in: the tray item *Hook bridge: permission-prompt card* (off by default, Windows) shows you the exact change and, only after you confirm, adds two observer hooks to `~/.claude/settings.json` so a permission prompt becomes a card within seconds. Turning it off removes them (byte-for-byte restore if you did not edit the file meanwhile).
 - **No network, no tokens.** Nothing leaves your machine. It doesn't call any API.
 - **Never presses Enter for you.** *Reply to Claude* copies your text, opens the session and (on Windows) pastes it. Sending is always your click.
 - **Doesn't steal focus.** Windows are non-activating; background updates never bring Overtime to the front.

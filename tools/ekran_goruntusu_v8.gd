@@ -208,6 +208,7 @@ func _initialize() -> void:
 		ay.erase(k)
 	ay["mod"] = "plaza"
 	_ayar_yaz(ay)
+	DirAccess.remove_absolute(Isimler.durum_yolu_of(app._ayar_yol))   # v10.4: ad durumu ayrı dosyada
 	Isimler.yukle(app._ayar_yol)
 	app.bosverilen = {}
 	app._olaylar.dogrulama_sn = 0.0
@@ -926,7 +927,7 @@ func _bolum_ayarlar() -> void:
 		adlar.append(ab.get_item_text(i))
 		durum[ab.get_item_text(i)] = ab.is_item_checked(i)
 	_not("bildirim türleri", durum)
-	_kontrol("B4 ayar: Bildirimler alt menüsünde 'Gün sonu özeti' ve 'Rekor' var (6 tür)", ab.item_count == 6 and "Gün sonu özeti" in adlar and String(adlar[5]).begins_with("Rekor"))
+	_kontrol("B4 ayar: Bildirimler alt menüsünde 'Gün sonu özeti', 'Rekor' ve (v10.4) 'İzin istemi' var (7 tür)", ab.item_count == 7 and "Gün sonu özeti" in adlar and String(adlar[5]).begins_with("Rekor") and String(adlar[6]) == "İzin istemi")
 	_kontrol("B4 ayar: varsayılan gün sonu AÇIK, rekor KAPALI", bool(durum["Gün sonu özeti"]) and not bool(durum[adlar[5]]))
 	var es: PopupMenu = app._tepsi._alt_esik
 	var esik_ad: Array = []

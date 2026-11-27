@@ -225,6 +225,7 @@ func _initialize() -> void:
 		ay.erase(k)
 	ay["mod"] = "plaza"
 	_ayar_yaz(ay)
+	DirAccess.remove_absolute(Isimler.durum_yolu_of(app._ayar_yol))   # v10.4: ad durumu ayrı dosyada
 	Isimler.yukle(app._ayar_yol)
 	app.bosverilen = {}
 	app._olaylar.dogrulama_sn = 0.0

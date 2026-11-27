@@ -17,8 +17,8 @@ var _alt_dil: PopupMenu              ## v10: Language / Dil (English, Türkçe)
 const MOD_ID := {"plaza": 0, "serit": 1, "bildirim": 2}
 const DUZEY := ["dusuk", "orta", "yuksek"]
 const DUZEY_AD := ["Düşük", "Orta", "Yüksek"]   # dil: yok (kullanımda Dil.t)
-const TURLER := ["bekliyor", "bitti", "isci_bitti", "takildi", "gun_sonu", "rekor"]
-const TUR_AD := ["Seni bekliyor", "Oturum bitti", "İşçi bitti", "İşçi takıldı", "Gün sonu özeti", "Rekor (yeni eşzamanlı rekor)"]   # dil: yok (kullanımda Dil.t)
+const TURLER := ["bekliyor", "bitti", "isci_bitti", "takildi", "gun_sonu", "rekor", "izin"]
+const TUR_AD := ["Seni bekliyor", "Oturum bitti", "İşçi bitti", "İşçi takıldı", "Gün sonu özeti", "Rekor (yeni eşzamanlı rekor)", "İzin istemi"]   # dil: yok (kullanımda Dil.t)
 const GORUNUM := ["kesit", "kapali"]
 const GORUNUM_AD := ["Kesit (açık katlar)", "Kapalı bina (üstüne gelince açılır)"]   # dil: yok (kullanımda Dil.t)
 const ESIK_SN := [300, 600, 900]
@@ -119,6 +119,7 @@ func _doldur() -> void:
 	menu.add_item(Dil.t("Puantaj panosu (Mesai Defteri)"), 5)
 	menu.add_item(Dil.t("Ekip ağacı"), 6)   # v10.2b
 	menu.add_item(Dil.t("Günün brifingi"), 7)   # v10.3 E5
+	menu.add_item(Dil.t("Tanılama bilgisini kopyala"), 13)   # v10.4 E7: kişisel veri içermeyen tanılama metni -> pano
 	for i in GORUNUM.size():
 		_alt_gorunum.add_radio_check_item(Dil.t(GORUNUM_AD[i]), 70 + i)
 		_alt_gorunum.set_item_checked(i, app.plaza_gorunum == GORUNUM[i])
@@ -144,6 +145,9 @@ func _doldur() -> void:
 	menu.add_submenu_node_item(Dil.t("Mesai eşiği"), _alt_esik)
 	menu.add_check_item(Dil.t("Şeritte token satırı"), 11)   # v10.3: kullanıcı ayarı (serit_token)
 	menu.set_item_checked(menu.get_item_index(11), bool(app.serit_token))
+	if HookKopru.desteklenir():   # v10.4 E6: isteğe bağlı hook köprüsü (yalnız Windows); onay diyaloğuyla
+		menu.add_check_item(Dil.t("Hook köprüsü: izin istemi kartı"), 91)
+		menu.set_item_checked(menu.get_item_index(91), bool(app.hook_acik_mi()))
 	menu.add_check_item(Dil.t("Hep üstte (plaza)"), 20)
 	menu.set_item_checked(menu.get_item_index(20), bool(app.hep_ustte))
 	if not PlatformYol.mac():   # macOS: Dock gizleme Info.plist LSUIElement ile; oyun profili yardımcısı yalnız Windows
@@ -193,7 +197,9 @@ func _calistir(id: int) -> void:
 		5: app.puantaj_ac()
 		6: app.ekip_agaci_ac()
 		7: app.brifing_ac()
+		13: app.tanilama_kopyala()
 		11: app.serit_token_ayarla(not app.serit_token)
+		91: app.hook_kopru_tikla()   # 12 değil: alt menü öğelerinin otomatik kimlikleriyle (dizin) çakışır
 		21: app.gorev_cubugu_ayarla(app.gorev_cubugunda_gizle)   # gizliyse göster, gösteriliyorsa gizle
 		22: app.oyun_profili_ayarla(not app.oyun_profili_acik)
 		10: app.ses_ayarla(not app.ses_acik, app.ses_duzey)

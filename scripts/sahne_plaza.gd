@@ -81,6 +81,7 @@ var _lobi_blok := Rect2()        ## LOBİ / Puantaj / Ayın çalışanı plakala
 ## v8 B3: ofis yoğunluğu görselleri (2B katmanda, ≤ 5 fps; 3B yalnız pencere ışığı ve anten ledi)
 var seviye := "normal"          ## sakin | normal | yogun | haldir
 var gece_modu := false          ## 22:00–08:00 ve ofis çalışıyor: masa lambaları + "z"
+var saglik_plaka_r := Rect2()    ## v10.4 D2: test: son çizimdeki veri uyarısı plakası (boş: yok)
 var ayin_ad := ""               ## lobi plakası: Ayın çalışanı (boşsa plaka yok)
 var eszaman := 0
 var _puantaj_r := Rect2()       ## lobi "Puantaj" tabelası (tıklanır)
@@ -831,6 +832,12 @@ func _ciz() -> void:
 			Yazi.ikon(c, "yildiz", ar.position + Vector2(12, ar.size.y * 0.5), 4.6, Color("ffd24a"))
 			Yazi.yaz(c, at, ar.position + Vector2(22, 2), 11, Color("ffe9a8"), Yazi.KOYU)
 			_lobi_blok = _lobi_blok.merge(ar)
+		if Tanilama.uyari_var(model):   # v10.4 D2: veri biçimi uyarısı (kehribar plaka; tıklanmaz, odak değiştirmez)
+			var sr := Tanilama.plaka_ciz(c, lp.x, _lobi_blok.end.y + 4.0, Tanilama.cc_surum(model), W)
+			saglik_plaka_r = sr
+			_lobi_blok = _lobi_blok.merge(sr)
+		else:
+			saglik_plaka_r = Rect2()
 	_olay_ciz(c)   # v8b: yanıp sönme / balon / rozet (lobi tabelasının da üstünde)
 	# çatı: neon tabela
 	if _cati != null:

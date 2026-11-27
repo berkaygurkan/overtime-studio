@@ -3,7 +3,7 @@ extends RefCounted
 ## Kalıcı çalışan isimleri (v7). Aynı işçi tipi her şirkette aynı kişidir; müdür adı şirkete bağlıdır.
 ## Katmanlar (sonraki öncekini ezer): kod içi varsayılan -> res://ayarlar.json "isimler" -> user://ofis_ayarlar.json "isimler".
 ## Kullanıcı katmanında ESKİ varsayılanlarla aynı olan değerler "elle değiştirilmemiş" sayılır ve yeni varsayılana geçer.
-## Müdür sırası (QA kararı 4): ilk görüldüğünde oturuma kalıcı bir sıra numarası verilir (user://ofis_ayarlar.json -> mudur_sira {oturum_id: n},
+## Müdür sırası (QA kararı 4): ilk görüldüğünde oturuma kalıcı bir sıra numarası verilir (v10.4: user://ofis_durum.json; eskiden ofis_ayarlar.json -> mudur_sira {oturum_id: n},
 ## mudur_sira_son {oturum_id: son görülme}). 1 = "Geronimo", 2 = "Geronimo #2". 7 gün görünmeyen oturumun numarası boşalır.
 ## isle(veri): her müdüre/işçiye "ad" yazar (müdürde ayrıca "temel_ad", "sira", "rol", "yardimci"; işçide "isci_anahtar").
 
@@ -28,6 +28,7 @@ static var havuz_atama: Dictionary = {}   ## şirket -> havuz adı (kalıcı)
 static var sira_kat: Dictionary = {}      ## v9b: oturum_id -> numarasının verildiği kat (kat değişince numara yeniden hesaplanır)
 static var kat_kayit_var := false         ## kullanıcı dosyasında "mudur_kat" var mı (yoksa ilk geçiş sıkıştırması)
 static var ayar_yol := ""                 ## boşsa kalıcılık yok (yalnız bellek)
+static var durum_yol := ""                ## v10.4: uygulamanın kendi tuttuğu durum (mudur_sira/_son/_kat, havuz_atama) burada; ayar dosyasına YAZILMAZ
 static var _son_yazilan := 0.0
 
 ## v9b: şirket yeniden adlandırma geçişi (res://ayarlar.json "yeniden_adlandir": {"Merkez": "Ortak Ofis"}). Kullanıcı dosyasında
@@ -99,11 +100,23 @@ static func tasi(eski: String, yeni: String) -> void:
 			sira_kat[k] = yeni
 	if ayar_yol != "":
 		gecis_haritasi(ayar_yol, {eski: yeni})
+	if durum_yol != "" and durum_yol != ayar_yol:
+		gecis_haritasi(durum_yol, {eski: yeni})
 
 
-static func yukle(yol := "") -> void:
+## v10.4: durum dosyası (yol "ofis_ayarlar" içeriyorsa "ofis_durum" kardeşi, aksi hâlde yolun kendisi; testlerde tek dosya).
+static func durum_yolu_of(yol: String) -> String:
+	if yol == "" or not yol.get_file().contains("ofis_ayarlar"):
+		return yol
+	return yol.get_base_dir().path_join(yol.get_file().replace("ofis_ayarlar", "ofis_durum"))
+
+
+static func yukle(yol := "", durum := "-") -> void:
 	gecis_uygula(yol)
 	ayar_yol = yol
+	durum_yol = durum_yolu_of(yol) if durum == "-" else durum
+	if durum_yol != yol:
+		gecis_uygula(durum_yol)
 	harita = VARSAYILAN.duplicate(true)
 	sira = {}
 	sira_son = {}
@@ -112,13 +125,15 @@ static func yukle(yol := "") -> void:
 	havuz_atama = {}
 	var katmanlar: Array = AyarKaynak.dosyalar().slice(0, -1)   # v9.6: res katmanları (genel + kişisel) + kullanıcı dosyası
 	katmanlar.append(yol)
+	if durum_yol != yol:
+		katmanlar.append(durum_yol)   # v10.4: eski kurulumda durum ayar dosyasındaydı; ikisi de okunur, durum dosyası ezer
 	for kat in katmanlar:
 		if kat == "" or not FileAccess.file_exists(kat):
 			continue
 		var d = JSON.parse_string(FileAccess.get_file_as_string(kat))
 		if not (d is Dictionary):
 			continue
-		var kullanici: bool = kat == yol
+		var kullanici: bool = kat == yol or kat == durum_yol
 		if d.get("isimler") is Dictionary:
 			var iz: Dictionary = d["isimler"]
 			for b in ["mudur", "isci"]:
@@ -146,15 +161,15 @@ static func yukle(yol := "") -> void:
 					havuz_atama[String(k)] = String(d["havuz_atama"][k])
 
 static func _yaz(degisim: Dictionary) -> void:
-	if ayar_yol == "":
+	if durum_yol == "":
 		return
 	var mevcut := {}
-	if FileAccess.file_exists(ayar_yol):
-		var eski = JSON.parse_string(FileAccess.get_file_as_string(ayar_yol))
+	if FileAccess.file_exists(durum_yol):
+		var eski = JSON.parse_string(FileAccess.get_file_as_string(durum_yol))
 		if eski is Dictionary:
 			mevcut = eski
 	mevcut.merge(degisim, true)
-	var f := FileAccess.open(ayar_yol, FileAccess.WRITE)
+	var f := FileAccess.open(durum_yol, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(mevcut))
 		f.close()
