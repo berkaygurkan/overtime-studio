@@ -38,6 +38,8 @@
           "son_tur_metin_soru": "",    # wrap_up'sız biten turun son cümlesi soruysa ("?" ya da v10.5.1 örtük kalıp: "istersen … söyle", "let me know if" …), yoksa ""
           "bekleyen_arac": false,      # sonucu gelmemiş tool_use var (uzun komut) → state working; 3 saatten eskiyse false
           "bekleyen_arac_ad": "", "bekleyen_arac_ts": 0.0,
+          "arka_plan": false,          # müdürün arka plan komutu (run_in_background / Monitor) bildirimi gelmeden sürüyor (en çok ISCI_ARKA_ESKI)
+          "arka_ts": 0.0,              # v10.6: arka_plan iken arka plan komutunun başlangıcı (en son başlayan), yoksa 0 → "sürüyor · N dk" (Bekleme.suruyor_ts)
           "ad": "Geronimo #2", "rol": "Müdür (2. masa)", "sira": 2,   # Isimler.isle ekler
           "alt_oda": "Uğrak",          # v9b: YALNIZ katlanmış alt projeden ana kata taşınan oturumda; yoksa alan hiç yok
           "workers": [                 # bu oturumun subagent'ları; çalışanlar + son 3 saatte bitenler (en fazla 6)

@@ -447,7 +447,7 @@ func _proje_yolu(cwd: String, pdir: String) -> String:
 	return p.trim_suffix("/")
 
 
-## cwd/proje yolundan kat adı: yolun parçaları sondan başa ad_haritasi'nda aranır (alt klasör: .../magic-sell/frontend -> MagicSell).
+## cwd/proje yolundan kat adı: yolun parçaları sondan başa ad_haritasi'nda aranır (alt klasör: .../acme-app/frontend -> AcmeApp).
 ## Anahtar "/" içeriyorsa yol sonu eşleşmesi ("oyun/oyun"). Hiçbiri yoksa klasörün son adı.
 func _kat_adi(proje: String) -> String:
 	var yol := proje.replace("\\", "/").trim_suffix("/")
@@ -574,6 +574,7 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 		"bekleyen_arac_ad": _s(ozet.get("bekleyen_arac_ad", "")) if (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) else ("ArkaPlan" if arka_bekliyor else ""),
 		"bekleyen_arac_ts": float(ozet.get("bekleyen_arac_ts", 0.0)) if (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) else float(ozet.get("bekleyen_arka_ts", 0.0)),
 		"arka_plan": arka_bekliyor,
+		"arka_ts": float(ozet.get("bekleyen_arka_ts", 0.0)) if arka_bekliyor else 0.0,   # v10.6: sürüyor-N-dk göstergesi için arka plan komutunun başlangıcı
 		"bekleme_bas": son_aktif if durum == "waiting" else 0.0,   # v10a: bekleme yaşı = şimdi - bekleme_bas
 		"baglam": baglam_hesapla(int(ozet.get("baglam_token", 0)), baglam_ayar),
 		"arac_say": int(ozet.get("arac_say", 0)), "arac_ts": ozet.get("arac_ts", []),

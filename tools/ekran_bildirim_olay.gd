@@ -627,6 +627,23 @@ func _bolum_bildirim_kart() -> void:
 	else:
 		_kontrol("kart kenarı bitti: kart çıktı", false)
 	await _bekle(3.5)
+	# v10.6: arka planda iş sürerken bekliyor kartı: 3. satırda "arkada sürüyor · 20 dk" (yalnız geçen süre)
+	var kart2: int = app._bildirim.kart_say
+	var es := _olay("bekliyor", "m2")
+	var sn := Time.get_unix_time_from_system()
+	es["simdi"] = sn
+	es["suruyor_ts"] = sn - 20.0 * 60.0 - 10.0
+	var sur := Kart.suruyor_metni(es, sn)
+	app._olay_dagit(es)
+	await _bekle(1.2)
+	_kontrol("sürüyor kartı çıkıyor (kart_say %d -> %d)" % [kart2, app._bildirim.kart_say], app._bildirim.kart_say == kart2 + 1 and app._bildirim.pencere != null)
+	if app._bildirim.pencere != null:
+		await _topla("kart suruyor", [app._bildirim.kart])
+		_kontrol("sürüyor kartı: '%s' çiziliyor" % sur, _yazi_icerir(sur))
+		var alt_s := String(Kart.icerik(es, sn)["alt"])
+		_kontrol("sürüyor kartı: alt satır kesilmeden sığıyor ('%s')" % alt_s, _yazi_icerir(alt_s) and not alt_s.ends_with("…"))
+		_kaydet_img(app._bildirim.pencere.get_texture().get_image(), "kart_suruyor")
+	await _bekle(3.5)
 	app._bildirim.kuyruk.clear()
 	app.olay_gorsel.kayitlar.clear()
 	app.mod_uygula("plaza")

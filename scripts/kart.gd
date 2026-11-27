@@ -12,6 +12,16 @@ var tiklanabilir := false     ## müdürün local_id'si varsa (bildirim.gd belir
 var hover := false
 var tikla_cb: Callable = Callable()
 
+const ALT_PX := 12           ## 3. satır yazı boyu
+const ALT_W := W - 70.0 - 14.0   ## 3. satır genişliği (_draw ile aynı)
+
+## v10.6: "arkada sürüyor · 14 dk" (olayın suruyor_ts'i varsa; yoksa ""). Yalnız geçen süre.
+static func suruyor_metni(e: Dictionary, simdi: float) -> String:
+	var ts := float(e.get("suruyor_ts", 0.0))
+	if ts <= 0.0:
+		return ""
+	return Dil.t("arkada %s") % Bekleme.suruyor_metni(simdi - ts)
+
 ## Tıklanabilir kartın alt satırı.
 static func ipucu_metni() -> String:
 	return Dil.t("↗ Claude'da aç")
@@ -63,9 +73,18 @@ static func _icerik_taban(e: Dictionary, simdi := -1.0) -> Dictionary:
 			var sec: Array = []
 			for x in e.get("secenekler", []):
 				sec.append(Detay.secenek_temiz(String(x)))
-			var alt_b := Dil.t("%s bekliyor · %s") % [mudur_ad, yas_s]
+			# v10.6: arka planda iş sürüyorsa "az önce" yerine geçen süre ("Max bekliyor · arkada sürüyor · 14 dk"; tahmin yok)
+			var sur := suruyor_metni(e, simdi)
+			var son_k := sur if sur != "" else yas_s
+			var alt_b := Dil.t("%s bekliyor · %s") % [mudur_ad, son_k]
 			if not sec.is_empty():   # v9.3: seçenekler kısa hâliyle ("A / B · 2 dk önce") # dil: yok (yorum)
-				alt_b = "%s · %s" % [" / ".join(PackedStringArray(sec.slice(0, 3))), yas_s]
+				var sec_m := " / ".join(PackedStringArray(sec.slice(0, 3)))
+				alt_b = "%s · %s" % [sec_m, son_k]
+				if sur != "" and Yazi.olc(alt_b, ALT_PX) > ALT_W:   # v10.6: süre kalır, seçenekler kısalır
+					var kalan := ALT_W - Yazi.olc(" · " + sur, ALT_PX)
+					alt_b = ("%s · %s" % [Yazi.kisalt(sec_m, ALT_PX, kalan), sur]) if kalan >= 48.0 else sur
+			if sur != "" and Yazi.olc(alt_b, ALT_PX) > ALT_W:   # sığmazsa yalnız süre (bekleme zaten orta satırda yazıyor)
+				alt_b = sur
 			return {"durum": "waiting", "sirket": kat, "ust": kat, "orta": String(e.get("metin", Dil.t("Seni bekliyor: %s") % ozet)), "alt": alt_b, "rol": "mudur"}
 		"izin":   # v10.4 E6: hook köprüsü (Claude Code izin istedi)
 			var kat_i := kat if kat != "" else "Claude Code"

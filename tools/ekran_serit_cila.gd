@@ -364,10 +364,53 @@ func _bolum_serit() -> void:
 	_kontrol("çip çiziliyor: '2 bekliyor · 33 dk'", _yazi_tam(_bek(2) + " · " + _dk(33)))
 	_kontrol("sol blok yaşı: 'bekliyor · 33 dk'", _yazi_tam(Dil.t("bekliyor") + " · " + _dk(33)) or _yazi_tam(Dil.t("BEKLİYOR") + " · " + _dk(33)))
 	_kaydet_img(_serit_img(), "serit_iki_bekleyen")
+	await _bolum_suruyor()
 	_ver(taban.duplicate(true))
 	await _bekle(0.5)
 	app.mod_uygula("plaza")
 	await _bekle(1.0)
+
+## v10.6: "sürüyor · N dk" — çalışan müdürün (m1) arka plan komutu ilk satırda; bekleyen müdürde (m2) soru satırından sonra.
+func _bolum_suruyor() -> void:
+	var s: Serit = app._serit
+	var now := float(taban["now"])
+	var d3 := taban.duplicate(true)
+	for fl in d3["floors"]:
+		for m in fl["managers"]:
+			if String(m["id"]) == "m1":
+				m["arka_ts"] = now - 14.0 * 60.0 - 10.0
+			elif String(m["id"]) == "m2":
+				m["arka_plan"] = true
+				m["arka_ts"] = now - 20.0 * 60.0 - 10.0
+	_ver(d3)
+	await _bekle(0.8)
+	if s.olay_aktif():
+		s._olay["bitis"] = Time.get_ticks_msec()
+		await _bekle(0.6)
+	_odak("m1")
+	await _bekle(0.4)
+	var b1 := Dil.t("arka plan komutu · %s") % Bekleme.suruyor_metni(14.0 * 60.0 + 10.0)
+	var i1 := _satir_ara(s.guncel_is(), b1)
+	_kontrol("sürüyor: m1 (çalışıyor) ilk satır '%s' (idx %d)" % [b1, i1], i1 == 0)
+	s._sat2 = maxi(i1, 0)
+	s._kay2 = 1.0
+	s._onc_satir = ""
+	await _topla("serit suruyor m1")
+	_kontrol("sürüyor: m1 satırı çiziliyor", _yazi_var(b1))
+	_kaydet_img(_serit_img(), "serit_suruyor_calisan")
+	_odak("m2")
+	await _bekle(0.4)
+	var it2: Dictionary = s.guncel_is()
+	var b2 := Dil.t("arka plan komutu · %s") % Bekleme.suruyor_metni(20.0 * 60.0 + 10.0)
+	var i2 := _satir_ara(it2, b2)
+	_kontrol("sürüyor: m2 (bekliyor) arka satırı soru satırından sonra (idx %d)" % i2, i2 > 0 and String(it2["satirlar"][0]["tur"]) == "bekliyor")
+	s._sat2 = maxi(i2, 0)
+	s._kay2 = 1.0
+	s._onc_satir = ""
+	await _topla("serit suruyor m2")
+	_kontrol("sürüyor: m2 satırı çiziliyor", _yazi_var(b2))
+	_kontrol("sürüyor: süresiz eski metin artık yok", not _yazi_tam(Dil.t("arka planda komut çalışıyor")))
+	_kaydet_img(_serit_img(), "serit_suruyor_bekliyor")
 
 # ---------------------------------------------------------------- pano
 func _bolum_pano() -> void:

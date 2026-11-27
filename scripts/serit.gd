@@ -430,12 +430,22 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			durum_satiri = Dil.t("%s işçileri izliyor · son hareket %s önce") % [ad, yas]
 		if durum_satiri != "":
 			satirlar.insert(0, {"m": durum_satiri, "tur": ""})
-		if bool(m.get("bekleyen_arac", false)):   # uzun komut: transcript'e satır yazılmaz ama çalışıyor
-			var ad_t := String(m.get("bekleyen_arac_ad", ""))
-			var yazi_t := Dil.t("arka planda komut çalışıyor") if ad_t == "ArkaPlan" else (Dil.t("uzun komut çalışıyor") if ad_t in ["Bash", "PowerShell"] else arac_fiil(ad_t))
-			satirlar.insert(0, {"m": "%s · %s" % [yazi_t, Detay.fmt_dur(now - float(m.get("bekleyen_arac_ts", now)))], "tur": ""})
-	if bool(m.get("arka_plan", false)) and String(m.get("bekleyen_arac_ad", "")) != "ArkaPlan" and st != "waiting":
-		satirlar.insert(0, {"m": Dil.t("arka planda komut çalışıyor"), "tur": ""})   # v10a: arka_plan bayrağı var ama süre/ad yoksa aynı metin
+		var ad_t := String(m.get("bekleyen_arac_ad", ""))
+		if bool(m.get("bekleyen_arac", false)) and ad_t != "ArkaPlan":   # uzun komut: transcript'e satır yazılmaz ama çalışıyor
+			var gecen := now - float(m.get("bekleyen_arac_ts", now))
+			if ad_t in ["Bash", "PowerShell"]:   # v10.6: uzun komut + sürüyor + geçen süre
+				satirlar.insert(0, {"m": Dil.t("uzun komut · %s") % Bekleme.suruyor_metni(gecen), "tur": ""})
+			else:
+				satirlar.insert(0, {"m": "%s · %s" % [arac_fiil(ad_t), Detay.fmt_dur(gecen)], "tur": ""})
+	# v10.6: müdürün arka plan komutu HER durumda (bekliyor / işçileri izliyor dahil): "arka plan komutu · sürüyor · 14 dk" (yalnız geçen süre).
+	# Bekliyorken soru satırından sonra gelir; başlangıç bilinmiyorsa eski süresiz metin.
+	if bool(m.get("arka_plan", false)):
+		var ats := Bekleme.arka_ts(m)
+		var arka_s := {"m": (Dil.t("arka plan komutu · %s") % Bekleme.suruyor_metni(now - ats)) if ats > 0.0 else Dil.t("arka planda komut çalışıyor"), "tur": ""}
+		if st == "waiting":
+			satirlar.append(arka_s)
+		else:
+			satirlar.insert(0, arka_s)
 	if arac != "":
 		satirlar.append({"m": Dil.t("son: %s") % arac, "tur": ""})
 	var bgl: Dictionary = m.get("baglam", {}) if m.get("baglam") is Dictionary else {}

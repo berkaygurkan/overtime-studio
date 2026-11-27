@@ -112,6 +112,7 @@ func karsilastir(veri: Dictionary, simdi_ms := -1) -> Array:
 					else:
 						if bt == "bitti":
 							_son_bitti[mid] = String(e.get("metin", ""))
+						e["suruyor_ts"] = Bekleme.suruyor_ts(m) if bt == "bekliyor" else 0.0   # v10.6: doğrulama süresince arka plan işi bitmiş olabilir: güncel hâl
 						olaylar.append(e)
 			for w in m.get("workers", []):
 				var wid := String(w.get("id", ""))
@@ -156,6 +157,7 @@ func _bilgi(tur: String, m: Dictionary, kat: String, mid: String) -> Dictionary:
 		"tur": tur, "ad": String(m.get("ad", "")), "kat": kat, "baslik": String(m.get("title", "")), "mid": mid, "durum": String(m.get("state", "")),
 		"guncel_is": String(m.get("guncel_is", "")), "soru": soru, "secenekler": m.get("secenekler", []), "recap": recap, "zaman": float(m.get("last_active", 0.0)),
 		"metin": met,
+		"suruyor_ts": Bekleme.suruyor_ts(m) if tur == "bekliyor" else 0.0,   # v10.6: arka planda süren iş (kartta geçen süre)
 	}
 
 ## Kesin bildirim metni: "Seni bekliyor: <soru>" / "İş tamam: <recap ilk cümlesi>".

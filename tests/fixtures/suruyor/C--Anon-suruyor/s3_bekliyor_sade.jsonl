@@ -1,0 +1,2 @@
+{"parentUuid":null,"isSidechain":false,"type":"user","timestamp":"@T-3@","cwd":"C:/Anon/suruyor","message":{"role":"user","content":"plani yaz"}}
+{"parentUuid":null,"isSidechain":false,"type":"assistant","timestamp":"@T-1@","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Plan hazir; uygulamaya gecelim mi?"}]}}

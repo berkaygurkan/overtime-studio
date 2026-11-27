@@ -51,6 +51,36 @@ static func bekliyor_metni(m: Dictionary) -> String:
 	return Dil.t("Seni bekliyor") if y < 0.0 else Dil.t("Seni bekliyor · %s") % yas_metni(y)
 
 
+## v10.6: arka planda süren işin EN ESKİ başlangıcı (yalnız geçen süre, tahmin yok). Kaynaklar: müdürün arka plan komutu (arka_ts),
+## transcript'e satır yazmayan uzun aracı (bekleyen_arac_ts) ve (isciler=true ise) çalışan işçilerin started'ı. Yoksa 0.
+static func suruyor_ts(m: Dictionary, isciler := true) -> float:
+	var adaylar: Array = []
+	if bool(m.get("arka_plan", false)):
+		adaylar.append(arka_ts(m))
+	if bool(m.get("bekleyen_arac", false)):
+		adaylar.append(float(m.get("bekleyen_arac_ts", 0.0)))
+	if isciler:
+		for w in m.get("workers", []):
+			if w is Dictionary and String(w.get("state", "")) == "working":
+				adaylar.append(float(w.get("started", 0.0)))
+	var en := 0.0
+	for t in adaylar:
+		if float(t) > 0.0 and (en == 0.0 or float(t) < en):
+			en = float(t)
+	return en
+
+
+## v10.6: müdürün arka plan komutunun başlangıcı (okuyucu "arka_ts"; v10.6 öncesi veride bekleyen_arac_ts'e düşer).
+static func arka_ts(m: Dictionary) -> float:
+	var t := float(m.get("arka_ts", 0.0))
+	return t if t > 0.0 else float(m.get("bekleyen_arac_ts", 0.0))
+
+
+## v10.6: "sürüyor · 14 dk" (yalnız geçen süre; 1 dk altı "sürüyor · 40 sn").
+static func suruyor_metni(sn: float) -> String:
+	return Dil.t("sürüyor · %s") % Detay.fmt_dur(sn)
+
+
 static func renk(sn: float) -> Color:
 	if sn >= 30.0 * 60.0:
 		return KEHRIBAR_YASLI

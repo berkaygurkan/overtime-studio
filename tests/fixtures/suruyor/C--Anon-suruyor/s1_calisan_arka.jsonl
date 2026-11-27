@@ -1,0 +1,4 @@
+{"parentUuid":null,"isSidechain":false,"type":"user","timestamp":"@T-16@","cwd":"C:/Anon/suruyor","message":{"role":"user","content":"olcumu baslat"}}
+{"parentUuid":null,"isSidechain":false,"type":"assistant","timestamp":"@T-15@","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"tA1","name":"Bash","input":{"command":"node olcum.js","run_in_background":true}}]}}
+{"parentUuid":null,"isSidechain":false,"type":"user","timestamp":"@T-14.2@","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tA1","content":"Command running in background with ID: bgA1. Output is being written to: C:/Anon/bgA1.output."}]}}
+{"parentUuid":null,"isSidechain":false,"type":"assistant","timestamp":"@T-14.1@","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Olcum arka planda; bitince bakacagim."}]}}
