@@ -437,6 +437,19 @@ func _one_getir() -> void:
 
 var one_getir_say := 0
 
+## v10.1: Stüdyo Direktörü giriş anı (SES YOK, kart YOK, öne getirme YOK, odak/bayrak değişikliği YOK)
+var direktor_giris_say := 0
+var _dir_durum := {}            ## mid -> son görülen state (ilk taramada yalnız taban kurulur)
+var _dir_baz := false
+var _dir_son_ms := {}           ## mid -> son giriş anı (msec); aynı oturum için 30 dk
+const DIR_ARALIK_MS := 30 * 60 * 1000
+var hover_gecikme_sn := 0.3     ## v10.1: plaza hover kartı gecikmesi (fare aynı hedefte durunca çıkar)
+var _hedef_t0 := 0
+var _kart_tm: Timer = null
+var son_hover_kart_r := Rect2() ## test: son çizilen plaza hover kartı
+var son_hover_kat_r := Rect2()  ## test: o kartın hizalandığı katın tam dikdörtgeni
+var son_hover_baslik := ""      ## test: kart başlığı (mantıksal metin, "★ " önekli olabilir)
+
 ## Boşta uyku süresi (low processor mode): plaza 33 ms, şerit 100 ms, bildirim 250 ms; animasyon sürerken 16 ms.
 var _hizli_say := 0
 
@@ -835,7 +848,7 @@ func _imza_hesapla(d: Dictionary) -> String:
 	for f in d.get("floors", []):
 		s.append("F:%s|%s|%s" % [f.get("key", ""), f.get("name", ""), str(f.get("lit", false))])
 		for m in f.get("managers", []):
-			s.append("M:%s|%s|%s" % [m.get("id", ""), m.get("state", ""), m.get("ad", "")])
+			s.append("M:%s|%s|%s|%s" % [m.get("id", ""), m.get("state", ""), m.get("ad", ""), str(m.get("direktor", false))])
 			for w in m.get("workers", []):
 				s.append("W:%s|%s|%s|%s" % [w.get("id", ""), w.get("state", ""), w.get("type", ""), w.get("ad", "")])
 	return "\n".join(s)
@@ -1636,6 +1649,7 @@ func veri_ver(d: Dictionary) -> void:
 			_olay_dagit(e)
 	olay_gorsel.veri(d)
 	_veri = d
+	_direktor_izle(d)
 	if _serit != null:
 		_serit.veri_ver(d)
 	yogunluk_uygula()
@@ -2114,6 +2128,9 @@ func fare_hareket(p: Vector2) -> void:
 	if kgh == null:
 		_sahne().vurgula(_hedef)
 	if not _hedef_ayni(eski_h, _hedef):
+		_hedef_t0 = Time.get_ticks_msec()   # v10.1: plaza hover kartı 0,3 sn gecikmeyle çıkar
+		if gorunum == "plaza" and not _hedef.is_empty() and hover_gecikme_sn > 0.0:
+			_kart_gecikme_baslat()
 		_poli_iste()
 	var kz_h := kaydirici()
 	if kz_h != null and kz_h.hover_ayarla(p):
@@ -2125,6 +2142,24 @@ func fare_hareket(p: Vector2) -> void:
 					_duzenle._ic.queue_redraw()
 			_: _plaza._ovr.queue_redraw()
 	_ust.queue_redraw()
+
+## v10.1: hover gecikmesi dolunca kartı çizdir (fare durunca çıkar; yalnız bir kez tetiklenen tek atımlık zamanlayıcı, boşta çizim yok).
+func _kart_gecikme_baslat() -> void:
+	if _kart_tm == null:
+		_kart_tm = Timer.new()
+		_kart_tm.one_shot = true
+		_kart_tm.timeout.connect(_kart_gecikme_tik)
+		add_child(_kart_tm)
+	_kart_tm.start(hover_gecikme_sn + 0.01)
+
+## Zamanlayıcı eşikten birkaç ms erken tetiklenebilir: kalan süre varsa yeniden kurulur, yoksa kart çizdirilir.
+func _kart_gecikme_tik() -> void:
+	var kalan := hover_gecikme_sn * 1000.0 - float(Time.get_ticks_msec() - _hedef_t0)
+	if kalan > 0.0:
+		_kart_tm.start(kalan / 1000.0 + 0.01)
+		return
+	if _ust != null:
+		_ust.queue_redraw()
 
 func _hedef_ayni(a: Dictionary, b: Dictionary) -> bool:
 	return String(a.get("tip", "")) == String(b.get("tip", "")) and String(a.get("kimlik", "")) == String(b.get("kimlik", ""))
@@ -2460,7 +2495,11 @@ func _ust_ciz() -> void:
 				Yazi.yaz(_ust, et, r.position + Vector2(27, (BTN - Yazi.yuk(13)) * 0.5), 13, ic, bg)
 		if _dugme_hover in ["serit", "bildirim", "puantaj", "pin", "min", "x"]:
 			_ipucu_ciz(liste)
-	if not _hedef.is_empty() and not _menu_acik and not _lejant_acik and not _hosgeldin_acik:
+	son_hover_kart_r = Rect2()
+	son_hover_kat_r = Rect2()
+	son_hover_baslik = ""
+	if not _hedef.is_empty() and not _menu_acik and not _lejant_acik and not _hosgeldin_acik \
+			and (gorunum != "plaza" or float(Time.get_ticks_msec() - _hedef_t0) >= hover_gecikme_sn * 1000.0):
 		_kart_ciz(_hedef)
 	if _lejant_acik:
 		_lejant_ciz()
@@ -2541,6 +2580,9 @@ func _kart_ciz(h: Dictionary) -> void:
 	var baslik := ""
 	var rozet := ""
 	var durum := ""
+	var yildiz := false
+	var plaza_kart := gorunum == "plaza" and _plaza != null   # v10.1: yalnız plaza görünümünde kat dikdörtgenine göre yerleşir
+	var sar_w := 220.0 if plaza_kart else 230.0
 	var m: Dictionary = {}
 	var w: Dictionary = {}
 	if tip == "kisi":
@@ -2555,7 +2597,7 @@ func _kart_ciz(h: Dictionary) -> void:
 		durum = String(w.get("state", "done"))
 		if String(w.get("ad", "")) != "":
 			satirlar.append({"m": Sprites.unvan(String(w.get("type", ""))), "px": 11, "renk": Color("ffd24a")})
-		for l in Yazi.sar(Yazi.duz(String(w.get("desc", ""))), 12, 230.0, 2):
+		for l in Yazi.sar(Yazi.duz(String(w.get("desc", ""))), 12, sar_w, 2):
 			satirlar.append({"m": l, "px": 12, "renk": Color("f2f4fa")})
 		var started := float(w.get("started", now))
 		var dur := (now - started) if durum == "working" else (float(w.get("last_active", now)) - started)
@@ -2563,8 +2605,10 @@ func _kart_ciz(h: Dictionary) -> void:
 		satirlar.append({"m": Dil.t("%s · %d araç · %s") % [Detay.fmt_dur(dur), int(w.get("tool_count", 0)), lt if lt != "" else "—"], "px": 11, "renk": Color("b8c2dc")})
 	elif not m.is_empty():
 		baslik = "%s · %s" % [String(m.get("ad", "")), String(m.get("rol", Dil.t("Müdür")))] if String(m.get("ad", "")) != "" else Dil.t("Müdür")
+		yildiz = bool(m.get("direktor", false))   # v10.1: "★ Ada · Studio Director"; rozet = müdür modeli (Fable: mor)
+		rozet = String(m.get("model", ""))
 		durum = String(m.get("state", "idle"))
-		for l in Yazi.sar(Yazi.duz(String(m.get("title", ""))), 12, 230.0, 2):
+		for l in Yazi.sar(Yazi.duz(String(m.get("title", ""))), 12, sar_w, 2):
 			satirlar.append({"m": l, "px": 12, "renk": Color("f2f4fa")})
 		satirlar.append({"m": Dil.t("Son hareket %s önce") % Detay.fmt_dur(now - float(m.get("last_active", now))), "px": 11, "renk": Color("b8c2dc")})
 		var ct := String(m.get("current_step", ""))
@@ -2576,31 +2620,69 @@ func _kart_ciz(h: Dictionary) -> void:
 			return
 		baslik = String(f.get("name", ""))
 		var s := Detay.kat_sayilari(f)
-		satirlar.append({"m": Dil.t("%d oturum · %d çalışıyor · %d işçi") % [s["oturum"], s["calisan"], s["isci"]], "px": 12, "renk": Color("f2f4fa")})
+		if plaza_kart:   # v10.1: kompakt tek satır (sayılar + ok); tıklama ipucu satırı kalktı
+			satirlar.append({"m": Dil.t("%d oturum · %d çalışıyor · %d işçi") % [s["oturum"], s["calisan"], s["isci"]] + " ›", "px": 12, "renk": Color("f2f4fa")})
+		else:
+			satirlar.append({"m": Dil.t("%d oturum · %d çalışıyor · %d işçi") % [s["oturum"], s["calisan"], s["isci"]], "px": 12, "renk": Color("f2f4fa")})
 		if s["bekleyen"] > 0:
 			satirlar.append({"m": Dil.t("%d oturum seni bekliyor") % s["bekleyen"], "px": 12, "renk": Color("ffd23f")})
-		satirlar.append({"m": Dil.t("Tıkla: ofisi aç"), "px": 11, "renk": Color("b8c2dc")})
+		if not plaza_kart:
+			satirlar.append({"m": Dil.t("Tıkla: ofisi aç"), "px": 11, "renk": Color("b8c2dc")})
 	else:
 		return
-	var cw := 252.0
 	var px_b := 13
+	var star_w := 15.0 if yildiz else 0.0   # fontta ★ yok: vektör yıldız çizilir, başlık metni yıldızsız
+	var cw := 252.0
+	if plaza_kart:   # v10.1: içeriğe göre dar, en fazla 240 px
+		var gen := star_w + Yazi.olc(baslik, px_b) + (8.0 + Yazi.olc(rozet.capitalize(), 11) + 10.0 if rozet != "" else 0.0)
+		for s0 in satirlar:
+			gen = maxf(gen, Yazi.olc(String(s0["m"]), int(s0["px"])))
+		cw = clampf(gen + 20.0, 150.0, 240.0)
 	var ch := 10.0 + Yazi.yuk(px_b) + 4.0
 	if durum != "":
 		ch += Yazi.yuk(12) + 8.0
 	for s in satirlar:
 		ch += Yazi.yuk(int(s["px"])) + 1.0
 	ch += 8.0
-	var ap: Vector2 = h.get("nokta", _mouse)
-	var pos := Vector2(ap.x - cw * 0.5, ap.y - ch - 18.0)
-	if pos.y < 46.0:
-		var alt_y: float = (h["rect"] as Rect2).end.y if h.has("rect") else ap.y + 40.0
-		pos.y = alt_y + 12.0
-	pos.x = clampf(pos.x, 4.0, W - cw - 4.0)
-	pos.y = clampf(pos.y, 4.0, H - ch - 4.0)
+	var pos := Vector2.ZERO
+	if plaza_kart:
+		# v10.1: kart hover'lı katın dikdörtgeniyle ASLA kesişmez; imleci takip etmez. Katın üst kenarının 4 px üstü (sol kenar kat plakasıyla hizalı),
+		# yer yoksa katın altı. Kişi kartında x kişinin hizasında. Ekrana sığdırılır (yalnız x; y kat dışında kalacak biçimde seçilir).
+		var kkey := String(h.get("kat_key", ""))
+		var kr: Rect2 = _plaza.kat_rect_tam(kkey)
+		var x0 := kr.position.x
+		if tip == "kisi" and h.has("rect"):
+			x0 = (h["rect"] as Rect2).get_center().x - cw * 0.5
+		else:
+			var pr: Rect2 = _plaza.plaka_rect(kkey)
+			if pr.size.x > 0.0:
+				x0 = pr.position.x
+		var ust_y := kr.position.y - 4.0 - ch
+		var alt_y2 := kr.end.y + 4.0
+		var y0 := ust_y
+		if ust_y < 4.0:
+			if alt_y2 + ch <= H - 4.0:
+				y0 = alt_y2
+			else:
+				y0 = clampf(ust_y, 4.0, H - ch - 4.0)   # ikisi de sığmıyor (olağan dışı küçük pencere): ekrana sığdır
+		pos = Vector2(clampf(x0, 4.0, W - cw - 4.0), y0)
+		son_hover_kat_r = kr
+	else:
+		var ap: Vector2 = h.get("nokta", _mouse)
+		pos = Vector2(ap.x - cw * 0.5, ap.y - ch - 18.0)
+		if pos.y < 46.0:
+			var alt_y: float = (h["rect"] as Rect2).end.y if h.has("rect") else ap.y + 40.0
+			pos.y = alt_y + 12.0
+		pos.x = clampf(pos.x, 4.0, W - cw - 4.0)
+		pos.y = clampf(pos.y, 4.0, H - ch - 4.0)
 	var kenar := Color("ffd24a") if tip == "kat" else Color("9fb0d8")
 	Yazi.kutu(_ust, Rect2(pos, Vector2(cw, ch)), Yazi.KOYU, 8.0, kenar, 1.5)
+	son_hover_kart_r = Rect2(pos, Vector2(cw, ch))
+	son_hover_baslik = ("★ " if yildiz else "") + baslik
 	var y := pos.y + 8.0
-	var bw := Yazi.yaz(_ust, baslik, Vector2(pos.x + 10, y), px_b, Color("ffd24a"), Yazi.KOYU, cw - 20.0)
+	if yildiz:
+		Yazi.ikon(_ust, "yildiz", Vector2(pos.x + 10 + 5.5, y + Yazi.yuk(px_b) * 0.5), 5.5, Color("f2c14e"), Yazi.KOYU)
+	var bw := star_w + Yazi.yaz(_ust, baslik, Vector2(pos.x + 10 + star_w, y), px_b, Color("ffd24a"), Yazi.KOYU, cw - 20.0 - star_w)
 	if rozet != "":
 		var rc: Color = Modeller.MODEL_RENK.get(rozet, Color("9aa0ad"))
 		Yazi.plaka(_ust, rozet.capitalize(), Vector2(pos.x + 10 + bw + 8, y + 1), 11, Yazi.yazi_rengi(rc), rc, Vector2(5, 0), 4.0)
@@ -2802,6 +2884,51 @@ func _olay_dagit(e: Dictionary) -> void:
 			_bildirim.olay(e)
 	if _serit != null:
 		_serit.olay(e)
+
+## v10.1: Stüdyo Direktörü giriş anı. Tetik: direktör (Fable müdür) veride ilk kez görününce ya da idle/away -> working/delegating;
+## AÇILIŞTAKİ İLK VERİDE YOK (yalnız taban); aynı oturum için 30 dk'da bir. Süs: ses yok, bildirim kartı yok, _one_getir yok, odak/bayrak değişikliği yok.
+func _direktor_izle(d: Dictionary) -> void:
+	var ilk := not _dir_baz
+	_dir_baz = true
+	var yeni := {}
+	var simdi := Time.get_ticks_msec()
+	for f in d.get("floors", []):
+		for m in f.get("managers", []):
+			if not bool(m.get("direktor", false)):
+				continue
+			var mid := String(m.get("id", ""))
+			var st := String(m.get("state", ""))
+			yeni[mid] = st
+			if ilk:
+				continue
+			var calisiyor := st in ["working", "delegating"]
+			var once = _dir_durum.get(mid, null)
+			var gir := false
+			if once == null:
+				gir = st != "away"   # veride ilk kez göründü
+			elif calisiyor and String(once) in ["idle", "away"]:
+				gir = true
+			if gir and simdi - int(_dir_son_ms.get(mid, -DIR_ARALIK_MS * 2)) >= DIR_ARALIK_MS:
+				_direktor_giris(mid, String(m.get("ad", "")))
+	_dir_durum = yeni
+
+## Giriş anını göster (zorla: 30 dk sınırı yok sayılır; test ve elle).
+func direktor_giris_zorla(mid: String) -> void:
+	var m := _mudur_bul(mid)
+	_direktor_giris(mid, String(m.get("ad", "")))
+
+func _direktor_giris(mid: String, ad: String) -> void:
+	direktor_giris_say += 1
+	_dir_son_ms[mid] = Time.get_ticks_msec()
+	if _plaza != null and _plaza.has_method("direktor_giris_basla"):
+		_plaza.direktor_giris_basla(mid, ad)
+	# ofis görünümünde o kat açıksa: direktör masasına yürür (sahne_ofis.direktor_giris; yoksa sessizce atlanır)
+	if _ofis != null and _arka(gorunum) == "ofis" and _ofis.has_method("direktor_giris") and _kat_key_of(mid, "") == _kat_key:
+		_ofis.direktor_giris(mid)
+
+## Müdür direktör mü (bildirim kartı başlığındaki ★ için).
+func direktor_mi(mid: String) -> bool:
+	return bool(_mudur_bul(mid).get("direktor", false))
 
 ## Plaza şu an kullanıcının ekranında görünüyor mu (kart yerine balon).
 func plaza_ekranda() -> bool:

@@ -25,6 +25,7 @@ func _init() -> void:
 	_v94_local_ve_son_mesaj()
 	_surum_ince()
 	_v10a_baglam_ve_bekleme()
+	_v101_model()
 	_canli_tarama()
 	if atlanan > 0:
 		print("ATLANDI: %d (kişisel eşleme yok)" % atlanan)
@@ -1163,3 +1164,20 @@ func _v10a_baglam_ve_bekleme() -> void:
 	esit("token metni", [Bekleme.token_metni(312000), Bekleme.token_metni(1000000), Bekleme.token_metni(1200000)], ["≈312k", "≈1M", "≈1,2M"])
 	esit("baglam metni", Bekleme.baglam_metni(O.baglam_hesapla(430000, ay)), "Bağlam ≈430k / 1M · yeni oturum öner")
 	Bekleme.sahte_sn = -1.0
+
+## v10.1: müdür modeli (son gerçek asistan mesajı) + dizi prompt'lu queued_command oturumu atmaz.
+func _v101_model() -> void:
+	print("== v10.1 model")
+	var U := {"type": "user", "timestamp": "2026-11-25T10:00:00.000Z", "cwd": "C:/x/p", "message": {"role": "user", "content": "isi yap"}}
+	var L := PackedStringArray([_sat(U)])
+	esit("model: asistan yokken boş", O._oturum_ozeti(L)["model"], "")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:01:00.000Z", "message": {"model": "claude-opus-5-5", "content": [{"type": "text", "text": "a"}]}}))
+	esit("model: opus", O._oturum_ozeti(L)["model"], "opus")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:02:00.000Z", "message": {"model": "claude-fable-5-2", "content": [{"type": "text", "text": "b"}]}}))
+	esit("model: son mesaj fable", O._oturum_ozeti(L)["model"], "fable")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:03:00.000Z", "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "c"}]}}))
+	esit("model: <synthetic> önceki modeli bozmaz", O._oturum_ozeti(L)["model"], "fable")
+	L.append(_sat({"timestamp": "2026-11-25T10:05:00.000Z", "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": "<task-notification>\nx"}], "origin": {"kind": "task-notification"}}}))
+	var o := O._oturum_ozeti(L)
+	esit("queued_command dizi prompt: oturum okunur, görev turu", [o["model"], o["son_tur_kaynak"]], ["fable", "gorev"])
+	esit("model_kisa meta biçimleri", [Okuyucu.model_kisa("claude-fable-5-2"), Okuyucu.model_kisa("sonnet"), Okuyucu.model_kisa("")], ["fable", "sonnet", ""])

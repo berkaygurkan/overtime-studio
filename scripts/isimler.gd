@@ -296,7 +296,8 @@ static func isle(d: Dictionary) -> void:
 			m["sira"] = n
 			m["yardimci"] = n - 1
 			m["ad"] = temel if n == 1 else "%s #%d" % [temel, n]
-			m["rol"] = rol_etiketi(n)
+			m["direktor"] = String(m.get("model", "")) == "fable"   # v10.1: Fable müdür = Stüdyo Direktörü
+			m["rol"] = Dil.t("Stüdyo Direktörü") if m["direktor"] else rol_etiketi(n)
 			for w in m.get("workers", []):
 				w["ad"] = isci_ad(String(w.get("type", "")))
 				w["isci_anahtar"] = isci_anahtar(String(w.get("type", "")))

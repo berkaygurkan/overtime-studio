@@ -26,7 +26,9 @@ var max_scroll: float:
 var _ic: Control
 var _frame := 0
 var hover := ""                 ## uygulama.gd: üstündeki hedefin kimliği (düğme vurgusu)
-var _hedefler: Array = []       ## v8 B2: {r (uygulama koordinatı), tip: "isci"|"kariyer_link", ...}: işçi satırı / müdür "Kariyer" bağlantısı
+var direktor_cip_r := Rect2()    ## v10.1b: başlıktaki "★ Studio Director" çipi (yoksa boş; test)
+var model_cip_r := Rect2()       ## v10.1b: müdür başlığındaki model çipi (test)
+var _hedefler: Array = []     ## v8 B2: {r (uygulama koordinatı), tip: "isci"|"kariyer_link", ...}: işçi satırı / müdür "Kariyer" bağlantısı
 var isci_rect := {}             ## v9.5b test/ölçüm: {işçi id: {chip, satirlar: [Rect2], satir}} (_ic yerel koordinatı)
 
 func _init() -> void:
@@ -162,7 +164,22 @@ func _ic_ciz() -> void:
 		Yazi.kutu(c, kr, kbg, 7.0, Color("ffd24a"), 1.5)
 		Yazi.yaz(c, kl, kr.position + Vector2(8, 2), 12, Color.WHITE, kbg)
 		_hedef_ekle(kr, {"tip": "kariyer_link", "ad": mad, "tur": "mudur", "kimlik": "kariyer_link"})
-		Yazi.yaz(c, "%s · %s" % [mad, String(m.get("rol", Dil.t("Müdür")))], Vector2(x, y), 13, Color("8a5a00"), KAGIT, bw - klw - 8.0)
+		# v10.1b: başlık satırı = ad (· rol) + [direktör çipi] + model çipi (tüm müdürlerde; işçi satırıyla aynı stil)
+		var mmd := String(m.get("model", ""))
+		var mmd_w := (Yazi.olc(mmd.capitalize(), 11) + 10.0 + 8.0) if mmd != "" else 0.0
+		var bos_w := bw - klw - 8.0 - mmd_w
+		var bx := x
+		direktor_cip_r = Rect2()
+		model_cip_r = Rect2()
+		if bool(m.get("direktor", false)):
+			bx += Yazi.yaz(c, mad, Vector2(x, y), 13, Color("8a5a00"), KAGIT, maxf(bos_w - 60.0, 40.0)) + 8.0
+			direktor_cip_r = Yazi.plaka(c, "★ " + Dil.t("Stüdyo Direktörü"), Vector2(bx, y - 1.0), 12, Modeller.DIREKTOR_ALTIN, Modeller.DIREKTOR_MOR_KOYU, Vector2(7, 1), 6.0)
+			bx += direktor_cip_r.size.x + 8.0
+		else:
+			bx += Yazi.yaz(c, "%s · %s" % [mad, String(m.get("rol", Dil.t("Müdür")))], Vector2(x, y), 13, Color("8a5a00"), KAGIT, bos_w) + 8.0
+		if mmd != "":
+			var mrc: Color = Modeller.MODEL_RENK.get(mmd, Color("9aa0ad"))
+			model_cip_r = Yazi.plaka(c, mmd.capitalize(), Vector2(bx, y + 1.0), 11, Yazi.yazi_rengi(mrc), mrc, Vector2(5, 0), 4.0)
 		y += Yazi.yuk(13) + 3.0
 	var ana := String(m.get("guncel_is", ""))
 	if ana == "":
@@ -377,8 +394,11 @@ func _isci_karti(c: CanvasItem, w: Dictionary, x: float, y: float, bw: float) ->
 	c.draw_texture_rect(tex, Rect2(Vector2(x + 8, y + 10), ts), false)
 	var cy := y + 8.0
 	var wad := String(w.get("ad", ""))
-	var nw := Yazi.yaz(c, wad if wad != "" else Sprites.unvan(String(w.get("type", ""))), Vector2(cx, cy), 13, YAZI, KAGIT2, maxf(metin_w - cip_w - 8.0, 40.0))
 	var md := String(w.get("model", ""))
+	var ad_t := wad if wad != "" else Sprites.unvan(String(w.get("type", "")))
+	if md == "fable":
+		ad_t = "★ " + ad_t   # v10.1b: Fable işçi (misafir direktör) adının önünde ★
+	var nw := Yazi.yaz(c, ad_t, Vector2(cx, cy), 13, YAZI, KAGIT2, maxf(metin_w - cip_w - 8.0, 40.0))
 	var md_w := 0.0
 	if md != "":
 		md_w = Yazi.olc(md.capitalize(), 11) + 10.0 + 8.0

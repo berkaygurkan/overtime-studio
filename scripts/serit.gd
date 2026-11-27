@@ -396,6 +396,7 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		"mid": String(m.get("id", "")), "sirket": String(f.get("name", "")), "is": bir, "durum": st,
 		"plan_done": pdone, "plan_total": ptot, "n": n, "ad": ad, "satirlar": satirlar,
 		"baglam": bgl, "bek_bas": (Bekleme.simdi() - Bekleme.yas_sn(m)) if st == "waiting" else 0.0,
+		"direktor": bool(m.get("direktor", false)),   # v10.1: 1. satır başında ★
 	}
 
 func _isleri_cikar(d: Dictionary) -> void:
@@ -454,6 +455,13 @@ func _satir_metni(it: Dictionary, k: int) -> String:
 	if s.is_empty():
 		return ""
 	return String(s[k % s.size()]["m"])
+
+## v10.1: 1. satırın mantıksal metni; direktör oturumunda "★ " önekli (çizimde vektör yıldız, fontta ★ yok).
+func satir1_metni() -> String:
+	var it := guncel_is()
+	if it.is_empty():
+		return ""
+	return ("★ " if bool(it.get("direktor", false)) else "") + String(it["is"])
 
 func satir2_metni() -> String:
 	if not _olay.is_empty():
@@ -999,7 +1007,8 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		return
 	var w := c.size.x
 	var t := String(it["is"])
-	var tw := Yazi.olc(t, 14)
+	var yil := 16.0 if bool(it.get("direktor", false)) else 0.0   # v10.1: direktör oturumu: satır başında ★ (vektör; fontta yok)
+	var tw := Yazi.olc(t, 14) + yil
 	if t != _m_metin:
 		_m_metin = t
 		_m_t0 = Time.get_ticks_msec()
@@ -1010,7 +1019,9 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		_marq_gerek = true
 		_m_tasma = tw - w
 	var zm := _sag_zemin()
-	Yazi.yaz(c, t, Vector2(x, 1 + oy), 14, Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE, zm)
+	if yil > 0.0:
+		Yazi.ikon(c, "yildiz", Vector2(x + 6.0, 1 + oy + Yazi.yuk(14) * 0.5), 6.0, Color("f2c14e"), zm)
+	Yazi.yaz(c, t, Vector2(x + yil, 1 + oy), 14, Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE, zm)
 
 ## Kayma ofseti: taşma (px) ve geçen süre (sn) -> sola kayma (px).
 static func marquee_ofs(tasma: float, t: float) -> float:

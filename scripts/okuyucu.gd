@@ -548,6 +548,7 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 		"baglam": baglam_hesapla(int(ozet.get("baglam_token", 0)), baglam_ayar),
 		"arac_say": int(ozet.get("arac_say", 0)), "arac_ts": ozet.get("arac_ts", []),
 		"son_mesaj": Yazi.kisalt_sozcuk(Yazi.duz_satirli(String(ozet.get("son_tur_metin", ""))), SON_MESAJ_MAX - 1), "local_id": local_id_of(id),
+		"model": String(ozet.get("model", "")),   # v10.1: opus | sonnet | haiku | fable | ""
 		"workers": isciler, "_cwd": ozet.get("cwd", ""), "_son_istek": Yazi.duz(String(ozet.get("son_istek", ""))),
 	}
 
@@ -598,7 +599,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 		"mesaj_var": false, "tur_bitti": false, "son_ts": 0.0, "baslik": "", "son_istek": "",
 		"plan": [], "recap": "", "son_metin": "", "cwd": "", "soru": false, "soru_metni": "", "secenekler": [], "ask_id": "", "ask_bekliyor": false, "recap_taze": false, "son_arac": "",
 		"son_tur_kaynak": "insan", "son_tur_wrapup": false, "son_tur_soru": "", "wrapup_hic": false, "son_tur_metin": "", "son_tur_metin_soru": "", "bekleyen_arac": false, "bekleyen_arac_ad": "", "bekleyen_arac_ts": 0.0,
-		"arac_say": 0, "arac_ts": [], "baglam_token": 0, "baglam_req": "", "baglam_ts": 0.0, "son_insan": "",
+		"arac_say": 0, "arac_ts": [], "baglam_token": 0, "baglam_req": "", "baglam_ts": 0.0, "son_insan": "", "model": "",
 	}
 	var son_bitis := -1.0
 	var son_baslangic := -1.0
@@ -630,7 +631,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 		# task-notification (arka plan işçisi bitti): "attachment/queued_command" kaydı olarak gelir. İnsan isteği DEĞİL: ara tur başlatır.
 		var att = r.get("attachment")
 		if att is Dictionary:
-			if String(att.get("type", "")) == "queued_command" and _gorev_mi(att.get("origin", r.get("origin")), String(att.get("prompt", ""))):
+			if String(att.get("type", "")) == "queued_command" and _gorev_mi(att.get("origin", r.get("origin")), str(att.get("prompt", ""))):
 				var ts_a := iso_sn(String(r.get("timestamp", "")))
 				if ts_a <= 0.0:
 					ts_a = maxf(float(o["son_ts"]), son_bitis) + 0.001
@@ -687,6 +688,9 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 			o["ask_id"] = ""
 			o["recap_taze"] = false
 		else:
+			var mk := model_kisa(String(msg.get("model", "")))   # v10.1: son asistan mesajının modeli ("<synthetic>" boş döner)
+			if mk != "":
+				o["model"] = mk
 			if icerik is Array:
 				for parca in icerik:
 					if not (parca is Dictionary):

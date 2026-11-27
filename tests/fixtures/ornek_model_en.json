@@ -2,11 +2,33 @@
   "now": 1795600000.0,
   "floors": [
     {
+      "key": "C--dev-moonlight-games", "name": "Moonlight Games", "path": "C:/dev/moonlight-games",
+      "last_active": 1795599998.0, "lit": true,
+      "managers": [
+        {
+          "id": "m5", "model": "fable", "title": "Moonlight Games studio direction", "state": "working", "last_active": 1795599998.0, "baglam": {"token": 210000, "pencere": 1000000, "oran": 0.21, "seviye": "normal"},
+          "plan": [
+            {"content": "Review the vertical slice", "status": "completed"},
+            {"content": "Set the art direction for v3", "status": "in_progress"},
+            {"content": "Approve the demo build", "status": "pending"}
+          ],
+          "plan_done": 1, "plan_total": 3, "current_step": "Set the art direction for v3",
+          "recap": "", "last_text": "I split the art pass between the team and I'll review each piece.",
+          "son_mesaj": "I split the art pass between the team:\n- Engineer: lighting rework\n- Artist: hero sprites\nI'll review each piece before the demo build.",
+          "workers": [
+            {"id": "w9", "type": "kidemli", "desc": "Rework the lighting pipeline", "model": "opus", "state": "working", "started": 1795599000.0, "last_active": 1795599990.0, "tool_count": 31, "last_tool": "Edit"},
+            {"id": "w10", "type": "asset-ustasi", "desc": "Hero sprite sheet, 8 directions", "model": "sonnet", "state": "working", "started": 1795599300.0, "last_active": 1795599992.0, "tool_count": 17, "last_tool": "mcp__blender__execute_blender_code"},
+            {"id": "w11", "type": "test-kosucu", "desc": "Smoke test the demo build", "model": "sonnet", "state": "done", "started": 1795598500.0, "last_active": 1795598900.0, "tool_count": 8, "last_tool": "Bash"}
+          ]
+        }
+      ]
+    },
+    {
       "key": "C--dev-space-cat", "name": "Space Cat", "path": "C:/dev/space-cat",
       "last_active": 1795599995.0, "lit": true,
       "managers": [
         {
-          "id": "m1", "title": "Space Cat main session", "state": "working", "last_active": 1795599995.0, "arka_plan": true, "baglam": {"token": 312000, "pencere": 1000000, "oran": 0.312, "seviye": "uyari"},
+          "id": "m1", "model": "opus", "title": "Space Cat main session", "state": "working", "last_active": 1795599995.0, "arka_plan": true, "baglam": {"token": 312000, "pencere": 1000000, "oran": 0.312, "seviye": "uyari"},
           "plan": [
             {"content": "Build the weapon system", "status": "completed"},
             {"content": "Animate the boss", "status": "in_progress"},
@@ -23,7 +45,7 @@
           ]
         },
         {
-          "id": "m2", "soru": "Should I ship v2.1 to staging?", "secenekler": ["Yes, ship v2.1 (Recommended)", "Run QA on v2.0 first"], "title": "Space Cat producer: launch plan and roadmap", "state": "waiting", "last_active": 1795599100.0, "bekleme_bas": 1795599100.0, "baglam": {"token": 120000, "pencere": 1000000, "oran": 0.12, "seviye": "normal"},
+          "id": "m2", "model": "opus", "soru": "Should I ship v2.1 to staging?", "secenekler": ["Yes, ship v2.1 (Recommended)", "Run QA on v2.0 first"], "title": "Space Cat producer: launch plan and roadmap", "state": "waiting", "last_active": 1795599100.0, "bekleme_bas": 1795599100.0, "baglam": {"token": 120000, "pencere": 1000000, "oran": 0.12, "seviye": "normal"},
           "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
           "recap": "The designer finished the story pass: DESIGN/STORY.md is ready. Waiting for your approval.",
           "last_text": "You were right, the game had no context.",
@@ -38,13 +60,14 @@
       "last_active": 1795598000.0, "lit": true,
       "managers": [
         {
-          "id": "m3", "title": "Redesign the checkout page", "state": "delegating", "last_active": 1795598000.0, "baglam": {"token": 430000, "pencere": 1000000, "oran": 0.43, "seviye": "devir"},
+          "id": "m3", "model": "opus", "title": "Redesign the checkout page", "state": "delegating", "last_active": 1795598000.0, "baglam": {"token": 430000, "pencere": 1000000, "oran": 0.43, "seviye": "devir"},
           "plan": [{"content": "Extract components from Figma", "status": "completed"}, {"content": "Add dark mode toggle", "status": "in_progress"}],
           "plan_done": 1, "plan_total": 2, "current_step": "Add dark mode toggle",
           "recap": "", "last_text": "The developer is working on it, I'll review when it's done.",
           "workers": [
             {"id": "w6", "type": "uygulayici", "desc": "Implement the checkout components", "model": "sonnet", "state": "working", "started": 1795597000.0, "last_active": 1795599990.0, "tool_count": 18, "last_tool": "Edit"},
-            {"id": "w7", "type": "Explore", "desc": "Find the payment flow files", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"}
+            {"id": "w7", "type": "Explore", "desc": "Find the payment flow files", "model": "haiku", "state": "done", "started": 1795596000.0, "last_active": 1795596200.0, "tool_count": 12, "last_tool": "Grep"},
+            {"id": "w8", "type": "general-purpose", "desc": "Review the checkout design direction", "model": "fable", "state": "working", "started": 1795599500.0, "last_active": 1795599980.0, "tool_count": 5, "last_tool": "Read"}
           ]
         }
       ]
@@ -54,7 +77,7 @@
       "last_active": 1795570000.0, "lit": false,
       "managers": [
         {
-          "id": "m4", "title": "Dashboard redesign", "state": "away", "last_active": 1795570000.0,
+          "id": "m4", "model": "opus", "title": "Dashboard redesign", "state": "away", "last_active": 1795570000.0,
           "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
           "recap": "Dashboard finished, pull request opened.", "last_text": "", "workers": []
         }

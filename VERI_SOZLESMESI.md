@@ -127,3 +127,8 @@ Okuyucu, şirketin **proje klasörüne** de BAKAR; yine YALNIZ OKUR (hiçbir dos
   - token = SON asistan isteğinin `message.usage` girdi tokenları: `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` (çıktı hariç). Aynı `requestId` birden çok satıra bölünür ve usage tekrarlanır: yalnız yeni requestId/değer güncellenir; 0 (sentetik) atlanır.
   - pencere/eşikler: `ayarlar.json` → `"baglam": {"pencere": 1000000, "uyari": 300000, "devir": 400000}` (kullanıcının 300–400 bin devir kuralı). seviye: normal | uyari (≥uyari) | devir (≥devir). oran = token/pencere (0–1).
   - Yalnız kuyruk (son 1 MB) okunur; kuyrukta usage yoksa `{}`.
+
+## v10.1 — müdür `model` + Stüdyo Direktörü
+- `model` (müdür, string): kuyruktaki SON asistan mesajının `message.model`'i, `Okuyucu.model_kisa` ile `opus | sonnet | haiku | fable | ""` (`<synthetic>` sayılmaz, önceki gerçek model kalır). İşçide aynı alan zaten `meta.json model`'den gelir (`claude-sonnet-5-5` ya da `sonnet` biçimleri).
+- `direktor` (müdür, bool; `Isimler.isle` ekler): `model == "fable"`. Bu müdürün `rol`'ü "Stüdyo Direktörü" / "Studio Director". Görünüm tarifi `INCELEME_v10/FABLE_DIREKTOR.md`.
+- Okuyucu düzeltmesi: `attachment.queued_command.prompt` dizi (içerik blokları) gelebilir; `str()` ile okunur (önceden o oturum hata verip atlanıyordu).

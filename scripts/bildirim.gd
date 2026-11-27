@@ -42,6 +42,8 @@ func olay(e: Dictionary) -> void:
 	var tur := String(e.get("tur", ""))
 	if not bool((app.bildir as Dictionary).get(tur, false)):
 		return
+	if not e.has("direktor") and String(e.get("mid", "")) != "" and app.has_method("direktor_mi"):   # v10.1: direktör müdür olayı: başlıkta ★
+		e["direktor"] = app.direktor_mi(String(e["mid"]))
 	kuyruk.append(e)
 	if pencere == null:
 		_siradaki()

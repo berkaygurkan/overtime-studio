@@ -97,6 +97,9 @@ const SIRKET_PALET := [
 	Color("e2573f"), Color("3a8ae0"), Color("2aa57c"), Color("8656d2"),
 	Color("e6a620"), Color("e0509f"), Color("1fa7b8"), Color("5d6f8c"),
 ]
+const DIREKTOR_MOR := Color("6b3fc4")      ## v10.1b: Fable direktör ceketi
+const DIREKTOR_ALTIN := Color("f2c14e")    ## kravat, gözlük, isim levhası
+const DIREKTOR_MOR_KOYU := Color("4b2c96")  ## çip/plaka zemini (altın yazıyla kontrast >= 4,5)
 const BETON := Color("c9ced6")
 const GRAFIT := Color("2d3340")
 
@@ -371,6 +374,15 @@ static func _kol(ust: Node3D, sd: float, kum: Color, ten: Color, forearm_skin: b
 ## poz: otur_yaz ayakta ayakta_izle ayakta_kupa yaslan kanepe_kupa uyukla. model: opus sonnet haiku fable ("" = gri).
 static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> Node3D:
 	var rd: Dictionary = ROL.get(rol, ROL["serbest"])
+	var fable := model == "fable"   # v10.1b: Fable = direktör kıyafeti (mor ceket, altın kravat, yuvarlak gözlük); müdür ve işçi
+	if fable:
+		rd = rd.duplicate()
+		for kk in ["yelek", "kazak", "tren", "sirt", "balikci", "kivrik", "bere", "pano", "gozluk"]:
+			rd.erase(kk)
+		rd["ust"] = DIREKTOR_MOR
+		rd["gomlek"] = Color("f4f6fa")
+		rd["kravat"] = DIREKTOR_ALTIN
+		rd["ceket"] = true
 	var rng := _rng(tohum)
 	var ten: Color = TEN[rng.randi() % TEN.size()]
 	var sac: Color = rd.get("sac", SAC[rng.randi() % SAC.size()])
@@ -397,12 +409,12 @@ static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> No
 	if rd.has("ceket"):
 		p(ust, "b", Vector3(0.11, 0.25, 0.012), Vector3(0, 0.165, 0.103), gomlek)
 		p(ust, "b", Vector3(0.14, 0.03, 0.12), Vector3(0, 0.305, 0.0), gomlek)
-		if rd.has("kravat") and rol == "mudur":
+		if rd.has("kravat") and (rol == "mudur" or fable):
 			p(ust, "b", Vector3(0.04, 0.2, 0.012), Vector3(0, 0.16, 0.11), rd["kravat"])
 		# yaka kenarları (ceket)
 		p(ust, "b", Vector3(0.05, 0.22, 0.014), Vector3(-0.075, 0.17, 0.104), ust_renk.darkened(0.15), {"rot": Vector3(0, 0, -12)})
 		p(ust, "b", Vector3(0.05, 0.22, 0.014), Vector3(0.075, 0.17, 0.104), ust_renk.darkened(0.15), {"rot": Vector3(0, 0, 12)})
-	if rol == "uygulayici":
+	if rol == "uygulayici" and not fable:
 		p(ust, "b", Vector3(0.14, 0.03, 0.12), Vector3(0, 0.305, 0.0), gomlek.lightened(0.35))
 		p(ust, "b", Vector3(0.045, 0.2, 0.012), Vector3(0, 0.15, 0.104), rd["kravat"])
 	if rd.has("balikci"):
@@ -476,9 +488,15 @@ static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> No
 			p(bas, "b", Vector3(0.115, 0.085, 0.012), Vector3(sd * 0.085, 0.215, 0.222), Color("20242c"))
 			p(bas, "b", Vector3(0.085, 0.055, 0.014), Vector3(sd * 0.085, 0.215, 0.223), Color("b9e0f0"), {"glow": 0.4})
 		p(bas, "b", Vector3(0.04, 0.012, 0.012), Vector3(0, 0.225, 0.222), Color("20242c"))
+	if fable:   # yuvarlak altın çerçeveli gözlük: dış halka + açık cam (180x270'te seçilebilsin diye büyük)
+		for sd in [-1.0, 1.0]:
+			p(bas, "c", Vector3(0.088, 0.014, 0), Vector3(sd * 0.092, 0.215, 0.228), DIREKTOR_ALTIN, {"rot": Vector3(90, 0, 0)})
+			p(bas, "c", Vector3(0.064, 0.014, 0), Vector3(sd * 0.092, 0.215, 0.235), Color("dff0ff"), {"rot": Vector3(90, 0, 0), "glow": 0.5})
+		p(bas, "b", Vector3(0.03, 0.014, 0.014), Vector3(0, 0.225, 0.232), DIREKTOR_ALTIN)
 
 	root.set_meta("p", {"ust": ust, "bas": bas, "hip": parca["hip"], "knee": parca["knee"], "sh": parca["sh"], "el": parca["el"], "hand": parca["el_hand"], "bacak_y": 0.30})
 	root.set_meta("poz", poz)
+	root.set_meta("model", model)
 	_poz(root, poz)
 	return root
 
@@ -643,6 +661,58 @@ static func masa_takimi(rol: String = "uygulayici", genis: float = 1.05) -> Node
 	var ch := sandalye()
 	ch.position = Vector3(0, 0, -0.36)
 	n.add_child(ch)
+	return n
+
+## v10.1b: direktör masası. Müdür masasından %40 geniş, koyu ahşap; yüksek sırtlı mor koltuk, masa lambası, ön panelde altın isim levhası.
+## Kullanıcı yine -Z'de (z=-0.36) oturur; meta "ekranlar" masa_takimi ile aynı. Düğüm adı "DirektorMasasi".
+static func direktor_masasi(gece: bool = false) -> Node3D:
+	var genis := 1.15 * 1.4
+	var n := masa_takimi("mudur", genis)
+	n.name = "DirektorMasasi"
+	var ahsap := Color("4a3022")
+	(n.get_child(0) as MeshInstance3D).material_override = mat(ahsap)   # masa tablası (BEYAZ) -> koyu ahşap
+	var ekr: Array = n.get_meta("ekranlar")   # monitörler yanlara: oturan direktörün gövdesi/kravatı görünsün
+	for ei in ekr.size():
+		var mg := (ekr[ei] as Node).get_parent() as Node3D
+		mg.position.x = -0.46 if ei == 0 else 0.46
+		mg.rotation_degrees.y = 14.0 if ei == 0 else -14.0
+	var eski_sandalye: Node = n.get_child(n.get_child_count() - 1)
+	n.remove_child(eski_sandalye)
+	eski_sandalye.free()
+	p(n, "b", Vector3(genis - 0.08, 0.2, 0.025), Vector3(0, 0.2, 0.235), ahsap.darkened(0.15))   # ön panel
+	p(n, "b", Vector3(0.34, 0.06, 0.012), Vector3(0, 0.2, 0.2535), DIREKTOR_ALTIN)               # altın isim levhası
+	p(n, "b", Vector3(0.26, 0.022, 0.014), Vector3(0, 0.2, 0.2545), Color("7a5a14"))
+	# masa lambası (sağ köşe)
+	p(n, "c", Vector3(0.05, 0.014, 0), Vector3(0.72, 0.34, 0.02), Color("2a2e38"))
+	p(n, "c", Vector3(0.012, 0.22, 0), Vector3(0.72, 0.44, 0.02), Color("2a2e38"))
+	p(n, "s", Vector3(0.075, 0, 0), Vector3(0.72, 0.58, 0.02), Color("ffe08a") if not gece else Color("fff0b0"), {"glow": 1.0 if gece else 0.45, "sc": Vector3(1.0, 0.8, 1.0)})
+	# yüksek sırtlı mor koltuk
+	var ch := Node3D.new()
+	ch.name = "DirektorKoltuk"
+	p(ch, "c", Vector3(0.17, 0.02, 0), Vector3(0, 0.012, 0), Color("22262f"))
+	p(ch, "c", Vector3(0.024, 0.09, 0), Vector3(0, 0.06, 0), METAL)
+	p(ch, "b", Vector3(0.38, 0.06, 0.36), Vector3(0, 0.105, 0), DIREKTOR_MOR)
+	p(ch, "b", Vector3(0.44, 0.66, 0.06), Vector3(0, 0.44, -0.19), DIREKTOR_MOR.lightened(0.06))
+	p(ch, "b", Vector3(0.46, 0.05, 0.075), Vector3(0, 0.79, -0.19), DIREKTOR_ALTIN)
+	for sd in [-1.0, 1.0]:
+		p(ch, "b", Vector3(0.05, 0.05, 0.3), Vector3(sd * 0.22, 0.2, -0.02), DIREKTOR_MOR.darkened(0.2))
+	ch.position = Vector3(0, 0, -0.36)
+	n.add_child(ch)
+	return n
+
+## v10.1b: noktalar (yerel x/z, eksene paralel parçalar) boyunca ince halı yolluk. Önce koyu kenar, sonra açık iç (köşeler temiz kalsın).
+static func hali_yolu(noktalar: Array, genis: float, renk: Color) -> Node3D:
+	var n := Node3D.new()
+	n.name = "DirektorHali"
+	for ic in [false, true]:
+		var g := genis - (0.06 if ic else 0.0)
+		for i in range(noktalar.size() - 1):
+			var a: Vector3 = noktalar[i]
+			var b: Vector3 = noktalar[i + 1]
+			var orta := (a + b) * 0.5
+			var dx := absf(b.x - a.x) + g
+			var dz := absf(b.z - a.z) + g
+			p(n, "b", Vector3(dx, 0.02 if ic else 0.016, dz), Vector3(orta.x, 0.03 + (0.004 if ic else 0.0), orta.z), renk if ic else renk.darkened(0.3))
 	return n
 
 static func ekran_ayarla(masa: Node3D, acik: bool, faz: int = 0) -> void:

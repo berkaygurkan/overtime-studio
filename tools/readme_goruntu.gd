@@ -217,6 +217,14 @@ func _initialize() -> void:
 	app.geri()
 	await _gecis_bekle()
 	app.yogunluk_zorla("normal", false, 2)
+	# 4b) v10.1: Fable Stüdyo Direktörü ofisi
+	if _kat_key("m5") != "":
+		app.kat_ac(_kat_key("m5"))
+		await _gecis_bekle()
+		await _bekle(2.5)
+		await _ana("director")
+		app.geri()
+		await _gecis_bekle()
 	# 8) puantaj (This week)
 	app.puantaj_ac()
 	await _gecis_bekle()

@@ -93,6 +93,15 @@ var _son_zy_n := -1
 var _mk_script = null
 var _mk_denendi := false
 var _mk_adlar: Array = []
+var _direktor_id := ""                        ## v10.1b: bu katta direktör masasını alan müdür (en küçük sira, görünen ilk 3 içinde); yoksa ""
+var balon_kaydi: Array = []                  ## v10.1: test — çizilen balon merkezleri {wid, m}
+var dir_rect_son := Rect2()                  ## v10.1: test — direktörün ekran dikdörtgeni
+var dir_tepe_son := Vector2.ZERO             ## v10.1: test — direktör baş noktası
+var _dg_yol: Array = []                       ## kapıdan masaya yolluk noktaları (kok koordinatı, y=0)
+var _dg: Dictionary = {}                      ## aktif giriş yürüyüşü {k, ke, yol, i, t, sure, uzun, orj, par}
+var _dg_sayac := 0                            ## test: başlayan giriş sayısı
+var _dg_durum := "yok"                        ## test: yok | yuruyor | masada
+const DG_SURE := 2.0                          ## giriş yürüyüşü süresi (sn)
 var logo_bilgi := {}                          ## {tur, kaynak, rect: Rect2 (ekran)}
 var _logo_node: MeshInstance3D
 var _plaka_rect := Rect2()                    ## son çizilen başlık plakaları (ekran)
@@ -143,6 +152,7 @@ func kur(f: Dictionary) -> void:
 	_hazirla()
 	if String(f.get("key", "")) != _kat_key:
 		_arsiv_acik = false
+		_dg_sayac = 0   # v10.1b: giriş sayacı kat başına
 		_kat_key = String(f.get("key", ""))
 	_ayar_surum = AyarKaynak.surum
 	floor_d = f
@@ -238,6 +248,12 @@ func _process(delta: float) -> void:
 		_ayar_surum = AyarKaynak.surum
 	if not animasyon or sv == null:
 		return
+	if not _dg.is_empty():   # v10.1b: yalnız giriş yürüyüşü sırasında (≈2 sn) ek adım
+		_dg["adim_t"] = float(_dg["adim_t"]) + delta
+		if float(_dg["adim_t"]) >= 0.07:
+			var dt := float(_dg["adim_t"])
+			_dg["adim_t"] = 0.0
+			_dg_adim(dt)
 	_t += delta
 	if _t >= 0.2:
 		_t = 0.0
@@ -296,6 +312,10 @@ func _temizle() -> void:
 	_done.clear()
 	_ziyaret.clear()
 	_engeller.clear()
+	_dg.clear()
+	_dg_yol = []
+	_direktor_id = ""
+	_dg_durum = "yok"
 	_mk_nok = []
 	maket_kok = null
 	_logo_node = null
@@ -398,6 +418,12 @@ func _dekor(sirket: Color) -> void:
 
 func _adalar(sirket: Color, yon: Array, lay: Dictionary) -> void:
 	var P := Modeller
+	_direktor_id = ""
+	var en_kucuk := 1000000
+	for dm in yon:   # v10.1b: yalnız ilk Fable müdür (en küçük sıra) direktör masasını alır
+		if bool(dm.get("direktor", false)) and int(dm.get("sira", 999)) < en_kucuk:
+			en_kucuk = int(dm.get("sira", 999))
+			_direktor_id = String(dm.get("id", ""))
 	for i in yon.size():
 		var m: Dictionary = yon[i]
 		var ap: Vector3 = lay["ad"][i]
@@ -407,8 +433,11 @@ func _adalar(sirket: Color, yon: Array, lay: Dictionary) -> void:
 		rg.position = Vector3(0, 0, 0.25)
 		isl.add_child(rg)
 		_ada_hl[String(m.get("id", ""))] = isl
-		_masa_engeli(ap, Vector3(0, 0, -1.2), 1.32, "mudur")
-		_yonetici(isl, m)
+		var dir_mi := _direktor_id != "" and String(m.get("id", "")) == _direktor_id
+		_masa_engeli(ap, Vector3(0, 0, -1.2), 1.32 * (1.4 if dir_mi else 1.0), "mudur")
+		_yonetici(isl, m, dir_mi)
+		if dir_mi:
+			_direktor_hali(ap)
 		var masalar := 0
 		for w in m.get("workers", []):
 			if w.get("state", "") == "done":
@@ -421,13 +450,13 @@ func _adalar(sirket: Color, yon: Array, lay: Dictionary) -> void:
 			_masa_engeli(ap, s["p"], 1.04, "isci")
 			_isci(isl, m, w, s["p"])
 
-func _istasyon(par: Node3D, rol: String, tohum: int, poz: String, model: String, pos: Vector3, yaw: float) -> Dictionary:
+func _istasyon(par: Node3D, rol: String, tohum: int, poz: String, model: String, pos: Vector3, yaw: float, direktor := false) -> Dictionary:
 	var g := Modeller.grup(par, pos, yaw)
-	var masa := Modeller.masa_takimi(rol, 1.15 if rol == "mudur" else 0.9)
+	var masa: Node3D = Modeller.direktor_masasi(gece_modu) if direktor else Modeller.masa_takimi(rol, 1.15 if rol == "mudur" else 0.9)
 	g.add_child(masa)
 	if seviye == "yogun" or seviye == "haldir":
 		_kupalar(masa, 2 if seviye == "yogun" else 4)   # masada kupa birikir
-	if gece_modu:
+	if gece_modu and not direktor:
 		_lamba(masa)
 	var k := Modeller.kisi(rol, tohum, poz, model)
 	k.position = Vector3(0, 0, -0.36)
@@ -447,7 +476,7 @@ func _lamba(masa: Node3D) -> void:
 	Modeller.p(masa, "c", Vector3(0.012, 0.15, 0), Vector3(0.40, 0.395, 0.08), Color("2a2e38"))
 	Modeller.p(masa, "s", Vector3(0.055, 0, 0), Vector3(0.40, 0.5, 0.08), Color("ffd27a"), {"glow": 1.0})
 
-func _yonetici(isl: Node3D, m: Dictionary) -> void:
+func _yonetici(isl: Node3D, m: Dictionary, direktor := false) -> void:
 	var st: String = m.get("state", "idle")
 	var tohum := Modeller.tohum_of(str(m.get("ad", m.get("id", ""))))
 	var poz := "otur_yaz"
@@ -468,10 +497,121 @@ func _yonetici(isl: Node3D, m: Dictionary) -> void:
 		poz = "ayakta_izle"
 		durum = "bos"
 		balon = "…"
-	var s := _istasyon(isl, "mudur", tohum, poz, "", Vector3(0, 0, -1.2), 0.0)
+	var s := _istasyon(isl, "mudur", tohum, poz, String(m.get("model", "")), Vector3(0, 0, -1.2), 0.0, direktor)
 	var k: Node3D = s["k"]
-	_ist.append({"k": k, "masa": s["masa"], "durum": durum, "mid": String(m.get("id", "")), "mudur": true})
-	_kisiler.append({"node": k, "mid": String(m.get("id", "")), "wid": "", "balon": balon, "poz": "ayakta" if poz == "ayakta_izle" else "otur"})
+	var ke := {"node": k, "mid": String(m.get("id", "")), "wid": "", "balon": balon, "poz": "ayakta" if poz == "ayakta_izle" else "otur"}
+	_ist.append({"k": k, "masa": s["masa"], "durum": durum, "mid": String(m.get("id", "")), "mudur": true, "g": s["g"], "ke": ke, "direktor": direktor})
+	_kisiler.append(ke)
+
+## v10.1b: kapıdan (asansör) direktör masasına ince mor halı yolluk. Yol: kapı -> alt koridor (z fz/2-0,15) -> adanın orta koridoru -> masanın önü.
+## _dg_yol: kapıdan masaya yürüyüş noktaları (kok koordinatı); son iki nokta masanın yanından dolanıp koltuğa oturur.
+func _direktor_hali(ap: Vector3) -> void:
+	var xs := -_fx / 2.0 + 0.2
+	var zk := _fz / 2.0 - 0.15
+	var ix := ap.x
+	var masa_on := ap.z - 1.2 * 1.15 + 0.3 * 1.15 + 0.08   # masa ön kenarı (+ pay)
+	var hali_nok: Array = [Vector3(xs, 0, _fz * 0.3), Vector3(xs, 0, zk), Vector3(ix, 0, zk), Vector3(ix, 0, masa_on)]
+	var hl := Modeller.hali_yolu(hali_nok, 0.24, Color("7a4fd6"))
+	kok.add_child(hl)
+	var koltuk_z := ap.z + (-1.2 - 0.36) * 1.15
+	var yan := ix + (-1.0 if ix > 1.0 else 1.0) * (0.85 * 1.15 + 0.2)   # masanın yarı genişliği + pay; bara değil boş yana dolanır
+	_dg_yol = [hali_nok[0], hali_nok[1], hali_nok[2], hali_nok[3], Vector3(yan, 0, masa_on), Vector3(yan, 0, koltuk_z), Vector3(ix, 0, koltuk_z)]
+	_dg_yol = _yol_temizle(_dg_yol)
+
+## v10.1b: giriş anı. Bu müdür bu ofisin direktörüyse (ve ofis görünür/animasyon açıksa) kapıdan masasına ~2 sn yürür, sonra normal pozuna döner.
+## Dönüş: yürüyüş başladı mı. Direktör değilse / yürüyüş sürüyorsa / ofis ekranda değilse false.
+func direktor_giris(mid: String) -> bool:
+	if _direktor_id == "" or mid != _direktor_id or not _dg.is_empty() or not animasyon or sv == null or _dg_yol.size() < 2:
+		return false
+	var e: Dictionary = {}
+	for s in _ist:
+		if String(s.get("mid", "")) == mid and bool(s.get("mudur", false)):
+			e = s
+	if e.is_empty():
+		return false
+	var k: Node3D = e["k"]
+	var g: Node3D = e["g"]
+	var uzun := 0.0
+	for i in range(1, _dg_yol.size()):
+		uzun += (_dg_yol[i] as Vector3).distance_to(_dg_yol[i - 1])
+	var orj := {"pos": k.position, "rot": k.rotation, "scale": k.scale, "poz": String(k.get_meta("poz"))}
+	k.reparent(kok, true)
+	_ayakta(k)
+	k.position = _dg_yol[0]
+	k.rotation = Vector3.ZERO
+	_dg = {"k": k, "ke": e["ke"], "yol": _dg_yol.duplicate(), "i": 1, "t": 0.0, "sure": DG_SURE, "uzun": uzun, "orj": orj, "par": g, "adim_t": 0.0}
+	_dg_sayac += 1
+	_dg_durum = "yuruyor"
+	_kisi_rect(e["ke"])
+	kare_ciz()
+	return true
+
+## Yürüme dışında çalışmaz (yalnız _dg doluyken _process'ten çağrılır).
+func _dg_adim(delta: float) -> void:
+	var k: Node3D = _dg["k"]
+	if not is_instance_valid(k):
+		_dg.clear()
+		_dg_durum = "yok"
+		return
+	_dg["t"] = float(_dg["t"]) + delta
+	var hiz := float(_dg["uzun"]) / float(_dg["sure"])
+	var kalan := hiz * delta
+	var yol: Array = _dg["yol"]
+	var i: int = _dg["i"]
+	while kalan > 0.0 and i < yol.size():
+		var hedef: Vector3 = yol[i]
+		var d := hedef - k.position
+		d.y = 0.0
+		var l := d.length()
+		if l > 0.001:
+			k.rotation.y = atan2(d.x, d.z)
+		if l <= kalan:
+			k.position = hedef
+			kalan -= l
+			i += 1
+		else:
+			k.position += d.normalized() * kalan
+			kalan = 0.0
+	_dg["i"] = i
+	_yuru(k, int(float(_dg["t"]) * 9.0))
+	_kisi_rect(_dg["ke"])
+	if i >= yol.size():
+		_dg_bitir()
+	else:
+		kare_ciz()
+		if _ovr:
+			_ovr.queue_redraw()
+
+func _dg_bitir() -> void:
+	var o: Dictionary = _dg["orj"]
+	var k: Node3D = _dg["k"]
+	k.reparent(_dg["par"] as Node, false)
+	k.position = o["pos"]
+	k.rotation = o["rot"]
+	k.scale = o["scale"]
+	var p: Dictionary = k.get_meta("p")
+	for i in 2:
+		(p["sh"][i] as Node3D).rotation_degrees = Vector3.ZERO
+		(p["el"][i] as Node3D).rotation_degrees = Vector3.ZERO
+	Modeller._poz(k, String(o["poz"]))
+	k.set_meta("poz", String(o["poz"]))
+	_kisi_rect(_dg["ke"])
+	_dg.clear()
+	_dg_durum = "masada"
+	kare_ciz()
+	if _ovr:
+		_ovr.queue_redraw()
+
+## Test kancası: son giriş durumu.
+func direktor_giris_bilgi() -> Dictionary:
+	var kp := Vector3.ZERO
+	for s in _ist:
+		if bool(s.get("direktor", false)) and is_instance_valid(s["k"]):
+			kp = (s["k"] as Node3D).global_position
+	var kok_pos := kp
+	return {"direktor": _direktor_id, "durum": _dg_durum, "sayac": _dg_sayac, "yuruyor": not _dg.is_empty(),
+		"yol": _dg_yol.duplicate(), "kisi": kok_pos, "gecen": float(_dg.get("t", 0.0)), "masa_var": kok.find_child("DirektorMasasi", true, false) != null,
+		"hali_var": kok.find_child("DirektorHali", true, false) != null}
 
 func _isci(isl: Node3D, m: Dictionary, w: Dictionary, pos: Vector3) -> void:
 	var rol: String = Sprites.rol_of(w.get("type", ""))
@@ -618,6 +758,25 @@ func _balon(c: CanvasItem, tip: String, m: Vector2) -> void:
 		Yazi.kutu(c, Rect2(m - Vector2(13, 13), Vector2(26, 26)), Color("f4f6fa"), 7.0, Color(0.1, 0.1, 0.15, 0.9), 1.5)
 		c.draw_texture_rect(tex, Rect2(m - s * 0.5, s), false)
 
+## v10.1: direktörün başını örten işçi balonu için yer: önce sağ, sonra sol, sonra yukarı; kimsenin baş bölgesine binmeyen ilk aday.
+func _balon_yer(e: Dictionary, t: Vector2, dir_r: Rect2) -> Vector2:
+	var adaylar := [Vector2(dir_r.end.x + 14.0, t.y + 2.0), Vector2(dir_r.position.x - 14.0, t.y + 2.0), Vector2(t.x, dir_r.position.y - 16.0)]
+	if t.x < dir_r.get_center().x:
+		adaylar = [adaylar[1], adaylar[0], adaylar[2]]
+	for a in adaylar:
+		var br := Rect2(a - Vector2(13, 13), Vector2(26, 26))
+		var temiz := true
+		for o in _kisiler:
+			if o == e or not o.has("rect"):
+				continue
+			var r: Rect2 = o["rect"]
+			if br.intersects(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.7))):
+				temiz = false
+				break
+		if temiz:
+			return a
+	return adaylar[adaylar.size() - 1]
+
 func _ciz() -> void:
 	var c := _ovr
 	var f := floor_d
@@ -628,11 +787,25 @@ func _ciz() -> void:
 		var pts: PackedVector2Array = _ada_ekran[_hl_mid]
 		c.draw_colored_polygon(pts, Color(1.0, 0.97, 0.7, 0.16))
 		c.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color("ffe58a"), 2.0, true)
-	# balonlar
+	# balonlar (v10.1: işçi balonu direktörün başını örtüyorsa yana kayar)
+	var dir_tepe := Vector2(-9999, -9999)
+	var dir_r := Rect2()
+	for e in _kisiler:
+		if _direktor_id != "" and String(e["mid"]) == _direktor_id and String(e["wid"]) == "" and e.has("tepe"):
+			dir_tepe = e["tepe"]
+			if e.has("rect"):
+				dir_r = e["rect"]
+			dir_tepe_son = dir_tepe
+			dir_rect_son = dir_r
+	balon_kaydi.clear()
 	for e in _kisiler:
 		if String(e["balon"]) != "" and e.has("tepe"):
 			var t: Vector2 = e["tepe"]
-			_balon(c, String(e["balon"]), t + Vector2(0, -16))
+			var bm := t + Vector2(0, -16)
+			if String(e["wid"]) != "" and dir_r.size.x > 0.0 and Rect2(bm - Vector2(13, 13), Vector2(26, 26)).intersects(Rect2(dir_r.position, Vector2(dir_r.size.x, dir_r.size.y * 0.7))):
+				bm = _balon_yer(e, t, dir_r)   # işçinin başının yanına, direktörün ve başkalarının başının dışına
+			balon_kaydi.append({"wid": String(e["wid"]), "m": bm})
+			_balon(c, String(e["balon"]), bm)
 	# kişi hover konturu
 	if String(_hedef.get("tip", "")) == "kisi":
 		var r: Rect2 = _hedef["rect"]
@@ -730,6 +903,9 @@ func _liste_ciz() -> void:
 		var tx0 := r.position.x + 14.0
 		var mad := String(m.get("ad", ""))
 		if mad != "":
+			var dir_k := bool(m.get("direktor", false))
+			if dir_k:
+				mad = "★ " + mad   # v10.1b: direktörün adı "★ " ile (yalnız simge: çeviri yok)
 			var nw0 := Yazi.yaz(c, mad, Vector2(tx0, r.position.y + 31), 14, Color("ffd24a"), bg, 120.0)
 			tx0 += nw0 + 8.0
 		var ana := String(m.get("guncel_is", ""))
@@ -749,7 +925,10 @@ func _liste_ciz() -> void:
 		var bg_r := Yazi.baglam_rozeti(c, bgl, r.end.x - 12.0, y4, 11, bg, Color("e6ebfa"))
 		var sag4 := (bg_r.position.x - 10.0) if bg_r.size.x > 0.0 else (r.end.x - 12.0)
 		var sx := r.position.x + 14.0
-		sx += Yazi.yaz(c, sayi, Vector2(sx, y4), 11, Color("c9d2ea"), bg, maxf(sag4 - sx, 0.0)) + 10.0
+		if bool(m.get("direktor", false)):   # v10.1b: rol çipi "Studio Director" (mor zemin, altın yazı)
+			var rp := Yazi.plaka(c, Dil.t("Stüdyo Direktörü"), Vector2(sx, y4 - 1.0), 11, Modeller.DIREKTOR_ALTIN, Modeller.DIREKTOR_MOR_KOYU, Vector2(6, 0), 6.0, maxf(sag4 - sx, 0.0))
+			sx += rp.size.x + 8.0
+		sx += Yazi.yaz(c, sayi,Vector2(sx, y4), 11, Color("c9d2ea"), bg, maxf(sag4 - sx, 0.0)) + 10.0
 		if bool(m.get("arka_plan", false)) and sx < sag4 - 40.0:
 			Yazi.plaka(c, Yazi.arka_plan(), Vector2(sx, y4 - 1.0), 11, Color("dfe6ff"), Color("2e3a5e"), Vector2(6, 0), 6.0, sag4 - sx, Color("6f86c8"))
 	kay.ciz(c, org, Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.9))

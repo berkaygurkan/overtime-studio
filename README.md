@@ -32,6 +32,7 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 |---|---|
 | **Plaza** | An always-on-top isometric building. Closed façade by default, or a cut-away view to see every desk. Day and night, quiet to hectic. |
 | **Office** | Click a floor to step inside: managers, workers, speech bubbles with the tool they're using, a project-themed desk model. |
+| **Studio Director** | A session running on Claude Fable gets a corner office: a star on its floor, a lilac corner window, a big desk on a purple carpet, and a short entrance when it clocks in. <br><img src="docs/images/director.png" width="260" alt="The Studio Director at their desk"> |
 | **Details** | Click a manager: plan progress, Claude's last message, workers and their tasks, **Reply to Claude** and **Open session** buttons. |
 | **Three modes** | *Plaza* (the building), *Strip* (a slim two-line ticker at the top of the screen), *Notifications only* (just the cards and a soft sound). |
 | **Game & movie aware** | When a full-screen game or video is in front, Overtime switches itself to notifications only and never steals focus. |
@@ -120,6 +121,7 @@ The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`).
 
 **Overtime**, Claude Code oturumlarını küçük bir 8-bit ofis binası olarak gösterir: her proje bir kat, her oturum bir müdür, her subagent bir işçi.
 Claude seni beklerse kat kehribar yanar, köşede bir kart çıkar; karta tıklayınca o oturuma dönersin.
+Fable ile çalışan oturum **Stüdyo Direktörü** olur: katında ★, lila köşe penceresi, mor halılı büyük masası ve kısa bir giriş anı.
 Arayüz varsayılan olarak İngilizce, tepsi simgesinden ya da sağ tık menüsünden **Language / Dil → Türkçe** seçilebilir.
 Kurulum: [Releases](../../releases/latest) sayfasından zip'i indir, çıkar, `Overtime.exe`'yi aç. Salt okunurdur, internete bağlanmaz, token harcamaz.
 Geliştirici notları: [docs/DEVELOPER.md](docs/DEVELOPER.md) (İngilizce) · [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Türkçe).

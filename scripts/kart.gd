@@ -26,7 +26,16 @@ static func tur_acilabilir(tur: String) -> bool:
 
 ## Olaydan görüntü içeriği: {durum, sirket, ust, orta, alt, rol}
 ## 1. satır şirket (renkli) · 2. satır soru ya da özet · 3. satır "Geronimo bekliyor · 2 dk önce" / "Max işini bitirdi · 14 dk".
+## v10.1: direktör müdür olayında (e["direktor"]) başlık "Ada · Şirket" olur ve adın önüne ★ çizilir (kart kenar rengi DEĞİŞMEZ). "yildiz" alanı çizimde vektör yıldız demektir.
 static func icerik(e: Dictionary, simdi := -1.0) -> Dictionary:
+	var c := _icerik_taban(e, simdi)
+	if bool(e.get("direktor", false)) and String(c.get("rol", "")) == "mudur" and Kart.tur_acilabilir(String(e.get("tur", ""))):
+		var ad := String(e.get("ad", ""))
+		c["ust"] = "%s · %s" % [ad if ad != "" else Dil.t("Müdür"), String(c["ust"])]
+		c["yildiz"] = true
+	return c
+
+static func _icerik_taban(e: Dictionary, simdi := -1.0) -> Dictionary:
 	if simdi < 0.0 and e.has("simdi"):
 		simdi = float(e["simdi"])
 	if simdi < 0.0:
@@ -143,7 +152,11 @@ func _draw() -> void:
 	Yazi.ikon(self, String(dd["ikon"]), rc, 4.2, Yazi.yazi_rengi(renk), renk)
 	var x := 70.0
 	var mw := W - x - 36.0
-	Yazi.yaz(self, String(c["ust"]), Vector2(x, 8), 13, Yazi.sirket_yazi(String(c["sirket"])), zemin, mw)
+	var yil_w := 0.0
+	if bool(c.get("yildiz", false)):   # v10.1: direktör: adın önünde altın ★ (vektör)
+		Yazi.ikon(self, "yildiz", Vector2(x + 5.5, 8.0 + Yazi.yuk(13) * 0.5), 5.5, Color("f2c14e"), zemin)
+		yil_w = 15.0
+	Yazi.yaz(self, String(c["ust"]), Vector2(x + yil_w, 8), 13, Yazi.sirket_yazi(String(c["sirket"])), zemin, mw - yil_w)
 	Yazi.yaz(self, String(c["orta"]), Vector2(x, 27), 14, Color.WHITE, zemin, W - x - 14.0)
 	var alt_renk := renk if String(c["durum"]) in ["waiting", "stale"] else Color("c5cde0")
 	Yazi.yaz(self, String(c["alt"]), Vector2(x, 47), 12, alt_renk, zemin, W - x - 14.0)
