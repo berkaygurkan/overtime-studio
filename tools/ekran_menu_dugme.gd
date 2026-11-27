@@ -131,7 +131,7 @@ func _initialize() -> void:
 	Isimler.isle(d)
 	_kontrol("isim: Fluff Frenzy muduru Geronimo", _mud(d, "m1")["kisi_ad"] == "Geronimo")   # v10.2: kisi adi kisi_ad'da; ad rol birincil
 	_kontrol("isim: ikinci oturum yardimci 1", _mud(d, "m2")["kisi_ad"] == "Geronimo #%d" % int(_mud(d, "m2")["sira"]) and int(_mud(d, "m2")["sira"]) >= 2)
-	_kontrol("isim: MagicSell Morgan", _mud(d, "m3")["ad"] == "Morgan")
+	_kontrol("isim: MarketSuite Morgan", _mud(d, "m3")["ad"] == "Morgan")
 	_kontrol("isim: Ugrak Ugur Bey", _mud(d, "m4")["ad"] == "Ruby")
 	_kontrol("isim: asset-ustasi Poligon Pinar", _isci(d, "w1")["ad"] == "Iris")
 	_kontrol("isim: test-kosucu Kirici Kazim", _isci(d, "w2")["ad"] == "Otto")

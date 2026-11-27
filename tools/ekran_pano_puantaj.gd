@@ -172,17 +172,17 @@ func _sentetik_gunler() -> void:
 		g["sirket_dagilim"] = {
 			"Fluff Frenzy": {"ekip_sn": int(e * 0.46), "gorev": 22 + i * 4},
 			"Overtime Studio": {"ekip_sn": int(e * 0.27), "gorev": 11 + i},
-			"MagicSell": {"ekip_sn": int(e * 0.17), "gorev": 6 + i},
+			"MarketSuite": {"ekip_sn": int(e * 0.17), "gorev": 6 + i},
 			"Uğrak": {"ekip_sn": int(e * 0.10), "gorev": 2 + i},
 		}
 		g["calisan"] = {
 			"Max": _calisan("isci", int(e * 0.24), 14 + i, 220 + i * 17, {"Edit": 120 + i * 9, "Bash": 70, "Read": 30}, {"Fluff Frenzy": int(e * 0.14), "Overtime Studio": int(e * 0.10)}),
 			"Ada": _calisan("isci", int(e * 0.19), 8 + i, 160, {"Bash": 90, "Edit": 50, "Grep": 20}, {"Fluff Frenzy": int(e * 0.19)}),
 			"Iris": _calisan("isci", int(e * 0.12), 5 + i, 90, {"mcp__blender__execute_blender_code": 60, "Bash": 30}, {"Fluff Frenzy": int(e * 0.12)}),
-			"Otto": _calisan("isci", int(e * 0.10), 7, 75, {"Bash": 70, "Read": 5}, {"MagicSell": int(e * 0.10)}),
+			"Otto": _calisan("isci", int(e * 0.10), 7, 75, {"Bash": 70, "Read": 5}, {"MarketSuite": int(e * 0.10)}),
 			"Pip": _calisan("isci", int(e * 0.06), 11, 55, {"Grep": 30, "Read": 25}, {"Overtime Studio": int(e * 0.06)}),
 			"Geronimo": _calisan("mudur", int(e * 0.21), 0, 140, {"Bash": 60, "Edit": 50, "Read": 30}, {"Fluff Frenzy": int(e * 0.21)}, 14 + i, 17 + i),
-			"Morgan": _calisan("mudur", int(e * 0.08), 0, 40, {"Read": 25, "Edit": 15}, {"MagicSell": int(e * 0.08)}, 4, 6),
+			"Morgan": _calisan("mudur", int(e * 0.08), 0, 40, {"Read": 25, "Edit": 15}, {"MarketSuite": int(e * 0.08)}, 4, 6),
 		}
 		g["yogunluk_egri"] = _egri([[10.0, 3.0 + i * 0.2, 4.0], [44.0, 2.2, 5.0], [60.0, 1.8, 4.0], [82.0, 1.0, 5.0]])
 		g["rekor_eszaman"] = 3 + (i % 4)

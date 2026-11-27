@@ -348,7 +348,7 @@ func _init() -> void:
 		["andor_a", "C:\\\\Users\\\\pc\\\\atlas", "selam dostum turizm sitesi"],
 		["baska_b", "C:\\\\Users\\\\pc\\\\atlas", "baska-site örnek sayfaları ekle"],
 		["bilardo_c", "C:\\\\Users\\\\pc\\\\OneDrive\\\\Desktop\\\\game", "yahoo da bilardo gibi oyunlar vardı"],
-		["front_d", "C:\\\\Users\\\\pc\\\\magic\\\\magic-sell\\\\frontend", "usage sayfası"],
+		["front_d", "C:\\\\Users\\\\pc\\\\shop\\\\market-suite\\\\frontend", "usage sayfası"],
 		["scratch_e", "C:\\\\Users\\\\pc\\\\scratch-2026-11-18-e1b523", "rapor analizi"],
 	]
 	for o in oturumlar:
@@ -367,8 +367,8 @@ func _init() -> void:
 	var adlar_v: Array = sc.values()
 	adlar_v.sort()
 	if "res://ayarlar_kisisel.json" in AyarKaynak.dosyalar():
-		esit("puantaj v9b: şirketler (atlas klasörü -> Serbest Masa, baska-site içeriği -> Başka, ilk istek bilardo -> Chalk & Felt, frontend -> MagicSell)",
-			adlar_v, ["Başka", "Chalk & Felt", "Diğer", "MagicSell", "Serbest Masa"])
+		esit("puantaj v9b: şirketler (atlas klasörü -> Serbest Masa, baska-site içeriği -> Başka, ilk istek bilardo -> Chalk & Felt, frontend -> MarketSuite)",
+			adlar_v, ["Başka", "Chalk & Felt", "Diğer", "MarketSuite", "Serbest Masa"])
 	else:
 		print("  ATLANDI: puantaj v9b: şirketler (kişisel eşleme yok)")
 	# Okuyucu (katlar) ile Puantaj aynı şirketi vermeli; gizli klasör Puantaj'da "Diğer", katlarda yok

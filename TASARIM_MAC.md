@@ -88,5 +88,5 @@ Sonuçları şu biçimde geri yolla: `madde no · tamam/sorun · not` + ekran g�
 - Proje ayarı `rendering/textures/vram_compression/import_etc2_astc=true` (universal/arm64 için zorunlu; Windows exe'ye etkisi yok).
 - Komut: `$G --headless --path . --export-release "macOS" build/Overtime_mac_vX/Overtime.zip` → `Overtime.app.zip` olarak yeniden adlandır,
   yanına `build/BENIOKU_mac.txt` kopyala. Doğrula: `unzip -l` (7 dosya, `_CodeSignature/CodeResources`), `zipinfo` (MacOS/Overtime `-rwxr-xr-x`),
-  `grep -c -a magic-sell` pck = 0.
+  `grep -c -a market-suite` pck = 0.
 - Windows'tan yapılamayanlar: `.dmg`, Apple kimliğiyle imza (rcodesign + sertifika ile yapılabilir), notarization (Apple hesabı).

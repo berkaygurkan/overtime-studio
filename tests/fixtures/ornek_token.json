@@ -15,7 +15,7 @@
     "m4": {"y": {"opus": [100, 40000, 900000, 7000, 20]}, "i": {}, "teslim": 0}
   },
   "sirket": {
-    "tr": {"m6": "Fluff Frenzy", "m1": "Fluff Frenzy", "m2": "Fluff Frenzy", "m8": "Fluff Frenzy", "m9": "Fluff Frenzy", "m10": "Fluff Frenzy", "m11": "Fluff Frenzy", "m12": "Fluff Frenzy", "m13": "Fluff Frenzy", "m3": "MagicSell", "m4": "Uğrak"},
+    "tr": {"m6": "Fluff Frenzy", "m1": "Fluff Frenzy", "m2": "Fluff Frenzy", "m8": "Fluff Frenzy", "m9": "Fluff Frenzy", "m10": "Fluff Frenzy", "m11": "Fluff Frenzy", "m12": "Fluff Frenzy", "m13": "Fluff Frenzy", "m3": "MarketSuite", "m4": "Uğrak"},
     "en": {"m5": "Moonlight Games", "m1": "Space Cat", "m2": "Space Cat", "m8": "Space Cat", "m9": "Space Cat", "m10": "Space Cat", "m11": "Space Cat", "m12": "Space Cat", "m13": "Space Cat", "m3": "Coffee Shop", "m4": "Pixel Forge"}
   }
 }

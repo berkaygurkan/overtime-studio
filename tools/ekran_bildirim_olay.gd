@@ -49,7 +49,7 @@ func _ver(d: Dictionary) -> void:
 	_guncel = d
 	app.veri_ver(d)
 
-## Fikstür: m2 (Fluff Frenzy) waiting, m3 (MagicSell) waiting, m1 (Fluff Frenzy) boşta + bitmiş; ilk veri tabandır (olay üretmez).
+## Fikstür: m2 (Fluff Frenzy) waiting, m3 (MarketSuite) waiting, m1 (Fluff Frenzy) boşta + bitmiş; ilk veri tabandır (olay üretmez).
 func _veri_v8b() -> Dictionary:
 	var d := taban.duplicate(true)
 	for f in d["floors"]:

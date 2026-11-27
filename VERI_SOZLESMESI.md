@@ -81,10 +81,10 @@ Her ayar `res://ayarlar.json`'dadır (kesin adlar gelince yalnız bu dosya deği
 
 **Şirket ataması** (`Okuyucu.sirket_coz`; Puantaj aynı sinyalleri `sirket_icerik` ile kullanır, ilk eşleşen kazanır):
 1. `oturum_sirket` (oturum kimliği öneki)  2. başlık  3. son istek + güncel iş (Puantaj'da: son wrap_up sorusu + recap)  4. oturumdaki ilk insan isteği (ilk ~400 karakter)
-5. cwd yol parçaları sondan başa `kat_adlari`'nda (`.../magic-sell/frontend` -> MagicSell; anahtar "/" içerirse yol sonu eşleşmesi: `oyun/oyun` -> Makine)  6. klasörün son adı.
+5. cwd yol parçaları sondan başa `kat_adlari`'nda (`.../market-suite/frontend` -> MarketSuite; anahtar "/" içerirse yol sonu eşleşmesi: `oyun/oyun` -> Makine)  6. klasörün son adı.
 Anahtar kelimeler kelime başında eşleşir. Düz "başka/baska", "ofis", "randevu", "v7", "patch", "tess" anahtar DEĞİL (Türkçe sözcük / yanlış eşleşme). Kat adları:
 Başka (baska-site/account/sunum), Uğrak (uğrak, baska-randevu), Serbest Masa (atlas, gezirota; geçici ad), Ortak Ofis (eski Merkez; geçici ad; game-tester, Starlace),
-Chalk & Felt (bilardo/snooker; eski geçici ad Oyun Salonu), Overtime Studio, Fluff Frenzy, MagicSell, Makine.
+Chalk & Felt (bilardo/snooker; eski geçici ad Oyun Salonu), Overtime Studio, Fluff Frenzy, MarketSuite, Makine.
 
 **Gruplar ve katlama** (`gruplar {"Başka": ["Uğrak"]}`): alt proje son `katla_gun` (7) günde etkinlik göstermediyse (son GERÇEK mesaj zamanı) ayrı kat olarak dönmez:
 48 saat içindeki oturumları ana katın `managers`'ına taşınır (her birinde `alt_oda`), ana katın `alt_odalar`'ına {ad, oturum_sayisi, son_etkinlik} eklenir

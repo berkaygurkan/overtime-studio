@@ -30,7 +30,7 @@
   3. çalışma klasörü (cwd)
   4. "Yeni gelenler"
 - Anahtar kelimeler `ayarlar.json` → `sirketler`:
-  `{"Fluff Frenzy": ["fluff", "pelus", "pofi", "patch", "tess"], "MagicSell": ["magicsell", "magic-sell", "logo"], "Uğrak": ["uğrak", "ugrak", "randevu"], "Gezirota": ["gezirota", "turizm"]}`.
+  `{"Fluff Frenzy": ["fluff", "pelus", "pofi", "patch", "tess"], "MarketSuite": ["marketsuite", "market-suite", "logo"], "Uğrak": ["uğrak", "ugrak", "randevu"], "Gezirota": ["gezirota", "turizm"]}`.
   Başlıkta ve son isteklerde geçen kelimelere bakılır, klasör adı yalnız ipucu.
 - Eşleşmeyen oturum **lobideki "Yeni gelenler" bekleme koltuğuna** oturur. Kullanıcı kişiye sağ tıklar → "Şirkete taşı ▸ Fluff Frenzy / Yeni şirket kur…". Seçim kural olarak kaydedilir ve bir daha sorulmaz.
 - Bir oturumun başlattığı yan oturumlar (Claude uygulamasındaki iç içe ağaç) **aynı şirketin bir bölümü**: aynı katta, kendi küçük odasında.

@@ -142,7 +142,7 @@ func _initialize() -> void:
 	await _label3d_olc("plaza örnek")
 	# 6 kat
 	var fl: Array = []
-	var adlar := ["Fluff Frenzy", "MagicSell", "Uğrak", "Merkez", "atlas", "Çok Uzun Şirket Adı Burada"]
+	var adlar := ["Fluff Frenzy", "MarketSuite", "Uğrak", "Merkez", "atlas", "Çok Uzun Şirket Adı Burada"]
 	for i in 6:
 		fl.append({"key": "k%d" % i, "name": adlar[i], "path": "", "last_active": NOW, "lit": i % 2 == 0,
 			"managers": [{"id": "m%d" % i, "title": "t", "state": "working" if i % 2 == 0 else "idle", "last_active": NOW, "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "", "recap": "", "last_text": "", "workers": []}]})

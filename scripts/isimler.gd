@@ -10,7 +10,7 @@ extends RefCounted
 const ISCI_TIPLERI := ["kidemli", "uygulayici", "asset-ustasi", "test-kosucu", "tarayici"]
 const SIRA_OMUR := 7.0 * 86400.0
 const VARSAYILAN := {
-	"mudur": {"Fluff Frenzy": "Geronimo", "MagicSell": "Morgan", "Uğrak": "Ruby"},   # dil: yok
+	"mudur": {"Fluff Frenzy": "Geronimo", "MarketSuite": "Morgan", "Uğrak": "Ruby"},   # dil: yok
 	"havuz": ["Felix", "Juno", "Milo", "Vera"],
 	"isci": {
 		"kidemli": "Ada", "uygulayici": "Max", "asset-ustasi": "Iris",

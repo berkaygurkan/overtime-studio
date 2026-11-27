@@ -109,7 +109,7 @@ func _calistir() -> void:
 
 	# ---- S3: 8 kat + uzun ad
 	var fl: Array = []
-	var adlar := ["Fluff Frenzy", "MagicSell", "Uğrak", "Merkez", "atlas", "Çok Uzun Şirket Adı Burada Yazıyor Gerçekten", "Ofis", "Makine", "Yedinci", "Sekizinci"]
+	var adlar := ["Fluff Frenzy", "MarketSuite", "Uğrak", "Merkez", "atlas", "Çok Uzun Şirket Adı Burada Yazıyor Gerçekten", "Ofis", "Makine", "Yedinci", "Sekizinci"]
 	for i in 8:
 		fl.append(F("k%d" % i, adlar[i], [M("m%d" % i, "Oturum %d" % i, ["working", "waiting", "idle", "delegating"][i % 4], [W("w%d" % i, tip_l[i % 8], "working", "iş")])]))
 	ver({"now": NOW, "floors": fl})

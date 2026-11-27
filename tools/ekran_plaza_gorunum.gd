@@ -360,7 +360,7 @@ func _gorunum_testi(v: String) -> void:
 	var og: OlayGorsel = app.olay_gorsel
 	og.kayitlar.clear()
 	var key: String = pz.kat_key_of_mid("m3")
-	_kontrol("[%s] m3 (MagicSell) bir kata bağlı" % v, key != "")
+	_kontrol("[%s] m3 (MarketSuite) bir kata bağlı" % v, key != "")
 	var kat: Dictionary = {}
 	for k in pz._katlar:
 		if String(k["key"]) == key:
@@ -546,7 +546,7 @@ func _bolum_kapali_ozel() -> void:
 				ds += String(pd["d"])
 		durum[String(k["ad"])] = ds
 	_not("pencere durumları (kat -> durum harfleri; c çalışan b bekliyor l loş k karanlık)", durum)
-	_kontrol("kapalı: Fluff Frenzy (çalışan + bekleyen) hem sarı hem kehribar, MagicSell sarı, Uğrak karanlık", String(durum.get("Fluff Frenzy", "")).contains("c") and String(durum.get("Fluff Frenzy", "")).contains("b") and String(durum.get("MagicSell", "")).contains("c") and not String(durum.get("MagicSell", "")).contains("b") and String(durum.get("Uğrak", "")) == "k")
+	_kontrol("kapalı: Fluff Frenzy (çalışan + bekleyen) hem sarı hem kehribar, MarketSuite sarı, Uğrak karanlık", String(durum.get("Fluff Frenzy", "")).contains("c") and String(durum.get("Fluff Frenzy", "")).contains("b") and String(durum.get("MarketSuite", "")).contains("c") and not String(durum.get("MarketSuite", "")).contains("b") and String(durum.get("Uğrak", "")) == "k")
 	# piksel örnekleri (pencerenin sol-üst köşesine yakın: silüet/monitör yok)
 	var ornek_c := Color(0, 0, 0)
 	var ornek_b := Color(0, 0, 0)
@@ -651,7 +651,7 @@ func _bolum_geri_balon() -> void:
 	await _topla("pano geri", [app._ust])
 	_kontrol("pano: 'Geri' düğmesi çiziliyor (yazı kaydı)", _yazi_icerir("Geri"))
 	# düğmenin hemen sağındaki 6 px şerit (artık plaka olsaydı burada görünürdü) pano başlığının dışında kalmalı: ovr gizli = 2B plaka yok
-	_kontrol("pano: Geri çevresinde plaza plakası yazısı kaydı yok", not _yazi_icerir("Fluff") and not _yazi_icerir("MagicSell"))
+	_kontrol("pano: Geri çevresinde plaza plakası yazısı kaydı yok", not _yazi_icerir("Fluff") and not _yazi_icerir("MarketSuite"))
 	app.geri()
 	await _gecis_bekle()
 	_kontrol("pano kapanınca plaza yazı katmanı geri geldi", app.gorunum == "plaza" and app._plaza._ovr.visible)
@@ -660,7 +660,7 @@ func _bolum_geri_balon() -> void:
 	await _bekle(0.3)
 	_kontrol("kariyer (plazadan): plaza yazı katmanı gizli", app.gorunum == "kariyer" and not app._plaza._ovr.visible)
 	await _topla("kariyer geri", [app._ust])
-	_kontrol("kariyer: Geri çevresinde plaza plakası yazısı yok", not _yazi_icerir("Fluff") and not _yazi_icerir("MagicSell"))
+	_kontrol("kariyer: Geri çevresinde plaza plakası yazısı yok", not _yazi_icerir("Fluff") and not _yazi_icerir("MarketSuite"))
 	app.geri()
 	await _gecis_bekle()
 	_kontrol("kariyer kapanınca yazı katmanı geri geldi", app._plaza._ovr.visible)

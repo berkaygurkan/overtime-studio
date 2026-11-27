@@ -356,7 +356,7 @@ const SIRKET_PALET := [
 	Color("e2573f"), Color("3a8ae0"), Color("2aa57c"), Color("8656d2"),
 	Color("e6a620"), Color("e0509f"), Color("1fa7b8"), Color("5d6f8c"),
 ]
-const SIRKET_SABIT := {"Fluff Frenzy": 0, "Overtime Studio": 1, "MagicSell": 2, "Merkez": 3, "Uğrak": 4, "Makine": 5, "atlas": 6}   # dil: yok
+const SIRKET_SABIT := {"Fluff Frenzy": 0, "Overtime Studio": 1, "MarketSuite": 2, "Merkez": 3, "Uğrak": 4, "Makine": 5, "atlas": 6}   # dil: yok
 
 ## v9.6: kullanıcının "Ofisini düzenle"de seçtiği kat rengi (ayar "renkler" {şirket: palet sırası}); AyarKaynak.surum değişince yeniden okunur.
 static var _renk_elle: Dictionary = {}

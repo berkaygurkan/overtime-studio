@@ -3,11 +3,11 @@ extends SceneTree
 ## godot --headless --path . --script res://tools/sirket_tablo.gd
 ## Her ana oturum için: eski kat (v9a ayarlarıyla) -> yeni kat, hangi sinyalin tuttuğu; sonra bugünkü kat görünümü (48 saat + katlama) ve özet.
 
-const ESKI_KAT_ADLARI := {"pelus": "Fluff Frenzy", "magic-sell": "MagicSell", "ugrak": "Uğrak", "oyun": "Makine", "game": "Merkez", "ofis": "Overtime Studio"}
+const ESKI_KAT_ADLARI := {"pelus": "Fluff Frenzy", "market-suite": "MarketSuite", "ugrak": "Uğrak", "oyun": "Makine", "game": "Merkez", "ofis": "Overtime Studio"}
 const ESKI_SIRKETLER := {
 	"Overtime Studio": ["ofis", "8-bit", "plaza", "overtime"],
 	"Fluff Frenzy": ["fluff", "pelus", "patch", "tess", "v7"],
-	"MagicSell": ["magicsell", "magic-sell"],
+	"MarketSuite": ["marketsuite", "market-suite"],
 	"Uğrak": ["uğrak", "ugrak", "randevu"],
 }
 

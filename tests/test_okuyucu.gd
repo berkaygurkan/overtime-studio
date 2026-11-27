@@ -153,7 +153,7 @@ func _v9b_icerik_esleme() -> void:
 	esit_k("snooker başlık -> Chalk & Felt", c.call({"baslik": "Snooker masa profili", "proje": "C:/Users/pc/oyun/bilardo"}), "Chalk & Felt")
 	esit_k("ilk istek sinyali (bilardo doğduğu oturum)", c.call({"baslik": "Çevrimiçi masaüstü oyun fikri", "ilk_istek": "yahoo da tavla, bilardo gibi oyunlar vardı", "proje": "C:/Users/pc/OneDrive/Desktop/game"}), "Chalk & Felt")
 	esit_k("ilk istek: Overtime devir", c.call({"baslik": "Side", "ilk_istek": "[devir] Overtime (C:/Users/pc/oyun/ofis) Godot", "proje": "C:/Users/pc/OneDrive/Desktop/game"}), "Overtime Studio")
-	esit_k("başlık ilk istekten önce", c.call({"baslik": "MagicSell logo", "ilk_istek": "[devir] Overtime", "proje": "C:/x/game"}), "MagicSell")
+	esit_k("başlık ilk istekten önce", c.call({"baslik": "MarketSuite logo", "ilk_istek": "[devir] Overtime", "proje": "C:/x/game"}), "MarketSuite")
 	esit_k("ofis klasörü -> Overtime Studio", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/ofis"}), "Overtime Studio")
 	esit_k("düz 'ofis' sözcüğü Overtime DEĞİL", ok.sirket_icerik({"baslik": "ofis kirası sözleşmesi", "son_istek": "plaza otel"}), "")
 	# anahtar kelime temizliği: v7 / patch / tess artık Fluff Frenzy değil
@@ -166,7 +166,7 @@ func _v9b_icerik_esleme() -> void:
 				hata += 1
 				print("  X kısa/riskli anahtar kelime: ", sirket, " -> ", kw)
 	# cwd yol parçaları
-	esit_k("alt klasör (magic-sell/frontend) -> MagicSell", c.call({"baslik": "Usage görüntüleme", "proje": "C:/Users/pc/magic/magic-sell/frontend"}), "MagicSell")
+	esit_k("alt klasör (market-suite/frontend) -> MarketSuite", c.call({"baslik": "Usage görüntüleme", "proje": "C:/Users/pc/shop/market-suite/frontend"}), "MarketSuite")
 	esit_k("Makine (oyun/oyun)", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/oyun"}), "Makine")
 	esit_k("oyun kapsayıcısı başka klasörü Makine yapmaz", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/yenioyun"}), "yenioyun")
 	esit_k("transcript klasör adı (cwd yok)", ok._kat_adi("C--Users-pc-oyun-pelus"), "Fluff Frenzy")
@@ -206,7 +206,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 	ok.oturum_sirket = {}
 	esit_k("gruplar ayardan", ok.gruplar, {"Başka": ["Uğrak"]})
 	# testin kendi eşlemesi: kişisel ayar olsun olmasın aynı mantık denenir
-	ok.sirketler = {"Fluff Frenzy": ["fluff"], "Başka": ["baska-site"], "Uğrak": ["uğrak", "ugrak"], "MagicSell": ["magicsell", "magic-sell"]}
+	ok.sirketler = {"Fluff Frenzy": ["fluff"], "Başka": ["baska-site"], "Uğrak": ["uğrak", "ugrak"], "MarketSuite": ["marketsuite", "market-suite"]}
 	ok.gruplar = {"Başka": ["Uğrak"]}
 	esit("katla_gun varsayılan 7", ok.katla_gun, 7.0)
 	var simdi := 2000000000.0
@@ -218,7 +218,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 			l.append(_o("b1", "baska-site düzeni", "C:/x/baska-site", simdi - 5000.0, simdi - 5000.0))
 		l.append(_o("u1", "Uğrak panel", "C:/x/ugrak", ugrak_son, ugrak_mt))
 		l.append(_o("u2", "Uğrak rakipler", "C:/x/ugrak", ugrak_son - 1000.0, ugrak_mt))
-		l.append(_o("m1", "MagicSell logo", "C:/x/magic-sell", simdi - 9000.0, simdi - 9000.0))
+		l.append(_o("m1", "MarketSuite logo", "C:/x/market-suite", simdi - 9000.0, simdi - 9000.0))
 		return l
 	# 1) Uğrak etkin: ayrı kat, grup alanları, bitişik sıra (ana önce)
 	var katlar: Array = ok.katlari_kur(yeni.call(simdi - 60.0, simdi - 60.0), simdi)
@@ -231,7 +231,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 	esit("etkin: grup bitişik (Başka hemen altında Uğrak)", adlar.find("Uğrak") - adlar.find("Başka"), 1)
 	esit("etkin: grup en yeni üyenin yerinde (Uğrak 60 sn önce > Fluff Frenzy 100 sn)", adlar[0], "Başka")
 	esit("etkin: oturum sayısı", (_kat(katlar, "Uğrak")["managers"] as Array).size(), 2)
-	esit("etkin: grupsuz katta alt_odalar yok", _kat(katlar, "MagicSell").has("alt_odalar"), false)
+	esit("etkin: grupsuz katta alt_odalar yok", _kat(katlar, "MarketSuite").has("alt_odalar"), false)
 	# 2) 6 gün sessiz: hâlâ ayrı kat (48 saat dışı olsa da katla_gun penceresinde gösterilir)
 	katlar = ok.katlari_kur(yeni.call(simdi - 6.0 * gun, simdi - 6.0 * gun), simdi)
 	esit("6 gün: Uğrak hâlâ ayrı kat (mtime 48 saat dışı, katla_gun içi)", _adlar(katlar).has("Uğrak"), true)
@@ -286,7 +286,7 @@ func _v9b_ad_gecisi() -> void:
 	if FileAccess.file_exists(yol):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(yol))
 	var f0 := FileAccess.open(yol, FileAccess.WRITE)
-	f0.store_string(JSON.stringify({"isimler": {"mudur": {"Merkez": "Selin"}}, "havuz_atama": {"Merkez": "Vera", "MagicSell": "Juno"},
+	f0.store_string(JSON.stringify({"isimler": {"mudur": {"Merkez": "Selin"}}, "havuz_atama": {"Merkez": "Vera", "MarketSuite": "Juno"},
 		"mudur_sira": {"s1": 1, "s2": 2}, "mudur_sira_son": {"s1": 1000.0, "s2": 1000.0}, "bosverilen": {"x": 5.0}}))
 	f0.close()
 	Isimler.gecis_haritasi(yol, {"Merkez": "Ortak Ofis"})   # kişisel "yeniden_adlandir" yokken de çalışsın (idempotent)
@@ -294,7 +294,7 @@ func _v9b_ad_gecisi() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(yol))
 	esit("dosyada Merkez kalmadı (havuz_atama)", d["havuz_atama"].has("Merkez"), false)
 	esit("havuz_atama taşındı", d["havuz_atama"].get("Ortak Ofis", ""), "Vera")
-	esit("başka şirket atamasına dokunulmadı", d["havuz_atama"].get("MagicSell", ""), "Juno")
+	esit("başka şirket atamasına dokunulmadı", d["havuz_atama"].get("MarketSuite", ""), "Juno")
 	esit("kullanıcı müdür adı taşındı", [d["isimler"]["mudur"].has("Merkez"), d["isimler"]["mudur"].get("Ortak Ofis", "")], [false, "Selin"])
 	esit("mudur_sira korunur", d["mudur_sira"], {"s1": 1.0, "s2": 2.0})
 	esit("diğer alanlar korunur", d["bosverilen"], {"x": 5.0})
@@ -445,12 +445,12 @@ func _v7_testleri() -> void:
 	if FileAccess.file_exists(yol):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(yol))
 	var f0 := FileAccess.open(yol, FileAccess.WRITE)
-	f0.store_string(JSON.stringify({"isimler": {"isci": {"uygulayici": "Kodcu Kemal", "tarayici": "Pippo"}, "mudur": {"MagicSell": "Sihirbaz Selim"}}}))
+	f0.store_string(JSON.stringify({"isimler": {"isci": {"uygulayici": "Kodcu Kemal", "tarayici": "Pippo"}, "mudur": {"MarketSuite": "Sihirbaz Selim"}}}))
 	f0.close()
 	Isimler.yukle(yol)
 	esit("isim: eski varsayilan yeniye gecer", Isimler.isci_ad("uygulayici"), "Max")
 	esit("isim: elle degisen korunur", Isimler.isci_ad("tarayici"), "Pippo")
-	esit("isim: eski mudur varsayilani gecer", Isimler.mudur_temel("MagicSell"), "Morgan")
+	esit("isim: eski mudur varsayilani gecer", Isimler.mudur_temel("MarketSuite"), "Morgan")
 	esit("isim: roller", [Isimler.isci_ad("kidemli"), Isimler.isci_ad("asset-ustasi"), Isimler.isci_ad("test-kosucu"), Isimler.isci_ad("bilinmeyen")], ["Ada", "Iris", "Otto", "Sam"])
 	esit("rol etiketleri", [Sprites.unvan("kidemli"), Sprites.unvan("uygulayici"), Sprites.unvan("asset-ustasi"), Sprites.unvan("test-kosucu"), Sprites.unvan("tarayici"), Sprites.unvan("Explore")],
 		Dil.ta(["Kıdemli Mühendis", "Geliştirici", "Görsel Sanatçı", "Test Uzmanı", "Stajyer", "Araştırmacı"]))
@@ -931,8 +931,8 @@ x"), "Chalk & Felt")
 	esit("CLAUDE.md Overtime (eski adı Ofis)", ProjeKimlik.claude_md_adi("# Overtime (eski adı Ofis) — Claude"), "Overtime")
 	esit("CLAUDE.md kalıpsız başlık ad değil", ProjeKimlik.claude_md_adi("# Fluff Frenzy (Godot 4.7.2) — proje notları
 "), "")
-	esit("package displayName", ProjeKimlik.package_adi("{\"name\":\"magic-sell\",\"displayName\":\"MagicSell Pro\"}"), "MagicSell Pro")
-	esit("package yalnız name -> ad yok", ProjeKimlik.package_adi("{\"name\":\"magic-sell\"}"), "")
+	esit("package displayName", ProjeKimlik.package_adi("{\"name\":\"market-suite\",\"displayName\":\"MarketSuite Pro\"}"), "MarketSuite Pro")
+	esit("package yalnız name -> ad yok", ProjeKimlik.package_adi("{\"name\":\"market-suite\"}"), "")
 	esit("kural: farklı ad -> değiştir", ProjeKimlik.ad_uygun("Chalk & Felt", "Oyun Salonu"), true)
 	esit("kural: Overtime ⊂ Overtime Studio -> değişmez", ProjeKimlik.ad_uygun("Overtime", "Overtime Studio"), false)
 	esit("kural: büyük/küçük harf duyarsız içerme", ProjeKimlik.ad_uygun("FLUFF FRENZY", "Fluff Frenzy"), false)
@@ -1049,7 +1049,7 @@ func _v92_logo_ve_tema() -> void:
 	esit("logo alfa yalnız 0/1", yar, 0)
 	var rz := Logo.rozet("Chalk & Felt", Color("2a7f62"))
 	esit("rozet 32x32", [rz.get_width(), rz.get_height()], [32, 32])
-	esit("baş harfler", [Logo.bas_harfler("Chalk & Felt"), Logo.bas_harfler("Fluff Frenzy"), Logo.bas_harfler("MagicSell"), Logo.bas_harfler("Ortak Ofis"), Logo.bas_harfler("Serbest Masa Ek Ad")], ["C&F", "FF", "MS", "OO", "SME"])
+	esit("baş harfler", [Logo.bas_harfler("Chalk & Felt"), Logo.bas_harfler("Fluff Frenzy"), Logo.bas_harfler("MarketSuite"), Logo.bas_harfler("Ortak Ofis"), Logo.bas_harfler("Serbest Masa Ek Ad")], ["C&F", "FF", "MS", "OO", "SME"])
 	# tema tahmini
 	esit("tema: ayardaki varsayılan", MaketTema.sec("Chalk & Felt", ""), "bilardo")
 	esit("tema tahmin: oyun -> atari", MaketTema.tahmin("Zeta Oyun", "C:/x/zeta"), "atari")

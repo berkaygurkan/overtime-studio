@@ -142,15 +142,15 @@ func _ornek_testleri() -> void:
 			break
 	_kontrol("sıralama: etkin listede ilk bekleyen m2 (rütbe sırası içinde)", ilk_bek == "m2")
 
-	print("== ofis: MagicSell")
+	print("== ofis: MarketSuite")
 	app.geri()
 	await _bekle(0.8)
 	app.kat_ac(_kat_key_of("m3"))
 	await _bekle(0.8)
 	await _ciz_bekle()
-	await _kaydet("ofis_magicsell")
-	_kontrol("ofis MagicSell: '≈430k' (devir halkası)", _yazi_var("≈430k"))
-	_kontrol("ofis MagicSell: arka plan etiketi yok (m3 arka_plan değil)", not _yazi_var(Yazi.arka_plan()))
+	await _kaydet("ofis_marketsuite")
+	_kontrol("ofis MarketSuite: '≈430k' (devir halkası)", _yazi_var("≈430k"))
+	_kontrol("ofis MarketSuite: arka plan etiketi yok (m3 arka_plan değil)", not _yazi_var(Yazi.arka_plan()))
 
 	print("== detay m1 / m2 / m3")
 	app.geri()

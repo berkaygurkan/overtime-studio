@@ -376,7 +376,7 @@ static func _katla(c: String) -> String:
 	return {"Ğ": "G", "Ü": "U", "Ş": "S", "İ": "I", "Ö": "O", "Ç": "C", "ğ": "G", "ü": "U", "ş": "S", "ı": "I", "ö": "O", "ç": "C", "i": "I"}.get(c, c.to_upper())   # dil: yok
 
 
-## Baş harfler (en çok 3): her sözcüğün ilk harfi, "&" kalır; tek sözcük ve içinde büyük harf varsa o harfler (MagicSell -> MS).
+## Baş harfler (en çok 3): her sözcüğün ilk harfi, "&" kalır; tek sözcük ve içinde büyük harf varsa o harfler (MarketSuite -> MS).
 static func bas_harfler(ad: String) -> String:
 	var sonuc := ""
 	var sozcukler := ad.strip_edges().split(" ", false)
