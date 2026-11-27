@@ -212,7 +212,7 @@ func _ilk_istek(fyol: String) -> String:
 				continue
 			t = _s(ic[0].get("text", ""))
 		t = t.strip_edges()
-		if t == "" or t.begins_with("<") or t.begins_with("Caveat:") or t.begins_with("[Request interrupted") or _gorev_mi(r.get("origin", msg.get("origin")), t):
+		if t == "" or t.begins_with("<") or t.begins_with("Caveat:") or t.begins_with("[Request interrupted") or _gorev_mi(r.get("origin", msg.get("origin", r.get("turnOrigin"))), t):
 			continue
 		sonuc = _kisalt(Yazi.duz(t.substr(0, 600)), 400)
 		break
@@ -707,7 +707,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 			o["son_tur_wrapup"] = false
 			o["son_tur_soru"] = ""
 			o["son_tur_metin"] = ""
-			if _gorev_mi(r.get("origin", msg.get("origin")), metin_u):
+			if _gorev_mi(r.get("origin", msg.get("origin", r.get("turnOrigin"))), metin_u):
 				o["son_tur_kaynak"] = "gorev"   # işçi bildirimi / alt ajan teslimi: insan isteği değil, ara tur
 				continue
 			o["son_tur_kaynak"] = "insan"
@@ -769,7 +769,8 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 	o["tur_bitti"] = son_bitis >= 0.0 and son_bitis >= son_baslangic
 	# wrap_up HİÇ kullanmayan oturum: tur "?" ile biten asistan metniyle kapandıysa o soru "bekliyor" sayılır (v7.1)
 	# v9.6: wrap_up kullanan oturumda da İNSAN isteğine wrap_up'sız (düz metin) cevapla kapanan turda soru metni aranır (bildirim açığı)
-	if o["tur_bitti"] and (not o["wrapup_hic"] or (_s(o["son_tur_kaynak"]) == "insan" and not o["son_tur_wrapup"])):
+	# v10.5.1: olay tetikli (görev/peer/alt oturum) wrap_up'sız tur da soru metni taşır (Olaylar: 3 dk sessizlikten sonra bekliyor/bitti)
+	if o["tur_bitti"] and (not o["wrapup_hic"] or not o["son_tur_wrapup"]):
 		o["son_tur_metin_soru"] = metin_sorusu(_s(o["son_tur_metin"]))
 	o["ask_bekliyor"] = _s(o.get("ask_id", "")) != "" and acik.has(_s(o["ask_id"]))
 	if o["ask_bekliyor"]:
@@ -1394,12 +1395,13 @@ static func iso_sn(s: String) -> float:
 
 
 ## Metin "?" ile bitiyorsa son soru cümlesini döndürür (markdown temizlenmiş, ≤160), yoksa "".
+## v10.5.1: "?" yoksa SON cümlede dar bir örtük soru kalıbı aranır (ORTUK_SORU; "istersen … söyle", "onaylarsan", "let me know" …).
 static func metin_sorusu(t: String) -> String:
 	t = t.strip_edges()
 	while t.ends_with("*") or t.ends_with("`") or t.ends_with("_"):
 		t = t.substr(0, t.length() - 1).strip_edges()
 	if not t.ends_with("?"):
-		return ""
+		return ortuk_soru(t)
 	var satirlar := t.split("
 ", false)
 	var son := Yazi.duz(String(satirlar[satirlar.size() - 1]))
@@ -1410,6 +1412,39 @@ static func metin_sorusu(t: String) -> String:
 			bas = maxi(bas, i + 2)
 	son = son.substr(bas).strip_edges()
 	return _kisalt(son, 160)
+
+
+## v10.5.1: "?" ile bitmeyen metnin son cümlesi kullanıcıdan karar/cevap istiyorsa o cümle, yoksa "".
+## Dar liste: yalnız ikinci tekil şahsa yönelen koşul/istek kalıpları; "istersen" tek başına değil, aynı cümlede bir istek fiiliyle.
+const ORTUK_SORU := ["ister misin", "ister misiniz", "onaylarsan", "onaylarsanız", "onay verirsen", "onay verirseniz", "hangisini istersin", "hangisini seçersin",
+	"let me know if", "let me know which", "let me know whether", "should i go ahead", "want me to", "would you like me to", "if you'd like, i can", "if you want, i can", "your call"]
+const ORTUK_ISTERSEN := ["istersen", "istersek", "isterseniz", "dilersen", "dilerseniz", "uygunsa", "uygun görürsen"]
+const ORTUK_ISTEK := ["söyle", "yaz", "de", "ekleyeyim", "yapayım", "başlayayım", "geçeyim", "açayım", "göndereyim", "yayınlayayım", "düzelteyim", "haber ver", "bildir"]
+static func ortuk_soru(t: String) -> String:
+	var satirlar := t.strip_edges().split("
+", false)
+	if satirlar.is_empty():
+		return ""
+	var son := Yazi.duz(String(satirlar[satirlar.size() - 1])).strip_edges()
+	var bas := 0
+	for ayrac in [". ", "! ", "? "]:
+		var i := son.rfind(ayrac, son.length() - 2)
+		if i >= 0:
+			bas = maxi(bas, i + 2)
+	var cumle := son.substr(bas).strip_edges()
+	var k := " " + cumle.replace("İ", "i").to_lower() + " "
+	for kalip in ORTUK_SORU:
+		if k.find(String(kalip)) >= 0:
+			return _kisalt(cumle, 160)
+	var kk := k   # istek fiili tam sözcük olmalı ("yazdım" sayılmaz)
+	for nokta in [".", ",", ";", ":", "!", "(", ")", "\"", "'"]:
+		kk = kk.replace(nokta, " ")
+	for a in ORTUK_ISTERSEN:
+		if k.find(" " + String(a)) >= 0:
+			for f in ORTUK_ISTEK:
+				if kk.find(" " + String(f) + " ") >= 0:
+					return _kisalt(cumle, 160)
+	return ""
 
 
 static func _kisalt(s: String, n: int) -> String:
@@ -1471,7 +1506,13 @@ static func surum_bul(metinler: Array, baslik: String) -> String:
 
 
 ## Turu insan değil görev/işçi başlattıysa true: origin.kind task-notification ya da peer (alt ajan teslimi) ya da metin <task-notification> ile başlıyor.
+## v10.5.1: origin yoksa satırın turnOrigin dizesi gelir ("host_synthetic" = "başlattığın oturum tur bitirdi" olayı, "task_notification", "peer").
 static func _gorev_mi(origin, metin: String) -> bool:
+	if origin is String:
+		if origin == "host_synthetic" or origin == "task_notification" or origin == "peer":
+			return true
+		if origin == "human":
+			return false
 	if origin is Dictionary:
 		var k := _s(origin.get("kind", ""))
 		if k == "task-notification" or k == "peer":
@@ -1480,7 +1521,10 @@ static func _gorev_mi(origin, metin: String) -> bool:
 			return false
 	var m := _hatirlatma_at(metin)
 	# v10.4.1: alt ajan teslimi / oturumlar arası mesaj bazen origin'siz ve başında <system-reminder> bloklarıyla gelir (gerçek veri)
-	return m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message") 		or m.begins_with("<agent-message") or m.begins_with("<cross-session-message")
+	if m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message") 		or m.begins_with("<agent-message") or m.begins_with("<cross-session-message"):
+		return true
+	# v10.5.1: yalnız hatırlatma bloklarından oluşan "The session … you started (local_…) finished a turn" olayı (turnOrigin'siz eski sürüm)
+	return m == "" and metin.find(" you started (local_") >= 0
 
 
 ## v10.4.1: metnin başındaki <system-reminder>…</system-reminder> bloklarını atar (en çok 8 blok).

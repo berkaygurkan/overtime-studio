@@ -3,7 +3,7 @@ class_name Tanilama
 ## ASLA girmez; yalnız sayılar, sürümler ve ayar ANAHTAR adları (+ öğe sayısı). Metin teknik terim olduğu için çevrilmez (hata raporuna eklenir).
 ## Kullanım: Tanilama.metin(veri, {"surum", "mod", "plaza_gorunum"}) -> String. Pano yazımı uygulama.gd tarafında (OFIS_TEST'te yok).
 
-const UYGULAMA_SURUMU := "v10.5"
+const UYGULAMA_SURUMU := "v10.5.1"
 
 
 ## veri: Okuyucu.tara() çıktısı (ya da örnek model). durum: uygulamanın kendi alanları (boş olabilir).

@@ -32,9 +32,10 @@
           "surum": "v78",              # son istek/plan/geçerli recap'teki en büyük vNN; yoksa başlıktaki; yoksa ""
           "last_tool": "Bash",         # müdürün son aracı
           "tur_bitti": true,           # son tur end_turn ile bitti
-          "son_tur_kaynak": "insan",   # insan | gorev (task-notification / alt ajan teslimi ara turu)
+          "son_tur_kaynak": "insan",   # insan | gorev (task-notification / peer / alt ajan teslimi / v10.5.1: turnOrigin "host_synthetic" = "başlattığın oturum tur bitirdi" olayı)
           "son_tur_wrapup": false,     # son turda wrap_up çağrıldı mı
           "son_tur_soru": "",          # son turun wrap_up ask'i
+          "son_tur_metin_soru": "",    # wrap_up'sız biten turun son cümlesi soruysa ("?" ya da v10.5.1 örtük kalıp: "istersen … söyle", "let me know if" …), yoksa ""
           "bekleyen_arac": false,      # sonucu gelmemiş tool_use var (uzun komut) → state working; 3 saatten eskiyse false
           "bekleyen_arac_ad": "", "bekleyen_arac_ts": 0.0,
           "ad": "Geronimo #2", "rol": "Müdür (2. masa)", "sira": 2,   # Isimler.isle ekler

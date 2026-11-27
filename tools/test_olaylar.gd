@@ -40,6 +40,87 @@ func _yeni(dogrulama := 20.0) -> Olaylar:
 	o.dogrulama_sn = dogrulama
 	return o
 
+## v10.5.1: fikstürden (tests/fixtures/olay_turu) okuyucu özeti -> müdür sözlüğü (okuyucunun bildirimle ilgili alanları)
+func _fikstur(ad: String, ek := {}) -> Dictionary:
+	var satirlar := FileAccess.get_file_as_string("res://tests/fixtures/olay_turu/" + ad).split("
+", false)
+	var o := Okuyucu._oturum_ozeti(satirlar)
+	var m := {"id": ad, "title": ad, "state": "idle", "last_active": float(o["son_ts"]), "workers": [], "plan_done": 0, "plan_total": 0,
+		"tur_bitti": o["tur_bitti"], "son_tur_kaynak": o["son_tur_kaynak"], "son_tur_wrapup": o["son_tur_wrapup"], "son_tur_soru": o["son_tur_soru"],
+		"son_tur_metin_soru": o["son_tur_metin_soru"], "wrapup_kullanir": o["wrapup_hic"], "soru": "", "recap": "",
+		"bekleyen_arac": bool(o["bekleyen_arac"]) or bool(o["bekleyen_arka"]), "guncel_is": "x", "son_mesaj": o["son_tur_metin"]}
+	m.merge(ek, true)
+	return m
+
+func _v1051() -> void:
+	# ---- (j) v10.5.1: olay tetikli (görev/peer/alt oturum) wrap_up'sız tur 3 dk durunca bildirilir
+	var g := _m("idle", {"son_tur_kaynak": "gorev", "last_active": 100.0})
+	esit("(j) görev turu düz metin, 2 dk sessiz -> yok", Olaylar.bildirim_turu(g, 220.0), "")
+	esit("(j) görev turu düz metin, 3 dk sessiz -> bitti", Olaylar.bildirim_turu(g, 280.0), "bitti")
+	esit("(j) görev turu, 31 dk sessiz (eski tur) -> yok", Olaylar.bildirim_turu(g, 100.0 + 1860.0), "")
+	esit("(j) simdi verilmezse eski kural (yok)", Olaylar.bildirim_turu(g), "")
+	esit("(j) görev turu örtük soru -> bekliyor", Olaylar.bildirim_turu(_m("idle", {"son_tur_kaynak": "gorev", "last_active": 100.0, "son_tur_metin_soru": "istersen söyle"}), 300.0), "bekliyor")
+	esit("(j) bekleyen araç/arka plan işi -> yok", Olaylar.bildirim_turu(_m("working", {"tur_bitti": true, "son_tur_kaynak": "gorev", "last_active": 100.0, "bekleyen_arac": true}), 400.0), "")
+	esit("(j) çalışan işçi -> yok", Olaylar.bildirim_turu(_m("delegating", {"son_tur_kaynak": "gorev", "last_active": 100.0, "workers": [_w("working")]}), 400.0), "")
+	esit("(j) torun_etkin -> bitti yok", Olaylar.bildirim_turu(_m("idle", {"son_tur_kaynak": "gorev", "last_active": 100.0, "torun_etkin": true}), 400.0), "")
+	esit("(j) torun_etkin ama soru -> bekliyor", Olaylar.bildirim_turu(_m("idle", {"son_tur_kaynak": "gorev", "last_active": 100.0, "torun_etkin": true, "son_tur_metin_soru": "Ekleyeyim mi?"}), 400.0), "bekliyor")
+	esit("(j) tur bitmedi -> yok", Olaylar.bildirim_turu(_m("working", {"son_tur_kaynak": "gorev", "last_active": 100.0}), 400.0), "")
+	esit("(j) eski sözlük (son_tur_wrapup yok) -> yok", Olaylar.bildirim_turu({"state": "idle", "tur_bitti": true, "workers": [], "son_tur_kaynak": "gorev", "last_active": 100.0}, 400.0), "")
+	# karsilastir: 3 dk sınırını geçince bir kez, 20 sn doğrulamayla
+	var o := _yeni()
+	var v := _v(_m("working", {"last_active": 850.0}))
+	o.karsilastir(v, 0)
+	var gt := _m("idle", {"son_tur_kaynak": "gorev", "last_active": 900.0, "son_mesaj": "O süreçler benim değil."})
+	var vg := _v(gt)
+	esit("(j) karsilastir: 100 sn sessiz -> olay yok", o.karsilastir(vg, 1000).size(), 0)
+	vg["now"] = 1085.0
+	o.karsilastir(vg, 90000)
+	vg["now"] = 1110.0
+	var l := o.karsilastir(vg, 111000)
+	esit("(j) karsilastir: 3 dk + 20 sn -> bitti", _turler(l), ["bitti"])
+	esit("(j) metin: düz cevap", l[0]["metin"] if l.size() > 0 else "", Dil.t("Cevap verdi: %s") % "O süreçler benim değil")
+	vg["now"] = 1300.0
+	esit("(j) tekrar yok", o.karsilastir(vg, 300000).size(), 0)
+	# açılışta zaten 3 dk'yı geçmiş olay turu: olay yok
+	o = _yeni(0.0)
+	esit("(j) açılışta eski olay turu: olay yok", o.karsilastir(vg, 0).size() + o.karsilastir(vg, 5000).size(), 0)
+	# ---- (k) gerçek iki an (anonim fikstür)
+	var a := _fikstur("gorev_duz_bitti.jsonl")
+	var t0 := float(a["last_active"])
+	esit("(k) FF-A: görev turu sayıldı", a["son_tur_kaynak"], "gorev")
+	esit("(k) FF-A: arka plan işi kapandı", a["bekleyen_arac"], false)
+	esit("(k) FF-A: 1 dk -> yok", Olaylar.bildirim_turu(a, t0 + 60.0), "")
+	esit("(k) FF-A: 3 dk -> bitti", Olaylar.bildirim_turu(a, t0 + 200.0), "bitti")
+	var a2 := _fikstur("gorev_duz_arka.jsonl")
+	esit("(k) FF-A': arka planda test koşarken durdu -> bekleyen iş", a2["bekleyen_arac"], true)
+	esit("(k) FF-A': 5 dk -> yok (iş sürüyor)", Olaylar.bildirim_turu(a2, float(a2["last_active"]) + 300.0), "")
+	var b := _fikstur("olay_ortuk_soru.jsonl", {"torun_etkin": true})
+	esit("(k) FF-B: 'oturum tur bitirdi' olayı (host_synthetic) görev turu", b["son_tur_kaynak"], "gorev")
+	esit("(k) FF-B: örtük soru bulundu", b["son_tur_metin_soru"], "C projesinin CLAUDE.md'sine de \"konsol exe yasak\" satırını eklemek gerekiyor; istersen o oturumda söyle, ya da ben ekleyeyim.")
+	esit("(k) FF-B: alt oturum çalışsa da 3 dk -> bekliyor", Olaylar.bildirim_turu(b, float(b["last_active"]) + 200.0), "bekliyor")
+	var olay_m := "<system-reminder>
+The session \"X\" you started (local_1111) finished a turn.
+</system-reminder>
+<system-reminder>
+Linked sessions now
+</system-reminder>"
+	esit("(k) turnOrigin'siz eski kayıt: yalnız hatırlatmadan oluşan oturum olayı = görev", Okuyucu._gorev_mi(null, olay_m), true)
+	esit("(k) turnOrigin host_synthetic = görev", Okuyucu._gorev_mi("host_synthetic", "x"), true)
+	esit("(k) turnOrigin human = insan", Okuyucu._gorev_mi("human", "<task-notification>alıntı"), false)
+	esit("(k) yalnız 'Linked sessions' hatırlatması (insan metni yok, olay yok) = insan", Okuyucu._gorev_mi(null, "<system-reminder>Linked sessions now</system-reminder>"), false)
+	# ---- (l) örtük soru (TR + EN) ve yanlış pozitifler
+	for t in ["İstersen o oturumda söyle, ya da ben ekleyeyim.", "Yayına geçmemi ister misin.", "Onaylarsan exe'yi derleyip yayınlarım.",
+			"Uygunsa yarın sabah başlayayım.", "Let me know if you want the release notes too.", "I can also add the test; your call.",
+			"Testler geçti.
+
+If you'd like, I can push it now.", "Want me to merge the branch."]:
+		esit("(l) örtük soru: " + t.substr(0, 30), Okuyucu.metin_sorusu(t) != "", true)
+	for t in ["Testler geçti; istersen sonra bakarız diye düşündüm ama gerek kalmadı.", "Kullanıcı isterse ayardan kapatabilir.", "O süreçler benim süreçlerim değil.",
+			"Yazdım ve kaydettim.", "Raporu yazdım, sonra derledim.", "The user can let it run overnight.", "Done: tests pass, build is in build/v2.",
+			"İstersen yerine 'istenirse' yazdım.", "Bunu söyle(me)k kolay değil, ama bitti."]:
+		esit("(l) soru değil: " + t.substr(0, 30), Okuyucu.metin_sorusu(t), "")
+	esit("(l) yalnız SON cümleye bakılır", Okuyucu.metin_sorusu("İstersen söyle diye sormuştun. Ekledim ve derledim."), "")
+
 func _init() -> void:
 	var ms := 1000   # sahte saat (msec)
 	# ---- bildirim_turu (saf kural)
@@ -106,7 +187,7 @@ Evet, yayınla"), false)
 	esit("(a) işçi açıp tur bitti: yok", o.karsilastir(_v(ara, [_w("working")]), ms + 1000).size(), 0)
 	esit("(a) 30 sn sonra da yok", o.karsilastir(_v(ara, [_w("working")]), ms + 31000).size(), 0)
 	# ---- (b) task-notification turu wrap_up'sız biter -> yok
-	var gorev := _m("idle", {"last_active": 140.0, "son_tur_kaynak": "gorev", "son_tur_wrapup": false, "plan_done": 2, "plan_total": 2})
+	var gorev := _m("idle", {"last_active": 900.0, "son_tur_kaynak": "gorev", "son_tur_wrapup": false, "plan_done": 2, "plan_total": 2})   # v10.5.1: 100 sn önce (< 3 dk)
 	o.karsilastir(_v(gorev, [_w("done")]), ms + 40000)
 	esit("(b) görev ara turu wrap_up'sız: yok", o.karsilastir(_v(gorev, [_w("done")]), ms + 70000).size(), 0)
 	# görev turu wrap_up + ask ile biterse bekliyor
@@ -181,6 +262,7 @@ Evet, yayınla"), false)
 	l = o.karsilastir(_v(_m("waiting", duz)), ms + 22000)
 	esit("(h) 20 sn sonra bekliyor", _turler(l), ["bekliyor"])
 	esit("(h) metin", l[0]["metin"] if l.size() > 0 else "", Dil.t("Seni bekliyor: %s") % "Hangisini seçeyim?")
+	_v1051()
 	# ---- okuyucu: metin_sorusu ve surum
 	esit("metin_sorusu: son cümle", Okuyucu.metin_sorusu("Bitti. Testler geçti.
 
