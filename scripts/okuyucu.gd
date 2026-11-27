@@ -1476,8 +1476,24 @@ static func _gorev_mi(origin, metin: String) -> bool:
 		var k := _s(origin.get("kind", ""))
 		if k == "task-notification" or k == "peer":
 			return true
+		if k == "human":
+			return false
+	var m := _hatirlatma_at(metin)
+	# v10.4.1: alt ajan teslimi / oturumlar arası mesaj bazen origin'siz ve başında <system-reminder> bloklarıyla gelir (gerçek veri)
+	return m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message") 		or m.begins_with("<agent-message") or m.begins_with("<cross-session-message")
+
+
+## v10.4.1: metnin başındaki <system-reminder>…</system-reminder> bloklarını atar (en çok 8 blok).
+static func _hatirlatma_at(metin: String) -> String:
 	var m := metin.strip_edges()
-	return m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message")
+	for _i in 8:
+		if not m.begins_with("<system-reminder"):
+			break
+		var son := m.find("</system-reminder>")
+		if son < 0:
+			break
+		m = m.substr(son + "</system-reminder>".length()).strip_edges()
+	return m
 
 
 # ---------------------------------------------------------------- v9.2 A1: otomatik proje adı

@@ -57,6 +57,29 @@ func _init() -> void:
 	esit("(g) plan 1/8, wrap_up'sız + işçi çalışıyor -> yok", Olaylar.bildirim_turu(_m("delegating", {"plan_done": 1, "plan_total": 8, "workers": [_w("working")]})), "")
 	esit("(f) son tool_use sonuçsuz (bekleyen_arac, tur bitmedi) -> yok", Olaylar.bildirim_turu(_m("working", {"tur_bitti": false, "bekleyen_arac": true})), "")
 	esit("boşver'li -> yok", Olaylar.bildirim_turu(_m("idle", {"son_tur_wrapup": true, "bosverildi": true})), "")
+	# ---- v10.4.1 yanlış "bitti": başlattığı oturum hâlâ çalışıyor / aynı metin / origin'siz teslim turu
+	esit("v10.4.1: wrap_up bitti ama alt oturum çalışıyor (torun_etkin) -> yok", Olaylar.bildirim_turu(_m("idle", {"son_tur_wrapup": true, "torun_etkin": true})), "")
+	esit("v10.4.1: düz metin insan turu + alt oturum çalışıyor -> yok", Olaylar.bildirim_turu(_m("idle", {"torun_etkin": true})), "")
+	esit("v10.4.1: alt oturum çalışıyor ama soru var -> bekliyor", Olaylar.bildirim_turu(_m("waiting", {"son_tur_wrapup": true, "son_tur_soru": "Devam?", "torun_etkin": true})), "bekliyor")
+	esit("v10.4.1: origin'siz, <system-reminder> önekli alt ajan teslimi = görev turu", Okuyucu._gorev_mi(null, "<system-reminder>
+x
+</system-reminder>
+Another Claude session sent a message:
+<agent-message from=\"a1\">"), true)
+	esit("v10.4.1: iki hatırlatma + task-notification = görev turu", Okuyucu._gorev_mi(null, "<system-reminder>a</system-reminder> <system-reminder>b</system-reminder>
+<task-notification><task-id>b1</task-id>"), true)
+	esit("v10.4.1: hatırlatma + gerçek insan metni = insan", Okuyucu._gorev_mi(null, "<system-reminder>Linked sessions</system-reminder>
+Evet, yayınla"), false)
+	esit("v10.4.1: origin human her zaman insan", Okuyucu._gorev_mi({"kind": "human"}, "<task-notification>alıntı"), false)
+	var od := _yeni(0.0)
+	od.karsilastir(_v(_m("working", {"last_active": 100.0})), 0)
+	var b1 := _m("idle", {"son_tur_wrapup": true, "recap": "Testler arkada koşuyor.", "last_active": 200.0})
+	esit("v10.4.1: ilk bitti bildirilir", _turler(od.karsilastir(_v(b1), 1000)), ["bitti"])
+	od.karsilastir(_v(_m("working", {"last_active": 250.0})), 2000)
+	var b2 := _m("idle", {"son_tur_wrapup": true, "recap": "Testler arkada koşuyor.", "last_active": 300.0})
+	esit("v10.4.1: aynı metinle ikinci bitti bildirilmez", od.karsilastir(_v(b2), 3000).size(), 0)
+	var b3 := _m("idle", {"son_tur_wrapup": true, "recap": "Testler bitti, 0 hata.", "last_active": 400.0})
+	esit("v10.4.1: yeni metinli bitti bildirilir", _turler(od.karsilastir(_v(b3), 4000)), ["bitti"])
 	# ---- (c) son işçi biter, müdür wrap_up + ask ile biter -> "bekliyor" (20 sn doğrulamadan sonra)
 	var o := _yeni()
 	esit("açılışta olay yok", o.karsilastir(_v(_m("working")), ms).size(), 0)

@@ -4,6 +4,8 @@ extends RefCounted
 ##  müdür "bekliyor": tur bitti + SON turda wrap_up ask (soru) var + çalışan işçi YOK
 ##  müdür "bitti":    tur bitti + SON tur wrap_up ile kapandı + çalışan işçi YOK + plan varsa tamamı completed + soru yok
 ##  Son tur bir görev bildirimiyle (task-notification / alt ajan teslimi) başladı ve wrap_up içermiyorsa HİÇBİR bildirim yok (ara tur).
+##  v10.4.1: başlattığı bir oturum hâlâ etkinse (zincir torun_etkin) "bitti" yok; aynı müdürün bir önceki "bitti"siyle aynı metin tekrar bildirilmez;
+##  origin'siz ve başında <system-reminder> blokları olan alt ajan teslimi / oturum mesajı da görev turu sayılır (Okuyucu._gorev_mi).
 ##  Doğrulama gecikmesi: koşul sağlanınca dogrulama_sn (20) bekle; bu sürede müdür yeniden çalışır ya da yeni işçi açılırsa iptal.
 ##  işçi working -> done : "isci_bitti" · işçi working -> stale : "takildi"  (varsayılan kapalı)
 ## İlk karsilastir() çağrısı yalnız tabanı kaydeder (açılışta var olan durumlar için olay yok). Aynı olay iki kez üretilmez.
@@ -16,6 +18,7 @@ var _taban := false
 var _uretilen := {}        ## tekrar bastırma (işçi olayları)
 var _gorulen := {}         ## müdür bildirim anahtarları (tur|mid|last_active): görüldü ya da yayımlandı
 var _bekleyen := {}        ## anahtar -> {tur, mid, t0, bilgi}: doğrulama bekleyen adaylar
+var _son_bitti := {}       ## v10.4.1: mid -> son yayımlanan "bitti" metni (aynı metin ikinci kez bildirilmez)
 
 func sifirla() -> void:
 	_onceki = {}
@@ -23,6 +26,7 @@ func sifirla() -> void:
 	_uretilen = {}
 	_gorulen = {}
 	_bekleyen = {}
+	_son_bitti = {}
 
 func bekleyen_say() -> int:
 	return _bekleyen.size()
@@ -51,12 +55,15 @@ static func bildirim_turu(m: Dictionary) -> String:
 		if String(m.get("son_tur_kaynak", "")) == "insan" and m.has("son_tur_wrapup"):
 			if String(m.get("son_tur_metin_soru", "")) != "":
 				return "bekliyor"
-			return "bitti"
+			return "" if bool(m.get("torun_etkin", false)) else "bitti"
 		return ""   # wrap_up'sız tur (görev bildirimi ara turu, işçi açıp bırakan tur) bildirim üretmez
 	var soru := String(m.get("son_tur_soru", m.get("soru", "")))
 	if soru != "":
 		return "bekliyor"
 	if int(m.get("plan_total", 0)) > 0 and int(m.get("plan_done", 0)) < int(m.get("plan_total", 0)):
+		return ""
+	# v10.4.1: başlattığı oturumlardan biri hâlâ çalışıyor/bekliyor (zincir torun_etkin) → iş bitmedi, "bitti" yanlış olur
+	if bool(m.get("torun_etkin", false)):
 		return ""
 	return "bitti"
 
@@ -89,7 +96,13 @@ func karsilastir(veri: Dictionary, simdi_ms := -1) -> Array:
 					var e: Dictionary = _bekleyen[anahtar]["bilgi"]
 					_bekleyen.erase(anahtar)
 					_gorulen[anahtar] = true
-					olaylar.append(e)
+					# v10.4.1: aynı müdürün bir önceki "bitti"siyle aynı metin → yeni bir şey yok, bildirme
+					if bt == "bitti" and String(_son_bitti.get(mid, "")) == String(e.get("metin", "")):
+						pass
+					else:
+						if bt == "bitti":
+							_son_bitti[mid] = String(e.get("metin", ""))
+						olaylar.append(e)
 			for w in m.get("workers", []):
 				var wid := String(w.get("id", ""))
 				var k_w := "w:" + wid
