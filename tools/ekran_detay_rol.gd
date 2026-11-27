@@ -1,6 +1,6 @@
 extends SceneTree
 ## v10.2a (rol birincil ad): isle() ad/kisi_ad/serit_harf, detay başlığı, "Rolü değiştir…" menüsü, rol kaydı, görünüş tohumu.
-## Gizli masaüstü (TR örnek): powershell -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v102a.gd
+## Gizli masaüstü (TR örnek): powershell -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_detay_rol.gd
 var app: Control
 var sonuc: Array = []
 var _guncel: Dictionary

@@ -1,6 +1,6 @@
 extends SceneTree
 ## v9.6 U2: "Ofisini düzenle" paneli (OfisDuzenle) + ofis sahnesinin canlı yenilenmesi.
-## Gizli masaüstü: powershell -File tools\kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_goruntusu_v96b.gd
+## Gizli masaüstü: powershell -File tools\kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_ofis_duzenle.gd
 ## Yalnız test dosyası user://ofis_ayarlar_test.json'a yazar (v9.6 anahtarları başta temizlenir, sonda dosya silinir).
 var app: Control
 var sonuc: Array = []
@@ -273,7 +273,8 @@ func _testler(key: String) -> void:
 			panel.yenile()
 			await _bekle(0.4)
 			Yazi.kayit_acik = false
-			_kontrol("panelde 'Geri' ve 'Bitti' yazıları çiziliyor", _yazi_var("Geri") and _yazi_var("Bitti"))
+			if kim == "geri":   # K2 kesimi: 'bitti' turu aynı durumda aynı iddiayı yineliyordu
+				_kontrol("panelde 'Geri' ve 'Bitti' yazıları çiziliyor", _yazi_var("Geri") and _yazi_var("Bitti"))
 			var rr: Rect2 = OfisDuzenle.GERI_R if kim == "geri" else OfisDuzenle.BITTI_R
 			app.fare_tikla(rr.get_center(), MOUSE_BUTTON_LEFT)
 			await _bekle(0.7)

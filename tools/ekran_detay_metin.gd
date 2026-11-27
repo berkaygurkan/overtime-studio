@@ -1,6 +1,6 @@
 extends SceneTree
 ## v9.5b + v10a (ofis + detay): Yazi.ilk_cumle, parçalı metin yok, işçi görev metni 2 satır + hap çakışmaz, bekleme yaşı, arka plan etiketi, bağlam halkası.
-## Gizli masaüstü: powershell -File tools\kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_goruntusu_v95b.gd
+## Gizli masaüstü: powershell -File tools\kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_detay_metin.gd
 var app: Control
 var sonuc: Array = []
 var _guncel: Dictionary

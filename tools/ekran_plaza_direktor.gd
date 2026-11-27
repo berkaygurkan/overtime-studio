@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v10.1a: Stüdyo Direktörü (plaza ★ rozeti, köşe pencere, çatı lambası, giriş anı, şerit, bildirim kartı) + plaza hover kartı camları örtmez.
 ## YALNIZ gizli masaüstünde (kendi masaüstünde pencereli Godot YOK):
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v101a.gd      (İngilizce arayüz; varsayılan)
-##   $env:OFIS_DIL="tr"; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v101a.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_plaza_direktor.gd      (İngilizce arayüz; varsayılan)
+##   $env:OFIS_DIL="tr"; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_plaza_direktor.gd
 ## Veri: tests/fixtures/ornek_model_en.json (Moonlight Games: m5 Fable müdür, çalışıyor; diğer katlarda direktör yok).
 ## Görüntüler: shots/v101a_*.png
 
@@ -313,7 +313,7 @@ func _kat_noktalari(k: Dictionary) -> Array:
 	out.sort_custom(func(a, b): return a.distance_to(ust) < b.distance_to(ust))
 	return out
 
-func _hover_kat(k: Dictionary, v: String, sira: int) -> void:
+func _hover_kat(k: Dictionary, v: String, sira: int, kontrol_et := true) -> void:
 	var pz = app._plaza
 	var key := String(k["key"])
 	app.fare_hareket(Vector2(-1, -1))
@@ -336,6 +336,8 @@ func _hover_kat(k: Dictionary, v: String, sira: int) -> void:
 		await _bekle(0.6)
 		await _kare(3)
 	if sira == 99:
+		return
+	if not kontrol_et:   # K2 kesimi: aynı katın yinelenen hover kontrolleri (4 geometri kontrolü) atlanır
 		return
 	var tip := String(app._hedef.get("tip", ""))
 	var kr: Rect2 = app.son_hover_kart_r
@@ -378,7 +380,7 @@ func _bolum_hover() -> void:
 				await _ekran("hover_kapali_orta")
 		for k in pz._katlar:
 			if String(k["ad"]) == "Space Cat":
-				await _hover_kat(k, v, 1)
+				await _hover_kat(k, v, 1, false)
 				await _topla([app._ust])
 				_kontrol("[%s] Space Cat: bekleyen satırı var ('%s')" % [v, Dil.t("%d oturum seni bekliyor") % 1], _yazi_icerir(Dil.t("%d oturum seni bekliyor") % 1))
 		app.fare_hareket(Vector2(-1, -1))

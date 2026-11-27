@@ -1,7 +1,7 @@
 extends SceneTree
 ## v10.4 E6 hook köprüsü K1: olay dosyası -> "izin" kartı süresi (<= 3000 ms), tepsi menüsü, Ekle/Kaldır onay diyaloğu. GERÇEK settings.json'a dokunmaz.
-## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v104a.gd   (TR)
-##                 $env:OFIS_DIL='en'; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v104a.gd   (EN)
+## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_menu_hook.gd   (TR)
+##                 $env:OFIS_DIL='en'; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_menu_hook.gd   (EN)
 ## Görüntüler: shots/v104a_*.png (EN: v104a_en_*.png). Settings/klasör/yedek geçici (OFIS_HOOK_SETTINGS / _KLASOR / _YEDEK); köprü OFIS_HOOK_ACIK=1 ile açık sayılır.
 const ON_EK := "v104a_"
 const LIMIT_MS := 3000

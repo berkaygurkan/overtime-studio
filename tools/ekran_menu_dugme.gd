@@ -1,7 +1,7 @@
 extends SceneTree
 ## Ofis v5/v6 testi (etiketli düğmeler, ipucu, şerit ⌂ Plaza, Boşver, isimler, ad değiştirme, hep üstte).
 ## YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v6.gd -Zaman 200
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_menu_dugme.gd -Zaman 200
 ## Çıktı: shots/v6_*.png
 var app: Control
 var sonuc: Array = []

@@ -1,7 +1,7 @@
 extends SceneTree
 ## v10.4 D2 görünüm: "Veri biçimi değişmiş olabilir" plakası (plaza) + tek satır çip (şerit); E7 tanılama kopyalama (OFIS_TEST'te pano yok).
-## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v104b.gd   (TR)
-##                 powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v104b.gd   (EN, OFIS_DIL=en)
+## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_plaza_saglik.gd   (TR)
+##                 powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_plaza_saglik.gd   (EN, OFIS_DIL=en)
 ## Veriye saglik.uyari=true enjekte edilir (okuyucu üretimi ayrı). Görüntüler: shots/v104b_*.png
 const ON_EK := "v104b_"
 

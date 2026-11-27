@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v8 testi (B): Puantaj panosu (açma/kapama yolları, sekmeler, CSV), kariyer kartı, yoğunluk görselleri (4 seviye × plaza/ofis/şerit),
 ## gece, konfeti, gun_sonu/rekor olayları, ayarlar menüsü, lejant, yeniden hesap, okunurluk. YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v8.gd -Zaman 300
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v8.gd -Zaman 300   (gerçek oturum verisi)
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_pano_puantaj.gd -Zaman 300
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_pano_puantaj.gd -Zaman 300   (gerçek oturum verisi)
 ## Puantaj verisi iki modda da test fikstüründen gelir (tests/fixtures/puantaj/kok + sentetik günler); CSV geçici klasöre yazılır, gerçek Belgeler'e DEĞİL.
 ## Çıktı: shots/v8_*.png
 const FIKSTUR := "res://tests/fixtures/puantaj/kok"
@@ -464,7 +464,8 @@ func _bolum_sekmeler() -> void:
 		await _topla("pano sekme " + adlar[i])
 		var oz: Dictionary = app._pano._d["oz"]
 		_kontrol("B1 sekme %s: seçildi, veri = Puantaj.%s (ekip %d sn)" % [adlar[i], adlar[i], int(oz["ekip_sn"])], app._pano.sekme == i and int(oz["ekip_sn"]) == int((bekle_ekip[i] as Dictionary)["ekip_sn"]))
-		_kontrol("B1 sekme %s: büyük satır '%s…'" % [adlar[i], metinler[i]], _yazi_var(metinler[i]))
+		if i > 0:   # K2 kesimi: bugün sekmesinin büyük satırı yukarıda 'B1 pano: büyük satır' ile kontrol edildi
+			_kontrol("B1 sekme %s: büyük satır '%s…'" % [adlar[i], metinler[i]], _yazi_var(metinler[i]))
 		if i > 0:
 			await _kaydet("pano_" + adlar[i])
 	_kontrol("B1 sekme: hafta ≥ bugün, ay ≥ hafta (ekip sn)", int(bekle_ekip[1]["ekip_sn"]) >= int(bekle_ekip[0]["ekip_sn"]) and int(bekle_ekip[2]["ekip_sn"]) >= int(bekle_ekip[1]["ekip_sn"]))

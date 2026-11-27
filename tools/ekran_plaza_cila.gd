@@ -1,7 +1,7 @@
 extends SceneTree
 ## Overtime v9.5 plaza cilası + v10a plaka rozetleri testi. YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v95a.gd
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v95a.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_plaza_cila.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_plaza_cila.gd
 ## Kontroller: hover düğme sırası ve ipucu plakası neon tabelayı örtmüyor (1x/1,5x/2x, gündüz/gece), gece "z" hiçbir plaka/rozetle kesişmiyor,
 ## kat plakasında kum saati + yaş ve arka plan rozeti (kesit + kapalı), gizli kat çipinde yaş, balon/rozette yaş, lejant satırları + okunurluk, "OO" rozeti.
 ## Görüntüler: shots/v95a_*.png (örnek) / v95ag_*.png (gerçek veri).

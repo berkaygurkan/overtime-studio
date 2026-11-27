@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v9d testi: plaza görünümü kesit / kapali (kapali = eski karma: üstüne gelince açılır) + buzlu cam gölgeleri.
 ## YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v9d.gd -Zaman 300
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v9d.gd -Zaman 300
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_plaza_gorunum.gd -Zaman 300
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_plaza_gorunum.gd -Zaman 300
 ## Üç görünümün her biri için: kat tıklaması, kaydırma, olay yanıp sönme + rozet + balon, çokgen, okunurluk; karmada hover açılıp kapanma;
 ## kapalıda pencere durumları (sarı/kehribar/karanlık), gece, yoğun. Sonda gerçek veriyle (-Ornek 0) karşılaştırma görüntüleri: shots/v9_plaza_*.png
 ## (-Ornek 1: shots/v9o_plaza_*.png).

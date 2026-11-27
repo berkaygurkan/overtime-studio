@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v8b testi: olay anı görünür (TASARIM_V8B_OLAY_GORSELI.md "Kabul ölçütleri") + tepsi/geri dönüş sağlamlaştırma.
 ## YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v8b.gd -Zaman 240
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v8b.gd -Zaman 240
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_bildirim_olay.gd -Zaman 240
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_bildirim_olay.gd -Zaman 240
 ## Olaylar test kancasıyla (app._olay_dagit) zorlanır; süreler sahte saatle (OlayGorsel.sahte_ms). Veri iki modda da fikstürden (deterministik);
 ## -Ornek 0: gerçek oturum verisiyle bir tarama + çizim denemesi eklenir. Çıktı: shots/v8b_*.png
 ## Not: açılışta uygulama bildirim modunda başlar (OFIS_MOD=bildirim): tepsi / hap / "Parent node is busy" kontrolü önce yapılır.

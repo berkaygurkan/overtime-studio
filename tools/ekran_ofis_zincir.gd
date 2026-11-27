@@ -1,6 +1,6 @@
 extends SceneTree
 ## v10.2c (ofis sırası + arşiv, plaza zincir çipi + "kimde" bekleme rozeti).
-## YALNIZ gizli masaüstünde: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1|2 -Betik res://tools/ekran_goruntusu_v102c.gd
+## YALNIZ gizli masaüstünde: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1|2 -Betik res://tools/ekran_ofis_zincir.gd
 ## Ornek 1 = TR fikstür (FF katı), Ornek 2 = EN fikstür (kat veriye göre seçilir). Görüntüler: shots/v102c_*.png
 const GORUNUMLER := ["kapali", "kesit"]
 var app: Control

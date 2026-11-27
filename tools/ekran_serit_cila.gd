@@ -2,8 +2,8 @@ extends SceneTree
 ## Overtime v9.5 cila + v10a testi (şerit + puantaj panosu): etiketli sayaç çipi, bekleme yaşı (şerit 1./2. satır, sol blok), en uzun bekleyen önce,
 ## nabız hızı (30 dk), bağlam halkası + "≈312k" (yalnız uyarı/devir), devir satırı, arka plan satırı; pano: Pts/Paz kısaltmaları, paralel toplam notu,
 ## ekip ekseni değer etiketi, okunurluk (>= 11 px). YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v95c.gd
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v95c.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_serit_cila.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_serit_cila.gd
 ## Veri iki modda da test fikstüründen gelir (deterministik; saat Bekleme.sahte_sn = fikstür "now"). Çıktı: shots/v95c_*.png
 const FIKSTUR := "res://tests/fixtures/puantaj/kok"
 const TEST_KOK := "user://puantaj_v95c_test/kok"

@@ -826,6 +826,6 @@ func _bolum_okunurluk() -> void:
 	_kontrol("okunurluk (3 görünüm): %d yazı stili, en küçük %d px (≥ 11), en düşük kontrast %.2f (≥ 4,5)" % [tum.size(), min_px, min_oran], kal == 0 and tum.size() >= 8)
 
 ## v9d: buzlu cam gölgeleri cephe pencerelerindeki eski mavi parıltı/gece boyamasının yerini aldı; bu üç kontrol artık
-## ekran_goruntusu_v9d.gd'de karşılanıyor (monitör parıltısı, gece oranı, boş/çalışan pencere parlaklığı). Burada yalnız bilgi.
+## ekran_plaza_gorunum.gd'de karşılanıyor (monitör parıltısı, gece oranı, boş/çalışan pencere parlaklığı). Burada yalnız bilgi.
 func _v9d_kapsar(ad: String, _ok: bool) -> void:
 	print("BILGI (v9d'de karsilanir, kapatildi): ", ad)

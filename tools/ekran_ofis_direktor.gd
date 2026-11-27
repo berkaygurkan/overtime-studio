@@ -1,6 +1,6 @@
 extends SceneTree
 ## v10.1b (ofis + detay): Fable Stüdyo Direktörü — direktör masası + halı, direktör kıyafeti, detay çipleri, giriş yürüyüşü.
-## Gizli masaüstü (EN fikstür): powershell -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v101b.gd   (TR: $env:OFIS_DIL="tr" ile)
+## Gizli masaüstü (EN fikstür): powershell -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_ofis_direktor.gd   (TR: $env:OFIS_DIL="tr" ile)
 var app: Control
 var sonuc: Array = []
 var _guncel: Dictionary

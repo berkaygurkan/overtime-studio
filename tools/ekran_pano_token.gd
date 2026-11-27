@@ -1,7 +1,7 @@
 extends SceneTree
 ## v10.3 "Kota" arayüz: Mesai Defteri Token sekmesi, Ekip ağacında token payı + tur rozeti, detayda rozet, Günün brifingi kartı, şerit token satırı.
-## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v103a.gd   (TR)
-##                 $env:OFIS_DIL='en'; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v103a.gd   (EN)
+## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_pano_token.gd   (TR)
+##                 $env:OFIS_DIL='en'; powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_pano_token.gd   (EN)
 ## Beklentiler fikstürden (tests/fixtures/ornek_model*.json + ornek_token.json -> Puantaj.ornek_token_gun) API ile türetilir; sabit sayı yok. Görüntüler: shots/v103a_*.png
 const FIKSTUR_KOK := "user://puantaj_v103a_test/kok"
 const TEST_VERI := "user://puantaj_v103a_test/veri"
@@ -331,7 +331,7 @@ func _testler() -> void:
 	var en_kat_top := 0
 	for m in _kat_bul(d, en_kat)["managers"]:
 		en_kat_top += int(bu["oturum"].get(String(m["id"]), {}).get("token", 0))
-	await _brifing_dogrula(d, bu, bugun, en_kat, en_kat_top, true, "brifing_serit")
+	await _brifing_dogrula(d, bu, bugun, en_kat, en_kat_top, true, "brifing_serit", en_kat == kat_key)
 	app.geri()
 	await _gecis_bekle()
 	# tepsi menüsü: "Günün brifingi"
@@ -416,12 +416,14 @@ func _testler() -> void:
 	_kontrol("plazaya dönüldü", app.gorunum == "plaza")
 
 ## Brifing kartı açıkken doğrular. siki: kat çok şeritli (ek tur, teslim, bekleyen >= 1 beklenir).
-func _brifing_dogrula(d: Dictionary, bu: Dictionary, bugun: String, kat_key: String, kat_top: int, siki: bool, goruntu: String) -> void:
+func _brifing_dogrula(d: Dictionary, bu: Dictionary, bugun: String, kat_key: String, kat_top: int, siki: bool, goruntu: String, tekrar := false) -> void:
+	# tekrar: K2 kesimi, aynı kat/aynı brifing kartı daha önce (siki=false turunda) çizim kontrolüyle doğrulandı; yalnız sıkı sayısal kontroller kalır
 	await _topla([app._brifing, app._brifing._ic])
 	var kat_d := _kat_bul(d, kat_key)
 	var gb := pz.gun_epoch(bugun)
 	var bf := Zincir.brifing(kat_d, bu["oturum"], gb, gb + 86400.0)
-	_yeni_yazi("brifing başlığı", Dil.t("Günün brifingi · %s") % BrifingKarti.tarih_metni(bugun), 17)
+	if not tekrar:
+		_yeni_yazi("brifing başlığı", Dil.t("Günün brifingi · %s") % BrifingKarti.tarih_metni(bugun), 17)
 	_kontrol("brifing kartı şerit satırları = Zincir.brifing (%d)" % bf.size(), app._brifing.sira.size() == bf.size() and (not siki or bf.size() >= 2))
 	var tt := 0
 	var tu := 0
@@ -436,6 +438,8 @@ func _brifing_dogrula(d: Dictionary, bu: Dictionary, bugun: String, kat_key: Str
 	for k in app._brifing.sira:
 		var o: Dictionary = bf[k]
 		var ozet := BrifingKarti.ozet_metni(int(o["teslim"]), int(o["tur"]), int(o["token"]))
+		if tekrar:
+			continue
 		if _yeni_yazi("şerit %s" % PuantajPano.serit_adi(String(k)), ozet, 12):
 			gorunen += 1
 		if not (o["bekleyen"] as Array).is_empty():
@@ -443,7 +447,8 @@ func _brifing_dogrula(d: Dictionary, bu: Dictionary, bugun: String, kat_key: Str
 			for ad in o["bekleyen"]:
 				hepsi = hepsi and _icerir(String(ad))
 			_kontrol("şerit %s: bekleyen adları çizildi %s" % [String(k), str(o["bekleyen"])], hepsi)
-	_kontrol("brifing satırları kart içinde çizildi (%d/%d)" % [gorunen, app._brifing.sira.size()], gorunen == app._brifing.sira.size())
+	if not tekrar:
+		_kontrol("brifing satırları kart içinde çizildi (%d/%d)" % [gorunen, app._brifing.sira.size()], gorunen == app._brifing.sira.size())
 	var bek_toplam := 0
 	for k in bf:
 		bek_toplam += (bf[k]["bekleyen"] as Array).size()

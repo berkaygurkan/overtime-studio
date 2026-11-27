@@ -1,6 +1,6 @@
 extends SceneTree
 ## v9.4: Claude'a cevap (detay çipleri, cevap penceresi, düğmeler). claude:// ve yapistir.exe TEST MODUNDA çağrılmaz; yalnız sayaç/son_claude_url.
-## Gizli masaüstü: calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v94.gd
+## Gizli masaüstü: calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_detay_cevap.gd
 var app: Control
 var sonuc: Array = []
 var _guncel: Dictionary

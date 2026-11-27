@@ -1,6 +1,6 @@
 extends SceneTree
 ## v9.6.2: bildirim kartına tıklayınca Claude oturumu açılır. claude:// TEST MODUNDA çağrılmaz; yalnız oturum_ac_say / son_claude_url.
-## Gizli masaüstü: kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_goruntusu_v962.gd
+## Gizli masaüstü: kilitli_calistir.ps1 -Ornek 1|0 -Betik res://tools/ekran_bildirim_tikla.gd
 var app: Control
 var sonuc: Array = []
 var _guncel: Dictionary

@@ -1,7 +1,7 @@
 extends SceneTree
 ## v10.2b (zincir görünümü): detay "Bağlı:" + "ALT OTURUMLAR", Ekip ağacı kâğıt kartı, açılışlar (düğme / sağ tık / tepsi), şerit yolu.
-## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v102b.gd   (TR)
-##                 powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_goruntusu_v102b.gd   (EN; direktör başka katta)
+## Gizli masaüstü: powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_detay_zincir.gd   (TR)
+##                 powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/ekran_detay_zincir.gd   (EN; direktör başka katta)
 ## Kat/oturum kimlikleri veriden bulunur (TR FF katı m6 direktör; EN Moonlight katı m5 direktör, şeritler Space Cat katında). Görüntüler: shots/v102b_*.png
 var app: Control
 var sonuc: Array = []
@@ -393,7 +393,8 @@ func _testler() -> void:
 		_kontrol("başka kat için Ekip ağacı (%s)" % app._ekip.kat_key, app._ekip.kat_key == ark_key)
 	an = ark_n
 	await _topla([app._ekip, app._ekip._ic])
-	_yeni_yazi("ekip ağacı", Dil.t("arşiv · %d") % an, 12)
+	if ark_key != dir_kat:   # K2 kesimi: aynı katta (dir_kat) bu satır yukarıda aynı ağaç durumunda kontrol edildi
+		_yeni_yazi("ekip ağacı", Dil.t("arşiv · %d") % an, 12)
 	await _tikla(app._ekip.arsiv_r.get_center() + app._ekip._ic.position)
 	_kontrol("arşiv satırına tık -> düz arşiv listesi", app._ekip.arsiv_acik_mi())
 	await _topla([app._ekip, app._ekip._ic])

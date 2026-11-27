@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v7 testi: şirket ataması, kaydırma (çubuk/sürükleme/tuşlar), şerit döngüsü + renk geçişi, bildirim kartı, geri dönüş yolları,
 ## markdown kalıntısı taraması. YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v7.gd -Zaman 240
-##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v7.gd -Zaman 240   (gerçek veri)
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 1 -Betik res://tools/ekran_serit_gezinme.gd -Zaman 240
+##   powershell -NoProfile -File tools\calistir_v3.ps1 -Ornek 0 -Betik res://tools/ekran_serit_gezinme.gd -Zaman 240   (gerçek veri)
 ## Çıktı: shots/v7_*.png
 var app: Control
 var sonuc: Array = []
@@ -622,10 +622,9 @@ func _bolum_geri_yollar_gorunumler() -> void:
 	app.lejant_ac()
 	await _kare(2)
 	app._input(_tus(KEY_ESCAPE))
-	_kontrol("B5 lejant: Esc kapatır", not app._lejant_acik)
+	# K2 kesimi: lejant Esc/tıklama kapatma kontrolleri ekran_pano_puantaj.gd (B5 lejant) içinde, aynı plaza/fikstür durumunda
 	app.lejant_ac()
 	app.fare_tikla(Vector2(200, 300), MOUSE_BUTTON_LEFT)
-	_kontrol("B5 lejant: tıklama kapatır", not app._lejant_acik)
 
 # ---------------------------------------------------------------- 6) şerit
 func _serit_resim(ad: String) -> void:

@@ -2,6 +2,8 @@
 # Pencere ekran dışına taşınır (OFIS_TEST=1), süreç gizli başlatılır, yalnız kendi PID'i beklenir.
 param([int]$Ornek = 1, [string]$Betik = "res://tools/ekran_goruntusu_v3.gd", [int]$Zaman = 120)
 $g = if ($env:OFIS_GODOT) { $env:OFIS_GODOT } else { "C:\Users\pc\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" }
+. "$PSScriptRoot/test_adlari.ps1"
+$Betik = Cevir-EskiBetikAdi $Betik
 $proje = Split-Path -Parent $PSScriptRoot
 . "$PSScriptRoot\test_kopyasi.ps1"
 $kopya = Hazirla-TestKopyasi

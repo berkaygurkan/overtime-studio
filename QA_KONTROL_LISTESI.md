@@ -30,3 +30,29 @@
 
 ## F. Kaynak
 15. CPU ve RAM her mod için ölçüldü mü (yalnız kendi PID ağacı)?
+
+## G. Test betiği adları (v10.5 D5)
+Eski `ekran_goruntusu_<sürüm>.gd` adları `kilitli_calistir.ps1`/`calistir_v3.ps1` içinde otomatik çevrilir (eşleme: `tools/test_adlari.ps1`). Görüntü dosya adları (shots/v95a_*.png vb.) değişmedi.
+
+| Eski | Yeni |
+|---|---|
+| ekran_goruntusu_v9d | ekran_plaza_gorunum |
+| ekran_goruntusu_v95a | ekran_plaza_cila |
+| ekran_goruntusu_v101a | ekran_plaza_direktor |
+| ekran_goruntusu_v104b | ekran_plaza_saglik |
+| ekran_goruntusu_v101b | ekran_ofis_direktor |
+| ekran_goruntusu_v102c | ekran_ofis_zincir |
+| ekran_goruntusu_v96b | ekran_ofis_duzenle |
+| ekran_goruntusu_v95b | ekran_detay_metin |
+| ekran_goruntusu_v102a | ekran_detay_rol |
+| ekran_goruntusu_v102b | ekran_detay_zincir |
+| ekran_goruntusu_v94 | ekran_detay_cevap |
+| ekran_goruntusu_v95c | ekran_serit_cila |
+| ekran_goruntusu_v7 | ekran_serit_gezinme |
+| ekran_goruntusu_v8 | ekran_pano_puantaj |
+| ekran_goruntusu_v103a | ekran_pano_token |
+| ekran_goruntusu_v8b | ekran_bildirim_olay |
+| ekran_goruntusu_v962 | ekran_bildirim_tikla |
+| ekran_goruntusu_v96a | ekran_menu_duzenle |
+| ekran_goruntusu_v6 | ekran_menu_dugme |
+| ekran_goruntusu_v104a | ekran_menu_hook |

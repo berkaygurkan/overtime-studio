@@ -1,8 +1,8 @@
 extends SceneTree
 ## Overtime v9.6 iş U1 testi: sağ tık düzenleme menüleri, metin pencereleri, hoş geldin kartı, boş durum, "✎ Düzenle" düğmesi.
 ## YALNIZ gizli masaüstünde:
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v96a.gd
-##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_goruntusu_v96a.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_menu_duzenle.gd
+##   powershell -NoProfile -File tools\kilitli_calistir.ps1 -Ornek 0 -Betik res://tools/ekran_menu_duzenle.gd
 ## Yazılan her şey test ayar dosyasına (user://ofis_ayarlar_test.json) gider; başta ve sonda v9.6 anahtarları temizlenir.
 ## Görüntüler: shots/v96a_*.png (örnek) / v96ag_*.png (gerçek veri).
 
@@ -685,7 +685,11 @@ func _bolum_dil() -> void:
 	var sec_idx := 1 if onceki == "en" else 2
 	_kontrol("dil alt menüsünde seçili dil işaretli (✓ kutusu)", bool(app._menu_ogeler[sec_idx].get("secili", false)) and not bool(app._menu_ogeler[3 - sec_idx].get("secili", true)))
 	app._menu_acik = false
+	var dil_tur := 0
 	for adim in ["en", "tr", "en"]:
+		dil_tur += 1
+		# K2 kesimi: başlangıç dili tr iken 3. tur (tr -> en) 1. turla aynı durum; kontroller yalnız ilkinde
+		var tekrar_tur: bool = dil_tur == 3 and onceki == "tr"
 		var sv0: int = Dil.surum
 		app.menu_ac(Vector2(210, 330), "dil")
 		app._menu_calistir("dil:" + adim)   # menü tıklaması ile aynı yol
@@ -693,18 +697,18 @@ func _bolum_dil() -> void:
 		var tepsi_cikis := "Quit" if adim == "en" else "Çıkış"
 		var lejant_baslik := "On the floor plate" if adim == "en" else "Kat plakasında"
 		var menu_lejant := "Legend" if adim == "en" else "Lejant"
-		_kontrol("[%s] Dil.kod değişti ve surum arttı" % adim, Dil.kod == adim and (Dil.surum > sv0 or sv0 == Dil.surum and onceki == adim))
-		_kontrol("[%s] ayar dosyasına dil yazıldı" % adim, String(_dosya().get("dil", "")) == adim)
+		if not tekrar_tur: _kontrol("[%s] Dil.kod değişti ve surum arttı" % adim, Dil.kod == adim and (Dil.surum > sv0 or sv0 == Dil.surum and onceki == adim))
+		if not tekrar_tur: _kontrol("[%s] ayar dosyasına dil yazıldı" % adim, String(_dosya().get("dil", "")) == adim)
 		app._tepsi._doldur()
-		_kontrol("[%s] tepsi menüsü yeniden kuruldu (Çıkış/Quit = %s)" % [adim, tepsi_cikis], _tepsi_metin(99) == tepsi_cikis)
-		_kontrol("[%s] tepsi 'Language / Dil' alt menüsü seçili dil" % adim, app._tepsi._alt_dil.is_item_checked(0 if adim == "en" else 1))
+		if not tekrar_tur: _kontrol("[%s] tepsi menüsü yeniden kuruldu (Çıkış/Quit = %s)" % [adim, tepsi_cikis], _tepsi_metin(99) == tepsi_cikis)
+		if not tekrar_tur: _kontrol("[%s] tepsi 'Language / Dil' alt menüsü seçili dil" % adim, app._tepsi._alt_dil.is_item_checked(0 if adim == "en" else 1))
 		app.menu_ac(Vector2(210, 330))
-		_kontrol("[%s] plaza sağ tık menüsü dili değişti (%s)" % [adim, menu_lejant], menu_lejant in _adlar())
+		if not tekrar_tur: _kontrol("[%s] plaza sağ tık menüsü dili değişti (%s)" % [adim, menu_lejant], menu_lejant in _adlar())
 		app._menu_acik = false
 		app.lejant_ac()
 		await _kare(3)
 		await _topla([app._ust])
-		_kontrol("[%s] açık lejant yeniden çizildi (%s)" % [adim, lejant_baslik], _yazi_icerir(lejant_baslik))
+		if not tekrar_tur: _kontrol("[%s] açık lejant yeniden çizildi (%s)" % [adim, lejant_baslik], _yazi_icerir(lejant_baslik))
 		_kaydet_img("dil_lejant_" + adim)
 		app.lejant_kapat()
 		await _kare(2)
