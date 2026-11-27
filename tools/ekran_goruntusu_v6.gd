@@ -95,6 +95,9 @@ func _initialize() -> void:
 	OS.set_environment("OFIS_PLAZA_GORUNUM", "kesit")   # v9d: varsayilan kapali; bu test kesit gorunumunu varsayar
 	var f := FileAccess.open("res://tests/fixtures/ornek_model.json", FileAccess.READ)
 	taban = JSON.parse_string(f.get_as_text())
+	# v10.2: FF katinda 4 mudur (m1 m2 m6 m8) plazadaki 4 masayi doldurur ve isciler gorunmez; bu test isci kisilerini plazada bekler -> m8 (bos, iscisiz) testte dusurulur
+	for fl in taban["floors"]:
+		fl["managers"] = (fl["managers"] as Array).filter(func(m): return String(m["id"]) != "m8")
 	_guncel = taban
 	app = load("res://scenes/uygulama.tscn").instantiate()
 	app.otomatik_konum = false
@@ -126,8 +129,8 @@ func _initialize() -> void:
 	# ---------------- İsimler (varsayılanlar)
 	var d := _kopya()
 	Isimler.isle(d)
-	_kontrol("isim: Fluff Frenzy muduru Geronimo", _mud(d, "m1")["ad"] == "Geronimo")
-	_kontrol("isim: ikinci oturum yardimci 1", _mud(d, "m2")["ad"] == "Geronimo #2")
+	_kontrol("isim: Fluff Frenzy muduru Geronimo", _mud(d, "m1")["kisi_ad"] == "Geronimo")   # v10.2: kisi adi kisi_ad'da; ad rol birincil
+	_kontrol("isim: ikinci oturum yardimci 1", _mud(d, "m2")["kisi_ad"] == "Geronimo #%d" % int(_mud(d, "m2")["sira"]) and int(_mud(d, "m2")["sira"]) >= 2)
 	_kontrol("isim: MagicSell Morgan", _mud(d, "m3")["ad"] == "Morgan")
 	_kontrol("isim: Ugrak Ugur Bey", _mud(d, "m4")["ad"] == "Ruby")
 	_kontrol("isim: asset-ustasi Poligon Pinar", _isci(d, "w1")["ad"] == "Iris")
@@ -143,8 +146,8 @@ func _initialize() -> void:
 	var d3 := d2.duplicate(true)
 	Isimler.isle(d3)
 	_kontrol("isim: diger sirket havuzdan, tohumlu ve tutarli", havuz_ad in Isimler.VARSAYILAN["havuz"] and d3["floors"][0]["managers"][0]["ad"] == havuz_ad)
-	_kontrol("isim: rol etiketi 2. masa", String(_mud(d, "m2").get("rol", "")) == "Müdür (2. masa)")
-	_kontrol("isim: uygulama verisine yazildi", String(app._mudur_bul("m1").get("ad", "")) == "Geronimo")
+	_kontrol("isim: rol etiketi 2. masa", String(_mud(d, "m2").get("rol", "")) == "Şerit yöneticisi" and Isimler.rol_etiketi(2) == "Müdür (2. masa)")   # v10.2: şerit müdürü rolü "Şerit yöneticisi"
+	_kontrol("isim: uygulama verisine yazildi", String(app._mudur_bul("m1").get("kisi_ad", "")) == "Geronimo" and String(app._mudur_bul("m1").get("ad", "")) == "A · Oynanış")
 
 	# ---------------- Plaza: etiketli düğmeler
 	_kontrol("hep ustte varsayilan ACIK", app.hep_ustte == true)
@@ -154,7 +157,7 @@ func _initialize() -> void:
 	var etiketler: Array = []
 	for x in dl:
 		etiketler.append(x["etiket"])
-	_kontrol("duglemeler: Serit / Bildirim / Puantaj (v8) / Sabitle + kucult + kapat", etiketler == ["Şerit", "Bildirim", "Puantaj", "Sabitle", "", ""])
+	_kontrol("duglemeler: Serit / Bildirim / Puantaj (v8) / Sabitle + kucult + kapat", etiketler == ["", "Bildirim", "Puantaj", "Ekip", "", "", ""] and dl.map(func(x): return x["kod"]) == ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"])   # v10.2b: "Ekip" eklendi; 420 px TR satırında Sabitle + Şerit yalnız simge
 	var sigiyor := true
 	for i in dl.size():
 		var r: Rect2 = dl[i]["rect"]
@@ -341,12 +344,12 @@ func _initialize() -> void:
 	await _bekle(0.6)
 	app._isim_le.text_submitted.emit("Gerçek Geronimo")
 	await _bekle(1.0)
-	_kontrol("ad degistir: mudur adi + yardimci eki", app._mudur_bul("m1")["ad"] == "Gerçek Geronimo" and app._mudur_bul("m2")["ad"] == "Gerçek Geronimo #2")
+	_kontrol("ad degistir: mudur adi + yardimci eki", app._mudur_bul("m1")["kisi_ad"] == "Gerçek Geronimo" and app._mudur_bul("m2")["kisi_ad"] == "Gerçek Geronimo #%d" % int(app._mudur_bul("m2")["sira"]))
 	app._menu_calistir("isim:m1:")
 	await _bekle(0.6)
 	app._isim_le.text_submitted.emit("")
 	await _bekle(1.0)
-	_kontrol("ad degistir: bos birakinca varsayilan Geronimo", app._mudur_bul("m1")["ad"] == "Geronimo")
+	_kontrol("ad degistir: bos birakinca varsayilan Geronimo", app._mudur_bul("m1")["kisi_ad"] == "Geronimo")
 	app._menu_calistir("isim:m1:w1")
 	await _bekle(0.6)
 	app._isim_le.text_submitted.emit("")
@@ -360,7 +363,7 @@ func _initialize() -> void:
 	esc.pressed = true
 	app._isim_w.push_input(esc)
 	await _bekle(0.4)
-	_kontrol("ad degistir: Esc vazgecer", app._isim_w == null and app._mudur_bul("m1")["ad"] == "Geronimo")
+	_kontrol("ad degistir: Esc vazgecer", app._isim_w == null and app._mudur_bul("m1")["kisi_ad"] == "Geronimo")
 
 	# ---------------- Bildirim kartı: isimli ("Geronimo: bitti, seni bekliyor")
 	app._bildirim.kal_sn = 2.5
@@ -378,7 +381,7 @@ func _initialize() -> void:
 	await _kare(4)
 	_kontrol("kart: acildi", app._bildirim.kart_say == k0 + 1 and app._bildirim.pencere != null)
 	var ic: Dictionary = Kart.icerik(app._bildirim.kart.olay)
-	_kontrol("kart: Geronimo bekliyor", String(ic["alt"]).begins_with("Geronimo bekliyor"))
+	_kontrol("kart: Geronimo bekliyor", String(ic["alt"]).begins_with(String(app._mudur_bul("m1")["ad"]) + " bekliyor"))   # v10.2: kartta rol birincil ad
 	_kontrol("kart: plaza modunda kart uzerinde ⌂ penceresi yok", app._bildirim.dugme_pencere == null)
 	_kaydet_img(app._bildirim.pencere.get_texture().get_image(), "kart_geronimo")
 	await _bekle(3.2)
@@ -441,7 +444,7 @@ func _initialize() -> void:
 	await _bekle(1.0)
 	await _kare(4)
 	_kontrol("bildirim modu: kart + ⌂ penceresi", app._bildirim.kart_say == k0 + 1 and app._bildirim.pencere != null and app._bildirim.dugme_pencere != null)
-	_kontrol("bildirim modu: kart tiklama geciriyor, ⌂ gecirmiyor", app._bildirim.pencere.mouse_passthrough and not app._bildirim.dugme_pencere.mouse_passthrough)
+	_kontrol("bildirim modu: kart tiklama geciriyor, ⌂ gecirmiyor", app._bildirim.pencere.mouse_passthrough == not app.oturum_acilabilir("m1") and not app._bildirim.dugme_pencere.mouse_passthrough)
 	var kimg: Image = app._bildirim.pencere.get_texture().get_image()
 	var dimg: Image = app._bildirim.dugme_pencere.get_texture().get_image()
 	kimg.blend_rect(dimg, Rect2i(Vector2i.ZERO, dimg.get_size()), Vector2i(Kart.W - KartDugme.W - 5, 5))

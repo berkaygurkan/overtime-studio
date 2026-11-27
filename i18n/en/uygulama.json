@@ -172,5 +172,12 @@
  "Baş harf rozeti": "Initials badge",
  "Dosya seç…": "Choose file…",
  "MAKET TEMASI": "MODEL THEME",
- "şu an: %s": "now: %s"
+ "şu an: %s": "now: %s",
+ "Rolü değiştir…": "Change role…",
+ "Rolü değiştir": "Change role",
+ "Overtime · Rolü değiştir": "Overtime · Change role",
+ "Boş bırak: otomatik": "Leave empty: automatic",
+ "Ekip": "Team",
+ "Ekip ağacı": "Team tree",
+ "Ekip: seçili katın üretim zinciri. Direktör, şeritler, işçiler ve arşiv bir ağaçta.": "Team: the production chain of the selected floor. Director, lanes, workers and archive in one tree."
 }

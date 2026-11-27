@@ -186,6 +186,14 @@ static func ikon(c: CanvasItem, tip: String, m: Vector2, s: float, renk: Color, 
 			for i in 3:
 				var bh: float = s * (0.9 + 0.55 * float([0.0, 1.0, 0.45][i]))
 				c.draw_rect(Rect2(m + Vector2(-s * 1.0 + i * s * 0.72, s * 0.95 - bh), Vector2(s * 0.52, bh)), renk)
+		"agac":    # v10.2b: ekip ağacı (üstte bir kutu, altında iki kutu, bağ çizgileri)
+			c.draw_rect(Rect2(m + Vector2(-s * 0.35, -s * 0.95), Vector2(s * 0.7, s * 0.6)), renk)
+			c.draw_rect(Rect2(m + Vector2(-s * 0.06, -s * 0.35), Vector2(s * 0.12, s * 0.4)), renk)
+			c.draw_rect(Rect2(m + Vector2(-s * 0.7, s * 0.0), Vector2(s * 1.4, s * 0.12)), renk)
+			c.draw_rect(Rect2(m + Vector2(-s * 0.76, s * 0.0), Vector2(s * 0.12, s * 0.35)), renk)
+			c.draw_rect(Rect2(m + Vector2(s * 0.64, s * 0.0), Vector2(s * 0.12, s * 0.35)), renk)
+			c.draw_rect(Rect2(m + Vector2(-s * 1.05, s * 0.35), Vector2(s * 0.7, s * 0.6)), renk)
+			c.draw_rect(Rect2(m + Vector2(s * 0.35, s * 0.35), Vector2(s * 0.7, s * 0.6)), renk)
 		"alev":    # v8: alev (haldır huldur)
 			c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -s * 1.05), m + Vector2(s * 0.55, -s * 0.3), m + Vector2(s * 0.85, s * 0.3), m + Vector2(s * 0.5, s * 0.9),
 				m + Vector2(-s * 0.5, s * 0.9), m + Vector2(-s * 0.85, s * 0.25), m + Vector2(-s * 0.45, -s * 0.35), m + Vector2(-s * 0.15, -s * 0.05)]), renk)

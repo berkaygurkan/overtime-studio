@@ -132,6 +132,7 @@ func saat_ayarla(h: float) -> void:
 func kur(m: Dictionary) -> void:
 	_hazirla()
 	model = m
+	_zincir_onb.clear()
 	var floors: Array = m.get("floors", [])
 	var mx := maxi(0, floors.size() - MAXK)
 	if _off > 0 and _alt_key != "":
@@ -334,6 +335,7 @@ func aktif(b: bool) -> void:
 
 func veri_guncelle(m: Dictionary) -> void:
 	model = m
+	_zincir_onb.clear()
 
 func kat_sayisi() -> int:
 	return _katlar.size()
@@ -384,7 +386,7 @@ func _kisiler(f: Dictionary) -> Array:
 		if st == "away":
 			continue
 		var mid := str(m.get("id", ""))
-		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("ad", mid))), "poz": "otur_yaz", "model": "", "mid": mid, "wid": "", "durum": st}
+		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("kisi_ad", m.get("ad", mid)))), "poz": "otur_yaz", "model": "", "mid": mid, "wid": "", "durum": st}
 		if st == "delegating":
 			kd["poz"] = "ayakta_izle"
 			cal.append(kd)
@@ -698,15 +700,26 @@ func _ciz() -> void:
 		var bsn := float(oz["en_eski_sn"])
 		if int(oz["bekleyen"]) > 0:
 			bt = Bekleme.yas_metni(bsn) if int(oz["bekleyen"]) == 1 else "%d · %s" % [int(oz["bekleyen"]), Bekleme.yas_metni(bsn)]
+		var bek_harf := _bekleyen_etiketi(String(k["key"])) if bt != "" else ""   # v10.2: kimde bekliyor
+		if bek_harf != "":
+			bt += " · " + bek_harf
 		var bt_tam := bt
-		var bt_kisa := Bekleme.yas_metni(bsn) if bt != "" else ""
+		var bt_kisa := (Bekleme.yas_metni(bsn) + (" · " + bek_harf if bek_harf != "" else "")) if bt != "" else ""
 		var arka_n := int(oz["arka"])
 		var at_tam := Dil.t("arka plan") if arka_n <= 1 else Dil.t("arka plan %d") % arka_n
 		var ad_w := Yazi.olc(String(k["ad"]), 12) + 12.0
 		if dmid != "" and ad_w > rx - (x + 24.0 + dir_w) - 8.0 - gizli_w:   # ad rozetle sığmıyorsa: ad ASLA kesilmez, ★ rozeti sağ yan duvara çıkar
 			dir_disarda = true
 			dir_w = 0.0
-		var avail := rx - (x + 24.0 + dir_w) - 8.0 - gizli_w
+		var zo := _kat_zincir(String(k["key"]))   # v10.2: zincir çipi {} ya da {d,s,w}
+		var z_w := _zincir_w(zo) if not zo.is_empty() else 0.0
+		var z_disarda := false
+		if z_w > 0.0:
+			if ad_w + z_w + 4.0 > rx - (x + 24.0 + dir_w) - 8.0 - gizli_w:   # sığmazsa çip önce sağ yan duvara çıkar, ad mevcut kuralla
+				z_disarda = true
+			else:
+				z_w += 4.0
+		var avail := rx - (x + 24.0 + dir_w) - 8.0 - gizli_w - (z_w if not z_disarda else 0.0)
 		var arka_ikon_w := _kucuk_rozet_w("") + 4.0
 		# küçülme sırası (ad ASLA rozet yüzünden kesilmez): tam → arka yalnız dişli → bekleyen yalnız süre → rozetler satırdan çıkar (sağ yan duvara)
 		var at := at_tam
@@ -738,6 +751,16 @@ func _ciz() -> void:
 		var pl := Yazi.plaka(c, String(k["ad"]), Vector2(x + 24.0 + dir_w, py), 12, Yazi.yazi_rengi(skr), skr, Vector2(6, 2), 5.0, ad_gen - 12.0 + 0.5, Color(1, 1, 1, 0.55))
 		kr.append(pl)
 		var px2 := pl.end.x + 4.0
+		var zincir_r := Rect2()
+		var yan_y := 0.0
+		if not zo.is_empty():
+			if z_disarda:
+				zincir_r = _zincir_cipi(c, Vector2(minf(sag.x + 6.0, W - 2.0 - z_w), sag.y - 10.0), zo)
+				yan_y = zincir_r.size.y + 3.0
+			else:
+				zincir_r = _zincir_cipi(c, Vector2(px2, pl.position.y), zo)
+				px2 = zincir_r.end.x + 4.0
+			kr.append(zincir_r)
 		if int(k["gizli"]) > 0:
 			var gp := Yazi.plaka(c, "+%d" % int(k["gizli"]), Vector2(px2, pl.position.y), 12, Color.WHITE, Yazi.KOYU, Vector2(5, 2), 5.0, 0.0, Color(1, 1, 1, 0.5))
 			kr.append(gp)
@@ -747,7 +770,7 @@ func _ciz() -> void:
 		var rpos := Vector2(px2, pl.position.y)
 		if disarda:
 			# binanın sağ yan duvarına (▶N çipinin yanına), aynı kat hizasında; dikey dizilir
-			rpos = Vector2(minf(sag.x + 6.0, W - 4.0), sag.y - 10.0)
+			rpos = Vector2(minf(sag.x + 6.0, W - 4.0), sag.y - 10.0) + Vector2(0.0, yan_y)
 			var tw := maxf(_kucuk_rozet_w(bk) if bk != "" else 0.0, (_kucuk_rozet_w("") if arka_n > 0 else 0.0))
 			rpos.x = minf(rpos.x, W - 2.0 - tw)
 			if bk != "":
@@ -767,7 +790,7 @@ func _ciz() -> void:
 				arka_r = _arka_rozeti(c, rpos, at)
 				kr.append(arka_r)
 		bt = bk
-		plaka_kayit.append({"key": String(k["key"]), "ad": String(k["ad"]), "rects": kr, "plaka": pl, "bekle": bek_r, "bekle_metin": bt, "arka": arka_r, "arka_metin": (at if at != "" else "simge") if arka_r.size.x > 0.0 else "", "disarda": disarda, "ad_kesik": pl.size.x < ad_w - 0.5, "ad_sigar": ad_w <= avail, "calisan": calisan_r})
+		plaka_kayit.append({"key": String(k["key"]), "ad": String(k["ad"]), "rects": kr, "plaka": pl, "bekle": bek_r, "bekle_metin": bt, "arka": arka_r, "arka_metin": (at if at != "" else "simge") if arka_r.size.x > 0.0 else "", "disarda": disarda, "ad_kesik": pl.size.x < ad_w - 0.5, "ad_sigar": ad_w <= avail, "calisan": calisan_r, "zincir": zincir_r, "zincir_metin": (_zincir_metin(zo) if not zo.is_empty() else ""), "zincir_disarda": z_disarda})
 		# bekleyen müdürlerin başında "!" (kapalı cephede kişi görünmez: pencere kehribar + rozet)
 		for e in k["kisiler"]:
 			if _kisiler_gorunur(k) and e["kd"].get("bekle", false):
@@ -1376,3 +1399,94 @@ func plaka_rect(key: String) -> Rect2:
 		if String(e["key"]) == key:
 			return e["plaka"]
 	return Rect2()
+
+## v10.2: kat zinciri {d: direktör, s: şerit, w: çalışan işçi}; direktör de şerit de yoksa {} (çip yok).
+var _zincir_onb: Dictionary = {}   # v10.2: kat anahtarı -> zincir çipi; veri turunda temizlenir (çizim başına Zincir.ozet yok)
+
+func _kat_zincir(key: String) -> Dictionary:
+	if not _zincir_onb.has(key):
+		_zincir_onb[key] = _kat_zincir_hesap(key)
+	return _zincir_onb[key]
+
+func _kat_zincir_hesap(key: String) -> Dictionary:
+	for f in model.get("floors", []):
+		if String(f.get("key", "")) == key:
+			var o := Zincir.ozet(f, Bekleme.simdi())
+			var d := (o["direktorler"] as Array).size()
+			var s := (o["seritler"] as Array).size()
+			if d == 0 and s == 0:
+				return {}
+			return {"d": d, "s": s, "w": int(o["calisan_isci"])}
+	return {}
+
+## Çip parçaları: direktör (varsa, ★), şerit (varsa), çalışan işçi (her zaman). Sıfır olan direktör/şerit çizilmez.
+func _zincir_parcalar(zo: Dictionary) -> Array:
+	var p: Array = []
+	if int(zo["d"]) > 0:
+		p.append({"y": true, "n": int(zo["d"])})
+	if int(zo["s"]) > 0:
+		p.append({"y": false, "n": int(zo["s"])})
+	p.append({"y": false, "n": int(zo["w"])})
+	return p
+
+func _zincir_metin(zo: Dictionary) -> String:
+	var t: Array = []
+	for q in _zincir_parcalar(zo):
+		t.append(("★" if q["y"] else "") + str(q["n"]))
+	return " ▸ ".join(t)
+
+func _zincir_w(zo: Dictionary) -> float:
+	var w := 6.0 + 6.0
+	var i := 0
+	for q in _zincir_parcalar(zo):
+		if i > 0:
+			w += 5.0 + 6.0 + 5.0
+		if q["y"]:
+			w += 13.0
+		w += Yazi.olc(str(q["n"]), ROZET_PX)
+		i += 1
+	return w
+
+## Zincir çipi "★1 ▸ 3 ▸ 7" (direktör/şerit yoksa o parça düşer): koyu zemin, altın vektör ★, açık ▸ üçgenler, beyaz sayılar.
+func _zincir_cipi(c: CanvasItem, pos: Vector2, zo: Dictionary) -> Rect2:
+	var h := Yazi.yuk(ROZET_PX) + 4.0
+	var r := Rect2(pos, Vector2(_zincir_w(zo), h))
+	Yazi.kutu(c, r, Yazi.KOYU, 5.0, Color(1, 1, 1, 0.35), 1.0)
+	var cy := r.position.y + h * 0.5
+	var x := r.position.x + 6.0
+	var i := 0
+	for q in _zincir_parcalar(zo):
+		if i > 0:
+			var tx := x + 5.0
+			c.draw_colored_polygon(PackedVector2Array([Vector2(tx, cy - 3.5), Vector2(tx + 5.0, cy), Vector2(tx, cy + 3.5)]), Color("c9d2ea"))
+			x = tx + 6.0 + 5.0
+		if q["y"]:
+			Yazi.ikon(c, "yildiz", Vector2(x + 5.5, cy), 5.0, DIR_ALTIN, Yazi.KOYU)
+			x += 13.0
+		var t := str(q["n"])
+		Yazi.yaz(c, t, Vector2(x, r.position.y + 2.0), ROZET_PX, Color.WHITE, Yazi.KOYU)
+		x += Yazi.olc(t, ROZET_PX)
+		i += 1
+	return r
+
+## v10.2: kat plakasındaki bekleme rozeti için "kimde": en eski bekleyenin serit_harf'i; yoksa ad'ın ilk sözcüğü (<= 8 karakter).
+func _bekleyen_etiketi(key: String) -> String:
+	for f in model.get("floors", []):
+		if String(f.get("key", "")) != key:
+			continue
+		var en: Dictionary = {}
+		var en_y := -1.0
+		for m in f.get("managers", []):
+			var y := Bekleme.yas_sn(m)
+			if y >= 0.0 and y > en_y:
+				en_y = y
+				en = m
+		if en.is_empty():
+			return ""
+		var h := String(en.get("serit_harf", ""))
+		if h != "":
+			return h
+		var ad := String(en.get("ad", en.get("title", ""))).strip_edges()
+		var ilk := ad.split(" ")[0] if ad != "" else ""
+		return ilk.substr(0, 8)
+	return ""

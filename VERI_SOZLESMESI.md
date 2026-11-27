@@ -132,3 +132,22 @@ Okuyucu, şirketin **proje klasörüne** de BAKAR; yine YALNIZ OKUR (hiçbir dos
 - `model` (müdür, string): kuyruktaki SON asistan mesajının `message.model`'i, `Okuyucu.model_kisa` ile `opus | sonnet | haiku | fable | ""` (`<synthetic>` sayılmaz, önceki gerçek model kalır). İşçide aynı alan zaten `meta.json model`'den gelir (`claude-sonnet-5-5` ya da `sonnet` biçimleri).
 - `direktor` (müdür, bool; `Isimler.isle` ekler): `model == "fable"`. Bu müdürün `rol`'ü "Stüdyo Direktörü" / "Studio Director". Görünüm tarifi `INCELEME_v10/FABLE_DIREKTOR.md`.
 - Okuyucu düzeltmesi: `attachment.queued_command.prompt` dizi (içerik blokları) gelebilir; `str()` ile okunur (önceden o oturum hata verip atlanıyordu).
+
+## v10.2 — üretim zinciri (kim kimin altında çalışıyor)
+- Kaynak (SALT OKU): v9.4'teki `local_*.json` dosyaları. Dosya ≤ 4 MB ise TAMAMI okunur (`spawnedFrom` dosyanın ortasında olabilir; gerçek veri: 63 dosya, en büyük 318 KB, ort. 300 KB). Tam `JSON.parse` YOK (63 dosyada ~505 ms); ham metinde `"spawnedFrom":{` bulunur, yalnız o nesne dilimi ayrıştırılır (~55 ms; mtime önbelleği). > 4 MB: eski baş 8 KB + son 64 KB yolu, zincir alanları boş.
+  Okunan: `spawnedFrom.sessionId` (üst `local_`), `spawnedFrom.name` (kısa ad), `spawnedFrom.title` (üstün başlığı, yedek), üst düzey `title` (`titleSource`'tan hemen önceki), `model` (`model_kisa`), `cwd`. İç haritalar: `_local_bilgi` local_id → {ust, ad_kisa, ust_baslik, baslik, model, cwd}; `_local_cli` local_id → [cli] (ters harita).
+- `startChain` (`firstSessionId`, `depth`) KULLANILMAZ: yalnız otomatik başlatma zincirini sayar, gerçek tepe değildir (elle başlatılan devir halkasında sıfırlanır).
+- Müdür alanları (`tara()` sonunda `zincir_uygula`, katlar kurulduktan sonra tek geçiş; `katlari_kur` tek başına üretmez):
+  - `ust` (string): üst `local_id` ya da "". Üst 48 saat penceresinde/katta olmasa da dolu.
+  - `ust_mid`: üst oturum bu çıktıda bir müdürse onun transcript `id`'si (aynı local'e birden çok transcript düşerse en yenisi), değilse "".
+  - `ust_baslik`: üstün local `title`'ı, yoksa üst müdürün `title`'ı, yoksa `spawnedFrom.title`; markdown'suz, ≤ 60 karakter.
+  - `kok`, `derinlik`, `ata`: aynı projede kalarak `ust` zincirinde çıkılabilen en üst `local_id`; `derinlik` = ona adım sayısı (kok = 0); `ata` = kok'tan doğrudan üste local_id dizisi. Aynı proje: iki halka da çıktıda ise kat adı eşit; değilse `cwd`'nin proje yolu (`_proje_yolu`; eşit ya da alt klasör) ya da o yolun kat adı (`_kat_adi`). Zincir başka projeye geçince, dosyası olmayan üstte ya da döngüde durur; en çok 64 adım. `local_id` yoksa kok "".
+  - `rutbe`: "direktor" (müdür `model` == fable; boşsa local json modeli) | "serit" (doğrudan üstü direktör — proje sınırı aranmaz — ya da elle şerit etiketi var) | "".
+  - `serit`, `serit_kaynak`: (a) kullanıcı katmanı `serit_etiketleri {local_id: "Etiket"}` → "kullanici"; (b) local başlıkta ya da müdür başlığında "<X> şeridi" / "<X> lane" → X, "baslik"; (c) yalnız rutbe "serit" ise başlıktan tahmin (sürüm `vNN` ve proje öneki FF/Fluff Frenzy/Overtime/kat adı atılır, ":" öncesi ilk 2 sözcük, ≤ 14 karakter; 2 sözcük sığmazsa ilki) → "tahmin"; (d) "" / "".
+  - `cocuk_say` (int): bu oturumdan başlatılmış local oturum sayısı (pencere dışı dahil, bütün local dosyalardan).
+  - `torun_etkin` (bool): bu çıktıdaki bir torunu (ust zinciri, proje sınırı yok) working/delegating/waiting.
+- Elle etiket yazımı: `Okuyucu.serit_kaydet(local_id, etiket)` → `AyarKaynak.kullanici_yaz("serit_etiketleri", …)` (kullanıcı katmanı; `ayarlar.json`'a yazmaz). Boş etiket kaydı siler.
+- Görünüm yardımcıları `scripts/zincir.gd` (`Zincir`, saf, saat parametreyle): `cocuklar(kat, local_id)`, `arsivde_mi(m, simdi)`, `ozet(kat, simdi)` = {direktorler, seritler, calisan_isci, arsiv, gorunen}, `yol(kat, m)`.
+  Arşiv kuralı: state idle/away VE rutbe != direktor VE `torun_etkin` değil VE [sessizlik > 1 gün YA DA (rutbe "" VE `cocuk_say` > 0 VE sessizlik > 2 saat)].
+- `ESLEME_SURUM` artırılmadı: kat/şirket eşlemesi değişmedi (Puantaj imzası etkilenmez).
+- Gerçek veri ölçümü (2026-11-27, `tools/zincir_tablo.gd`): 51 müdür, 46'sı bağlı (spawnedFrom dolu), `ust` doğru 46/46 (%100). FF katı: 24 müdür (24 bağlı, 24 doğru); `Zincir.ozet`: direktör 1, şerit 2, görünen 7, arşiv 17 (torun yayılımı direktörde durur). İlk `tara()` 1555 → ~1630 ms (+%5).

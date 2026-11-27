@@ -860,7 +860,7 @@ func _bolum_kart() -> void:
 		_not("kart icerik", ic)
 		_kontrol("kart: 1. satır şirket adı", String(ic["ust"]) == "Fluff Frenzy")
 		_kontrol("kart: 2. satır 'Seni bekliyor: <soru>'", String(ic["orta"]) == "Seni bekliyor: v76'ya geçeyim mi?")
-		_kontrol("kart: 3. satır 'Geronimo bekliyor · az önce'", String(ic["alt"]).begins_with("Geronimo bekliyor · "))
+		_kontrol("kart: 3. satır '<ad> bekliyor · az önce'", String(ic["alt"]).begins_with(String(app._mudur_bul("m1")["ad"]) + " bekliyor · "))   # v10.2: rol birincil ad
 		_kaydet_img(app._bildirim.pencere.get_texture().get_image(), "kart_soru")
 	# işçi bitti kartı (özet): 3. satır "Max işini bitirdi · 14 dk"
 	var ic2 := Kart.icerik({"tur": "isci_bitti", "kat": "Fluff Frenzy", "ad": "Max", "tip": "uygulayici", "sure": 840.0, "desc": "Boss animasyonlarını yap", "zaman": 0.0})

@@ -28,6 +28,7 @@ const LAYOUT := {
 	1: {"fx": 5.2, "fz": 4.8, "ad": [Vector3(-0.2, 0, -0.1)]},
 	2: {"fx": 7.0, "fz": 4.8, "ad": [Vector3(-1.6, 0, -0.1), Vector3(1.6, 0, -0.1)]},
 	3: {"fx": 8.5, "fz": 4.8, "ad": [Vector3(-2.6, 0, -0.1), Vector3(0.0, 0, -0.1), Vector3(2.6, 0, -0.1)]},
+	4: {"fx": 10.8, "fz": 4.8, "ad": [Vector3(-3.9, 0, -0.1), Vector3(-1.3, 0, -0.1), Vector3(1.3, 0, -0.1), Vector3(3.9, 0, -0.1)]},   # v10.2: direktör + 3
 }
 
 var saat := 14.0
@@ -68,7 +69,7 @@ var _oa := {}               ## v8b: müdür olay animasyonu {mid: {tur, t0}} (be
 const OA_SN := 3.0
 
 ## v9.2: maket + logo + ziyaret
-const LOGO_X := {1: -1.7, 2: 0.0, 3: -1.3}   ## arka duvarda logo x (müdür masaları arasındaki boşluklar)
+const LOGO_X := {1: -1.7, 2: 0.0, 3: -1.3, 4: -2.6}   ## arka duvarda logo x (müdür masaları arasındaki boşluklar)
 const ZIYARET_HIZ := 1.15                    ## yürüme hızı (birim/sn)
 const ZIYARET_MAX := 2                       ## aynı anda en çok kişi
 var maket_acik := OS.get_environment("OFIS_MAKET") != "0"   ## OFIS_MAKET=0: maket + ziyaret kapalı (performans karşılaştırması)
@@ -331,22 +332,45 @@ static func _sira_kucuk(a: Dictionary, b: Dictionary) -> bool:
 		return Bekleme.yas_sn(a) > Bekleme.yas_sn(b)
 	return false
 
+## v10.2: rütbe önce (direktör -> şeritler harf sırasıyla -> diğerleri), sonra durum sırası.
+static func _rutbe_no(m: Dictionary) -> int:
+	var r := String(m.get("rutbe", ""))
+	if r == "direktor" or bool(m.get("direktor", false)):
+		return 0
+	return 1 if r == "serit" else 2
+
+static func _rutbe_kucuk(a: Dictionary, b: Dictionary) -> bool:
+	var ra := _rutbe_no(a)
+	var rb := _rutbe_no(b)
+	if ra != rb:
+		return ra < rb
+	if ra == 1:
+		var ha := String(a.get("serit_harf", ""))
+		var hb := String(b.get("serit_harf", ""))
+		if ha != hb:
+			return ha < hb
+	return _sira_kucuk(a, b)
+
+## Etkin = away değil ve zincirde arşive katlanmamış.
 func _etkin() -> Array:
 	var yon: Array = []
+	var simdi := Bekleme.simdi()
 	for m in floor_d.get("managers", []):
-		if m.get("state", "") != "away":
+		if m.get("state", "") != "away" and not Zincir.arsivde_mi(m, simdi):
 			yon.append(m)
-	yon.sort_custom(_sira_kucuk)
+	yon.sort_custom(_rutbe_kucuk)
 	return yon
 
-## Diorama yalnız ilk 3 etkin oturumu gösterir; hepsi alttaki kaydırılabilir listede.
+## Diorama ilk 3 etkin oturumu gösterir; katta direktör varsa 4 (direktör + 3); hepsi alttaki listede.
 func _gorunen() -> Array:
-	return _etkin().slice(0, 3)
+	var e := _etkin()
+	return e.slice(0, 4 if (not e.is_empty() and _rutbe_no(e[0]) == 0) else 3)
 
 func _arsivdekiler() -> Array:
 	var away: Array = []
+	var simdi := Bekleme.simdi()
 	for m in floor_d.get("managers", []):
-		if m.get("state", "") == "away":
+		if m.get("state", "") == "away" or Zincir.arsivde_mi(m, simdi):
 			away.append(m)
 	return away
 
@@ -354,7 +378,7 @@ func _kur_sahne() -> void:
 	_temizle()
 	Modeller.gece_karart = 0.0
 	var yon := _gorunen()
-	var lay: Dictionary = LAYOUT[clampi(maxi(yon.size(), 1), 1, 3)]
+	var lay: Dictionary = LAYOUT[clampi(maxi(yon.size(), 1), 1, 4)]
 	_fx = lay["fx"]
 	_fz = lay["fz"]
 	var sirket := Modeller.sirket_renk(floor_d.get("name", "?"), [])
@@ -478,7 +502,7 @@ func _lamba(masa: Node3D) -> void:
 
 func _yonetici(isl: Node3D, m: Dictionary, direktor := false) -> void:
 	var st: String = m.get("state", "idle")
-	var tohum := Modeller.tohum_of(str(m.get("ad", m.get("id", ""))))
+	var tohum := Modeller.tohum_of(str(m.get("kisi_ad", m.get("ad", m.get("id", "")))))
 	var poz := "otur_yaz"
 	var durum := "calisiyor"
 	var balon := ""
@@ -1161,7 +1185,7 @@ func _logo_kur(n_yon: int) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bz := -_fz / 2.0 - 0.07
-	var lx: float = LOGO_X[clampi(maxi(n_yon, 1), 1, 3)]
+	var lx: float = LOGO_X[clampi(maxi(n_yon, 1), 1, 4)]
 	mi.transform = Transform3D(kamera.basis, Vector3(lx, 1.15, bz + 0.3))
 	kok.add_child(mi)
 	_logo_node = mi

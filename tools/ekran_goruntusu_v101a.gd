@@ -447,7 +447,7 @@ func _bolum_serit_kart() -> void:
 		_kaydet_img(s.pencere.get_texture().get_image(), "serit_direktor")
 	s._odak_ata(s.isler[i1])
 	await _bekle(0.7)
-	_kontrol("başka oturum: 1. satırda ★ yok ('%s')" % s.satir1_metni(), not s.satir1_metni().begins_with("★ "))
+	_kontrol("başka oturum: 1. satırda ★ yok ('%s')" % s.satir1_metni(), not s.satir1_metni().begins_with("★ ") or s.satir1_metni().begins_with("★ → "))   # v10.2b: rütbeli şeritte yol "★ → A …" ile başlar
 	if s.pencere != null:
 		_kaydet_img(s.pencere.get_texture().get_image(), "serit_normal")
 	app.mod_uygula("plaza")

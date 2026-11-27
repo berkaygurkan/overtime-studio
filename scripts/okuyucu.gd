@@ -40,6 +40,7 @@ var _bas_onbellek: Dictionary = {}      # yol -> ilk insan isteği (baş değiş
 var _onbellek: Dictionary = {}         # yol -> {mtime, size, veri}
 var baglam_ayar := {"pencere": 1000000, "uyari": 300000, "devir": 400000}   # v10a: bağlam halkası (ayarlar.json "baglam")
 var kat_ad_elle: Dictionary = {}        # v9.6: kullanıcının arayüzden verdiği kat adları {eski ad: yeni ad} (otomatik adı ezer, geri çevrilmez)
+var serit_etiketleri: Dictionary = {}   # v10.2: elle şerit etiketi {local_id: "Etiket"} (kullanıcı katmanı; serit_kaydet)
 var _ayar_surum := 0                    # v9.6: AyarKaynak.surum değişince tara() ayarları yeniden yükler
 
 
@@ -53,6 +54,7 @@ func yeniden_yukle() -> void:
 	ad_sabit = []
 	gizli_klasorler = []
 	kat_ad_elle = {}
+	serit_etiketleri = {}
 	_kilit = {}
 	_ayarlari_yukle()
 
@@ -103,6 +105,13 @@ func _ayarlari_yukle() -> void:
 			for k in ["pencere", "uyari", "devir"]:
 				if d["baglam"].get(k) != null and int(d["baglam"][k]) > 0:
 					baglam_ayar[k] = int(d["baglam"][k])
+		if d is Dictionary and d.get("serit_etiketleri") is Dictionary:   # v10.2: {local_id: "Etiket"} (boş = kayıt yok)
+			for k in d["serit_etiketleri"]:
+				var e := String(d["serit_etiketleri"][k]).strip_edges()
+				if e == "":
+					serit_etiketleri.erase(String(k))
+				else:
+					serit_etiketleri[String(k)] = e
 		if d is Dictionary and d.get("oturum_sirket") is Dictionary:
 			for k in d["oturum_sirket"]:
 				oturum_sirket[String(k)] = String(d["oturum_sirket"][k])
@@ -137,7 +146,9 @@ func tara(simdi: float = -1.0) -> Dictionary:
 			if m.is_empty():
 				continue
 			oturumlar.append({"m": m, "proje": _proje_yolu(String(m.get("_cwd", "")), pdir), "mt": mt, "ilk": _ilk_istek(fyol)})
-	return {"now": simdi, "floors": katlari_kur(oturumlar, simdi)}
+	var katlar := katlari_kur(oturumlar, simdi)
+	zincir_uygula(katlar)
+	return {"now": simdi, "floors": katlar}
 
 
 ## pdir (transcript klasör adı) bir alt projeye (gruplar değerleri) ait mi? ad_haritasi anahtarlarının klasör adında geçmesine bakar.
@@ -1264,10 +1275,13 @@ func _yeniden_adlandir(eski: String, yeni: String) -> void:
 const LOCAL_TARAMA_SN := 60.0
 const LOCAL_BAS_BAYT := 8192
 const LOCAL_SON_BAYT := 65536
+const LOCAL_TAM_BAYT := 4 * 1024 * 1024   # v10.2: bundan küçük local_*.json tamamen okunur (gerçek veri: en büyük 318 KB, ort. 300 KB)
 const SON_MESAJ_MAX := 1500
 var claude_data_kok := ""               # boşsa OFIS_CLAUDE_DATA ya da %LOCALAPPDATA%/Claude-Data
 var _local_onb: Dictionary = {}         # dosya yolu -> {mt, local, cli:[...]}
 var _local_harita: Dictionary = {}      # cli kimliği -> local_ kimliği
+var _local_bilgi: Dictionary = {}       # v10.2: local_ kimliği -> {ust, ad_kisa, ust_baslik, baslik, model, cwd}
+var _local_cli: Dictionary = {}         # v10.2: local_ kimliği -> [cli kimlikleri] (ters harita)
 var _local_son_ms := -1000000
 var local_tarama_say := 0               # test: kaç kez gerçekten dizin tarandı
 
@@ -1297,25 +1311,104 @@ func _local_dosya_oku(yol: String, mt: float) -> Dictionary:
 	if f == null:
 		return {}
 	var n := f.get_length()
-	var bas := f.get_buffer(mini(n, LOCAL_BAS_BAYT)).get_string_from_ascii()
+	var buf := PackedByteArray()
+	var bas: String
+	var tail: String
+	if n <= LOCAL_TAM_BAYT:   # v10.2: spawnedFrom dosyanın ortasında olabilir -> tamamı okunur (tam JSON.parse YOK: 63 dosyada 505 ms; bul ~55 ms)
+		buf = f.get_buffer(n)
+		bas = buf.get_string_from_ascii()   # bayt = karakter: konumlar bayt dizisiyle aynı; UTF-8 yalnız alınan dilimde çözülür
+		tail = bas
+	else:
+		bas = f.get_buffer(mini(n, LOCAL_BAS_BAYT)).get_string_from_ascii()
+		f.seek(maxi(LOCAL_BAS_BAYT, n - LOCAL_SON_BAYT))
+		tail = f.get_buffer(mini(n - f.get_position(), LOCAL_SON_BAYT)).get_string_from_ascii()
+	f.close()
 	var loc := _json_deger(bas, "sessionId")
 	var cli: Array = []
 	var c1 := _json_deger(bas, "cliSessionId")
 	if c1 != "":
 		cli.append(c1)
-	var tail := bas
-	if n > LOCAL_BAS_BAYT:
-		f.seek(maxi(LOCAL_BAS_BAYT, n - LOCAL_SON_BAYT))
-		tail = f.get_buffer(mini(n - f.get_position(), LOCAL_SON_BAYT)).get_string_from_ascii()
-	f.close()
 	var c2 := _json_deger(tail, "lastAssistantCliSessionId", true)
 	if c2 == "":
 		c2 = _json_deger(bas, "lastAssistantCliSessionId")
 	if c2 != "" and not (c2 in cli):
 		cli.append(c2)
-	if not loc.begins_with("local_") or cli.is_empty():
+	if not loc.begins_with("local_"):
 		return {}
-	return {"mt": mt, "local": loc, "cli": cli}
+	var d := {"mt": mt, "local": loc, "cli": cli, "ust": "", "ad_kisa": "", "ust_baslik": "", "baslik": "", "model": "", "cwd": ""}
+	if not buf.is_empty():
+		# v10.2: üretim zinciri. spawnedFrom = {sessionId (üst local_), title (üstün başlığı), name (bu oturumun kısa adı), ...}
+		var sf := _json_nesne(bas, buf, "spawnedFrom")
+		var u := String(sf.get("sessionId", ""))
+		d["ust"] = u if u.begins_with("local_") and u != loc else ""
+		d["ad_kisa"] = String(sf.get("name", ""))
+		d["ust_baslik"] = String(sf.get("title", ""))
+		var sf_i := bas.find("\"spawnedFrom\":{")
+		var ts_i := bas.find("\",\"titleSource\"")   # üst düzey title hemen titleSource'tan önce yazılır
+		var tb := bas.rfind("\"title\":\"", ts_i) if ts_i > 0 else bas.find("\"title\":\"")
+		if tb >= 0 and (ts_i > 0 or sf_i < 0 or tb < sf_i):
+			d["baslik"] = _json_dize(bas, buf, tb + 9)
+		var mi := bas.find("\"model\":\"")
+		if mi >= 0 and (sf_i < 0 or mi < sf_i):
+			d["model"] = model_kisa(_json_dize(bas, buf, mi + 9))
+		var ci := bas.find("\"cwd\":\"")
+		if ci >= 0 and (sf_i < 0 or ci < sf_i):
+			d["cwd"] = _json_dize(bas, buf, ci + 7)
+	if cli.is_empty() and String(d["ust"]) == "":
+		return {}
+	return d
+
+
+## v10.2: i = açılış tırnağından sonraki konum; kaçışsız tırnağa kadarki dize UTF-8 çözülüp JSON kaçışlarından arındırılır.
+static func _json_dize(s: String, buf: PackedByteArray, i: int) -> String:
+	var j := i
+	var n := s.length()
+	while j < n:
+		var c := s.unicode_at(j)
+		if c == 92:   # ters bölü: sonraki karakter kaçışlı
+			j += 2
+			continue
+		if c == 34:
+			break
+		j += 1
+	if j >= n:
+		return ""
+	var ham := buf.slice(i, j).get_string_from_utf8()
+	var v = JSON.parse_string("\"" + ham + "\"")
+	return String(v) if v is String else ham
+
+
+## v10.2: `"anahtar":{...}` nesnesi (dize içindeki parantezler sayılmaz); yalnız o dilim JSON olarak ayrıştırılır. Yoksa {}.
+static func _json_nesne(s: String, buf: PackedByteArray, anahtar: String) -> Dictionary:
+	var k := "\"%s\":{" % anahtar
+	var i := s.find(k)
+	if i < 0:
+		return {}
+	i += k.length() - 1
+	var j := i
+	var n := s.length()
+	var derin := 0
+	var dizede := false
+	while j < n:
+		var c := s.unicode_at(j)
+		if dizede:
+			if c == 92:
+				j += 1
+			elif c == 34:
+				dizede = false
+		elif c == 34:
+			dizede = true
+		elif c == 123:
+			derin += 1
+		elif c == 125:
+			derin -= 1
+			if derin == 0:
+				break
+		j += 1
+	if j >= n:
+		return {}
+	var v = JSON.parse_string(buf.slice(i, j + 1).get_string_from_utf8())
+	return v if v is Dictionary else {}
 
 
 ## Dizini tarar (en sık LOCAL_TARAMA_SN'de bir; zorla = test). Yeni/değişen dosyalar okunur, kalanlar önbellekten gelir.
@@ -1327,6 +1420,8 @@ func local_tara(zorla := false) -> void:
 	var kokd := _claude_data_yolu()
 	if kokd == "" or not DirAccess.dir_exists_absolute(kokd):
 		_local_harita.clear()
+		_local_bilgi.clear()
+		_local_cli.clear()
 		return
 	local_tarama_say += 1
 	var gorulen := {}
@@ -1353,12 +1448,210 @@ func local_tara(zorla := false) -> void:
 		if not gorulen.has(yol):
 			_local_onb.erase(yol)
 	_local_harita.clear()
+	_local_bilgi.clear()
+	_local_cli.clear()
 	for yol in _local_onb:
 		var d: Dictionary = _local_onb[yol]
+		if d.is_empty():
+			continue
+		var lid := String(d["local"])
+		_local_bilgi[lid] = {"ust": d.get("ust", ""), "ad_kisa": d.get("ad_kisa", ""), "ust_baslik": d.get("ust_baslik", ""),
+			"baslik": d.get("baslik", ""), "model": d.get("model", ""), "cwd": d.get("cwd", "")}
+		if not _local_cli.has(lid):
+			_local_cli[lid] = []
 		for c in d.get("cli", []):
-			_local_harita[String(c)] = String(d["local"])
+			_local_harita[String(c)] = lid
+			_local_cli[lid].append(String(c))
 
 
 ## Transcript (cli) kimliği -> Claude uygulamasındaki `local_<uuid>`; bulunamazsa "".
 func local_id_of(cli_id: String) -> String:
 	return String(_local_harita.get(cli_id, ""))
+
+
+# ---------------------------------------------------------------- v10.2: üretim zinciri (kim kimin altında çalışıyor)
+## Müdürlere tek geçişte eklenir (tara() sonunda, katlar kurulduktan sonra; kaynak `_local_bilgi` = local_*.json spawnedFrom):
+##   ust, ust_mid, ust_baslik, kok, derinlik, ata (kok -> üst local_id dizisi, yalnız aynı proje), rutbe, serit, serit_kaynak,
+##   cocuk_say (bu oturumdan başlatılmış local oturum sayısı, pencere dışı dahil), torun_etkin (çıktıdaki bir torun working/delegating/waiting).
+## Görünümler alanları `Zincir` (scripts/zincir.gd) yardımcılarıyla kullanır.
+const ZINCIR_MAX_ADIM := 64
+const SERIT_MAX := 14
+const SERIT_ONEKLER := ["ff", "fluff", "frenzy", "overtime"]   # dil: yok (başlık öneki ayıklama)
+const ETKIN := ["working", "delegating", "waiting"]
+
+
+func zincir_uygula(katlar: Array) -> void:
+	var by_local := {}   # local_id -> {m, kat, yol} (aynı local'e birden çok transcript düşerse en yenisi)
+	var hepsi: Array = []
+	for kat in katlar:
+		for m in kat["managers"]:
+			hepsi.append(m)
+			var l := String(m.get("local_id", ""))
+			if l != "" and (not by_local.has(l) or float(m["last_active"]) > float(by_local[l]["m"]["last_active"])):
+				by_local[l] = {"m": m, "kat": String(kat["name"]), "yol": String(kat["path"])}
+	var cocuk := {}
+	for l in _local_bilgi:
+		var u := String(_local_bilgi[l].get("ust", ""))
+		if u != "":
+			cocuk[u] = int(cocuk.get(u, 0)) + 1
+	for kat in katlar:
+		for m in kat["managers"]:
+			_zincir_mudur(m, String(kat["name"]), String(kat["path"]), by_local)
+			var l2 := String(m.get("local_id", ""))
+			m["cocuk_say"] = int(cocuk.get(l2, 0)) if l2 != "" else 0
+			m["torun_etkin"] = false
+	for m in hepsi:   # etkin müdürün bütün ataları (proje sınırı yok) "etkin torunlu" olur
+		if not (String(m["state"]) in ETKIN):
+			continue
+		var u := String(m["ust"])
+		var gor := {String(m["local_id"]): true}
+		var adim := 0
+		while u != "" and not gor.has(u) and adim < ZINCIR_MAX_ADIM:
+			gor[u] = true
+			adim += 1
+			if by_local.has(u):
+				by_local[u]["m"]["torun_etkin"] = true
+			if model_kisa(String(_local_bilgi.get(u, {}).get("model", ""))) == "fable":
+				break   # v10.2: yayılım direktörde durur; direktörün ataları devir halkasıdır, amiri değil
+			u = String(_local_bilgi.get(u, {}).get("ust", ""))
+
+
+func _zincir_mudur(m: Dictionary, katad: String, katyol: String, by_local: Dictionary) -> void:
+	var lid := String(m.get("local_id", ""))
+	var b: Dictionary = _local_bilgi.get(lid, {}) if lid != "" else {}
+	var ust := String(b.get("ust", ""))
+	m["ust"] = ust
+	m["ust_mid"] = String(by_local[ust]["m"]["id"]) if ust != "" and by_local.has(ust) else ""
+	var ub := ""
+	if ust != "":
+		ub = String(_local_bilgi.get(ust, {}).get("baslik", ""))
+		if ub == "" and by_local.has(ust):
+			ub = String(by_local[ust]["m"]["title"])
+		if ub == "":
+			ub = String(b.get("ust_baslik", ""))
+	m["ust_baslik"] = _kisalt(Yazi.duz(ub), 60) if ub != "" else ""
+	# kok: aynı projede kalarak çıkılabilen en üst halka (başka projeye geçince, dosyası olmayan üstte ya da döngüde durur)
+	var benyol := _proje_yolu(String(b.get("cwd", "")), katyol)
+	var cur := lid
+	var ata: Array = []
+	var gor := {lid: true}
+	while lid != "" and ata.size() < ZINCIR_MAX_ADIM:
+		var u := String(_local_bilgi.get(cur, {}).get("ust", ""))
+		if u == "" or gor.has(u) or not _local_bilgi.has(u):
+			break
+		var ukat := String(by_local[u]["kat"]) if by_local.has(u) else ""
+		var uyol := _proje_yolu(String(_local_bilgi[u].get("cwd", "")), String(by_local[u]["yol"]) if by_local.has(u) else "")
+		if not _ayni_proje(katad, benyol, ukat, uyol):
+			break
+		gor[u] = true
+		ata.push_front(u)
+		cur = u
+	m["kok"] = cur
+	m["derinlik"] = ata.size()
+	m["ata"] = ata
+	# rütbe
+	var model := String(m.get("model", ""))
+	if model == "":
+		model = String(b.get("model", ""))
+	var rutbe := ""
+	if model == "fable":
+		rutbe = "direktor"
+	elif ust != "" and _zincir_model(ust, by_local) == "fable":
+		rutbe = "serit"
+	elif lid != "" and serit_etiketleri.has(lid):
+		rutbe = "serit"
+	m["rutbe"] = rutbe
+	# şerit etiketi: elle > başlıkta "<X> şeridi"/"<X> lane" > (yalnız şerit rütbesi) başlıktan tahmin
+	var etiket := ""
+	var kaynak := ""
+	if lid != "" and serit_etiketleri.has(lid):
+		etiket = String(serit_etiketleri[lid])
+		kaynak = "kullanici"
+	else:
+		for t in [String(b.get("baslik", "")), String(m.get("title", ""))]:
+			etiket = serit_basliktan(t)
+			if etiket != "":
+				kaynak = "baslik"
+				break
+		if etiket == "" and rutbe == "serit":
+			var t2 := String(b.get("baslik", ""))
+			etiket = serit_tahmin(t2 if t2 != "" else String(m.get("title", "")), katad)
+			if etiket != "":
+				kaynak = "tahmin"
+	m["serit"] = etiket
+	m["serit_kaynak"] = kaynak
+
+
+func _zincir_model(l: String, by_local: Dictionary) -> String:
+	if by_local.has(l) and String(by_local[l]["m"].get("model", "")) != "":
+		return String(by_local[l]["m"]["model"])
+	return String(_local_bilgi.get(l, {}).get("model", ""))
+
+
+## İki halka aynı projede mi? İkisi de katta: kat adı. Değilse proje yolu (eşit ya da biri ötekinin alt klasörü) ya da yolun kat adı.
+func _ayni_proje(kat_a: String, yol_a: String, kat_b: String, yol_b: String) -> bool:
+	if kat_a != "" and kat_b != "":
+		return kat_a == kat_b
+	var pa := yol_a.replace("\\", "/").to_lower().trim_suffix("/")
+	var pb := yol_b.replace("\\", "/").to_lower().trim_suffix("/")
+	if pa != "" and pb != "" and (pa == pb or pa.begins_with(pb + "/") or pb.begins_with(pa + "/")):
+		return true
+	if kat_a != "" and yol_b != "" and _kat_adi(yol_b) == kat_a:
+		return true
+	if kat_b != "" and yol_a != "" and _kat_adi(yol_a) == kat_b:
+		return true
+	return false
+
+
+static var _rx_serit: RegEx
+static var _rx_surum: RegEx
+
+
+## Başlıkta "<X> şeridi" / "<X> lane" -> X (ör. "FF Oynanış şeridi: v99 …" -> "Oynanış"); yoksa "".
+static func serit_basliktan(t: String) -> String:
+	if t == "":
+		return ""
+	if _rx_serit == null:
+		_rx_serit = RegEx.create_from_string("([\\p{L}\\p{N}][\\p{L}\\p{N}&+-]*)\\s+(?:şeridi|Şeridi|ŞERİDİ|lane|Lane|LANE)(?![\\p{L}\\p{N}])")   # dil: yok (desen)
+	var e := _rx_serit.search(t)
+	if e == null:
+		return ""
+	return e.get_string(1).substr(0, SERIT_MAX)
+
+
+## Şerit rütbeli müdürün başlığından kısa rol: proje öneki (FF, Fluff Frenzy, Overtime, kat adı) ve sürüm (vNN) atılır,
+## ":" öncesi ilk 2 sözcük, ≤ 14 karakter (2 sözcük sığmazsa ilki).
+static func serit_tahmin(t: String, katad: String) -> String:
+	if _rx_surum == null:
+		_rx_surum = RegEx.create_from_string("(?<![\\p{L}\\p{N}])[vV]\\d+(?:[.,]\\d+)*[a-z]?(?![\\p{L}\\p{N}])")
+	var s := _rx_surum.sub(Yazi.duz(t), "", true)
+	var onek: Array = SERIT_ONEKLER.duplicate()
+	for w in katad.to_lower().split(" ", false):
+		onek.append(w)
+	var degisti := true
+	while degisti:
+		var s2 := s.strip_edges().lstrip(":-—–·|/,.").strip_edges()
+		var ilk := s2.get_slice(" ", 0)
+		if ilk != "" and ilk.to_lower().rstrip(":,") in onek:
+			s2 = s2.substr(ilk.length())
+		degisti = s2 != s
+		s = s2
+	var c := s.find(":")
+	if c >= 0:
+		s = s.substr(0, c)
+	var sz := s.split(" ", false)
+	if sz.is_empty():
+		return ""
+	var noktalama := ",.;:!?—–-·|/()\"'"
+	var iki := " ".join(sz.slice(0, 2)).strip_edges().rstrip(noktalama)
+	if iki.length() <= SERIT_MAX:
+		return iki
+	return String(sz[0]).rstrip(noktalama).substr(0, SERIT_MAX)
+
+
+## Elle şerit etiketi (kullanıcı katmanı `serit_etiketleri`; ayarlar.json'a yazılmaz). Boş etiket = kaydı sil.
+static func serit_kaydet(local_id: String, etiket: String) -> void:
+	if local_id == "":
+		return
+	var e := etiket.strip_edges()
+	AyarKaynak.kullanici_yaz("serit_etiketleri", local_id, null if e == "" else e)

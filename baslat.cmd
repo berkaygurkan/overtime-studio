@@ -1,6 +1,8 @@
 @echo off
-rem Overtime'i acar (konsol penceresi acmadan). En yeni exe (v10.1 > v10 > v9.6.5 > v9.6.4 > v9.6.3 > v9.6.2 > v9.6.1 > v9.6 > v9.5.1 > v9.5 > v9.4.4 > v9.4.3 > v9.4.2 > v9.4.1 > v9.4 > v9.3 > v9.2.1 > v9.2 > v9.1 > v9 > v8 > eski), yoksa Godot ile.
-if exist "%~dp0build\Overtime_v10_1\Overtime.exe" (
+rem Overtime'i acar (konsol penceresi acmadan). En yeni exe (v10.2 > v10.1 > v10 > v9.6.5 > v9.6.4 > v9.6.3 > v9.6.2 > v9.6.1 > v9.6 > v9.5.1 > v9.5 > v9.4.4 > v9.4.3 > v9.4.2 > v9.4.1 > v9.4 > v9.3 > v9.2.1 > v9.2 > v9.1 > v9 > v8 > eski), yoksa Godot ile.
+if exist "%~dp0build\Overtime_v10_2\Overtime.exe" (
+  start "" "%~dp0build\Overtime_v10_2\Overtime.exe"
+) else if exist "%~dp0build\Overtime_v10_1\Overtime.exe" (
   start "" "%~dp0build\Overtime_v10_1\Overtime.exe"
 ) else if exist "%~dp0build\Overtime_v10\Overtime.exe" (
   start "" "%~dp0build\Overtime_v10\Overtime.exe"

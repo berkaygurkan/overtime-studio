@@ -62,6 +62,7 @@ var _hover := false
 var _kare := 0
 var _m_t0 := 0                      ## kayan metin başlangıcı (msec)
 var _marq_gerek := false
+const OK_W := 21.0   ## v10.2b: yol okunun (vektör) genişliği
 var _m_tasma := 0.0
 var _m_metin := ""
 var _marq: Timer
@@ -321,6 +322,30 @@ static func arac_fiil(t: String, tip := "") -> String:
 			return Dil.t("işleri dağıtıyor")
 	return Dil.t("çalışıyor")
 
+var _yerel_harita: Dictionary = {}   ## v10.2b: local_id -> müdür (tüm katlar; yol ★ kararı için)
+
+## v10.2b: rütbeli (şerit) müdürde 1. satır yolu: segmentler (katta olan, direktör hariç halkalar; "A Oynanış") + ★ (zincirde direktör var mı).
+## Rütbesiz ve direktör müdürde yol yok.
+func _yol_bilgi(f: Dictionary, m: Dictionary) -> Dictionary:
+	if String(m.get("rutbe", "")) != "serit":
+		return {"yol": [], "yildiz": false}
+	var segs: Array = []
+	for x in Zincir.yol(f, m):
+		if String(x.get("rutbe", "")) == "direktor":
+			continue
+		segs.append(String(x.get("ad", "")).replace(" · ", " "))
+	var yildiz := false
+	var u := String(m.get("ust", ""))
+	for i in 8:
+		if u == "" or not _yerel_harita.has(u):
+			break
+		var um: Dictionary = _yerel_harita[u]
+		if String(um.get("rutbe", "")) == "direktor":
+			yildiz = true
+			break
+		u = String(um.get("ust", ""))
+	return {"yol": segs, "yildiz": yildiz}
+
 func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 	var st := String(m.get("state", ""))
 	var ad := String(m.get("ad", Dil.t("Müdür")))
@@ -344,7 +369,18 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			bir = "%s · %s" % [surum, fiil if fiil != "" else Dil.t("çalışıyor")]
 	var satirlar: Array = []
 	if st == "waiting":
-		satirlar.append({"m": "%s · %s" % [Bekleme.bekliyor_metni(m), ad], "tur": "bekliyor"})   # v10a: "Seni bekliyor · 14 dk · Geronimo"
+		var serit_ek := ""   # v10.2b: rütbesiz halka bir şeridin altındaysa şerit adı sona eklenir (şerit müdürünün adı zaten şerit adıdır)
+		if String(m.get("rutbe", "")) == "":
+			var uu := String(m.get("ust", ""))
+			for _i in 8:
+				if uu == "" or not _yerel_harita.has(uu):
+					break
+				var um: Dictionary = _yerel_harita[uu]
+				if String(um.get("rutbe", "")) == "serit":
+					serit_ek = " · " + String(um.get("ad", "")).replace(" · ", " ")
+					break
+				uu = String(um.get("ust", ""))
+		satirlar.append({"m": "%s · %s%s" % [Bekleme.bekliyor_metni(m), ad, serit_ek], "tur": "bekliyor"})   # v10a: "Seni bekliyor · 14 dk · Geronimo" (v10.2b: "… · Geronimo · A Oynanış")   # dil: yok
 		var sec_s: Array = []
 		for x in m.get("secenekler", []):
 			sec_s.append(Detay.secenek_temiz(String(x)))
@@ -357,7 +393,7 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			continue
 		isci_var = true
 		var wd := Yazi.kisalt_sozcuk(Yazi.duz(String(w.get("desc", ""))), 64)
-		satirlar.append({"m": "%s · %s — %s · %s" % [String(w.get("ad", "")), Sprites.unvan(String(w.get("type", ""))), wd, Detay.fmt_dur(now - float(w.get("started", now)))], "tur": ""})
+		satirlar.append({"m": ("› " if String(m.get("rutbe", "")) == "serit" else "") + "%s · %s — %s · %s" % [String(w.get("ad", "")), Sprites.unvan(String(w.get("type", ""))), wd, Detay.fmt_dur(now - float(w.get("started", now)))], "tur": ""})
 		if arac == "" and String(w.get("last_tool", "")) != "":
 			arac = arac_fiil(String(w.get("last_tool", "")), String(w.get("type", "")))
 	if st == "working" or st == "delegating":
@@ -392,11 +428,13 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		satirlar.append({"m": Yazi.kisalt_sozcuk(ozet, 90), "tur": ""})
 	if satirlar.is_empty():
 		satirlar.append({"m": Dil.t("%s · son hareket %s önce") % [ad, Detay.fmt_dur(now - float(m.get("last_active", now)))], "tur": ""})
+	var yb := _yol_bilgi(f, m)
 	return {
 		"mid": String(m.get("id", "")), "sirket": String(f.get("name", "")), "is": bir, "durum": st,
 		"plan_done": pdone, "plan_total": ptot, "n": n, "ad": ad, "satirlar": satirlar,
 		"baglam": bgl, "bek_bas": (Bekleme.simdi() - Bekleme.yas_sn(m)) if st == "waiting" else 0.0,
 		"direktor": bool(m.get("direktor", false)),   # v10.1: 1. satır başında ★
+		"yol": yb["yol"], "yol_yildiz": yb["yildiz"],   # v10.2b: rütbeli zincirde 1. satır yolu
 	}
 
 func _isleri_cikar(d: Dictionary) -> void:
@@ -410,6 +448,12 @@ func _isleri_cikar(d: Dictionary) -> void:
 	var simdi := OlayGorsel.simdi_ms()
 	var floors: Array = d.get("floors", [])
 	sirket_say = floors.size()
+	_yerel_harita = {}
+	for ff in floors:
+		for mm in ff.get("managers", []):
+			var lid := String(mm.get("local_id", ""))
+			if lid != "" and not _yerel_harita.has(lid):
+				_yerel_harita[lid] = mm
 	for f in floors:
 		var n := 0
 		for m in f.get("managers", []):
@@ -461,6 +505,9 @@ func satir1_metni() -> String:
 	var it := guncel_is()
 	if it.is_empty():
 		return ""
+	var yol: Array = it.get("yol", [])
+	if not yol.is_empty():
+		return ("★ → " if bool(it.get("yol_yildiz", false)) else "") + " → ".join(PackedStringArray(yol)) + ": " + String(it["is"])
 	return ("★ " if bool(it.get("direktor", false)) else "") + String(it["is"])
 
 func satir2_metni() -> String:
@@ -475,7 +522,7 @@ func veri_ver(d: Dictionary) -> void:
 	_isleri_cikar(d)
 	var s := PackedStringArray()
 	for i in isler:
-		s.append("%s|%s|%s|%d|%d|%s" % [i["mid"], i["sirket"], i["is"], i["plan_done"], i["plan_total"], "~".join(PackedStringArray((i["satirlar"] as Array).map(func(x): return String(x["m"]))))])
+		s.append("%s|%s|%s|%s|%d|%d|%s" % [i["mid"], i["sirket"], i["is"], "/".join(PackedStringArray(i.get("yol", []))), i["plan_done"], i["plan_total"], "~".join(PackedStringArray((i["satirlar"] as Array).map(func(x): return String(x["m"]))))])
 	var imza := "%d|%d|%d|%s" % [bekleyen, aktif_say, sirket_say, "\n".join(s)]
 	if _idx_of(_odak_mid) < 0 and _olay.is_empty():
 		if isler.is_empty():
@@ -1007,10 +1054,19 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		return
 	var w := c.size.x
 	var t := String(it["is"])
-	var yil := 16.0 if bool(it.get("direktor", false)) else 0.0   # v10.1: direktör oturumu: satır başında ★ (vektör; fontta yok)
-	var tw := Yazi.olc(t, 14) + yil
-	if t != _m_metin:
-		_m_metin = t
+	var yol: Array = it.get("yol", [])
+	var yil := 16.0 if (bool(it.get("direktor", false)) or (not yol.is_empty() and bool(it.get("yol_yildiz", false)))) else 0.0   # v10.1: ★ vektör (fontta yok)
+	var yol_w := 0.0
+	var yol_t := ""
+	if not yol.is_empty():   # v10.2b: "★ → A Oynanış: " (ok vektör; fontta → yok)   # dil: yok
+		for sg in yol:
+			yol_w += OK_W + Yazi.olc(String(sg), 14)
+		yol_t = ": "
+		yol_w += Yazi.olc(yol_t, 14)
+	var tw := Yazi.olc(t, 14) + yil + yol_w
+	var imza_t := "%s|%s" % ["/".join(PackedStringArray(yol)), t]
+	if imza_t != _m_metin:
+		_m_metin = imza_t
 		_m_t0 = Time.get_ticks_msec()
 	var x := 0.0
 	if tw > w:
@@ -1019,9 +1075,19 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		_marq_gerek = true
 		_m_tasma = tw - w
 	var zm := _sag_zemin()
+	var fg := Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE
 	if yil > 0.0:
 		Yazi.ikon(c, "yildiz", Vector2(x + 6.0, 1 + oy + Yazi.yuk(14) * 0.5), 6.0, Color("f2c14e"), zm)
-	Yazi.yaz(c, t, Vector2(x + yil, 1 + oy), 14, Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE, zm)
+	x += yil
+	for sg in yol:
+		var my := 1 + oy + Yazi.yuk(14) * 0.5
+		c.draw_polyline(PackedVector2Array([Vector2(x + 1.0, my), Vector2(x + OK_W - 3.0, my)]), fg, 1.6, true)
+		c.draw_polyline(PackedVector2Array([Vector2(x + OK_W - 7.0, my - 3.5), Vector2(x + OK_W - 3.0, my), Vector2(x + OK_W - 7.0, my + 3.5)]), fg, 1.6, true)
+		x += OK_W
+		x += Yazi.yaz(c, String(sg), Vector2(x, 1 + oy), 14, fg, zm)
+	if yol_t != "":
+		x += Yazi.yaz(c, yol_t, Vector2(x, 1 + oy), 14, fg, zm)
+	Yazi.yaz(c, t, Vector2(x, 1 + oy), 14, fg, zm)
 
 ## Kayma ofseti: taşma (px) ve geçen süre (sn) -> sola kayma (px).
 static func marquee_ofs(tasma: float, t: float) -> float:

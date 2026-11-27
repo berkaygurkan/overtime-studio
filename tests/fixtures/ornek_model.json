@@ -6,7 +6,7 @@
       "last_active": 1795599995.0, "lit": true,
       "managers": [
         {
-          "id": "m1", "title": "Fluff Frenzy ana oturum", "state": "working", "last_active": 1795599995.0, "arka_plan": true, "baglam": {"token": 312000, "pencere": 1000000, "oran": 0.312, "seviye": "uyari"},
+          "id": "m1", "local_id": "local_ff-oynanis", "ust": "local_ff-direktor", "ust_mid": "m6", "ust_baslik": "FF stüdyo direktörü", "kok": "local_ff-direktor", "derinlik": 1, "ata": ["local_ff-direktor"], "rutbe": "serit", "serit": "Oynanış", "serit_kaynak": "kullanici", "cocuk_say": 0, "torun_etkin": false, "title": "Fluff Frenzy ana oturum", "state": "working", "last_active": 1795599995.0, "arka_plan": true, "baglam": {"token": 312000, "pencere": 1000000, "oran": 0.312, "seviye": "uyari"},
           "plan": [
             {"content": "Silah sistemini çıkar", "status": "completed"},
             {"content": "Boss animasyonlarını yap", "status": "in_progress"},
@@ -23,13 +23,55 @@
           ]
         },
         {
-          "id": "m2", "soru": "v76'ya geçeyim mi?", "secenekler": ["Evet, v76'ya geç (Recommended)", "Önce v75 QA"], "title": "Fluff Frenzy yapımcı: pazarlama araştırması + roadmap", "state": "waiting", "last_active": 1795599100.0, "bekleme_bas": 1795599100.0, "baglam": {"token": 120000, "pencere": 1000000, "oran": 0.12, "seviye": "normal"},
+          "id": "m2", "local_id": "local_ff-cikis", "ust": "local_ff-direktor", "ust_mid": "m6", "ust_baslik": "FF stüdyo direktörü", "kok": "local_ff-direktor", "derinlik": 1, "ata": ["local_ff-direktor"], "rutbe": "serit", "serit": "Çıkış", "serit_kaynak": "kullanici", "cocuk_say": 1, "torun_etkin": false, "soru": "v76'ya geçeyim mi?", "secenekler": ["Evet, v76'ya geç (Recommended)", "Önce v75 QA"], "title": "Fluff Frenzy yapımcı: pazarlama araştırması + roadmap", "state": "waiting", "last_active": 1795599100.0, "bekleme_bas": 1795599100.0, "baglam": {"token": 120000, "pencere": 1000000, "oran": 0.12, "seviye": "normal"},
           "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
           "recap": "Tasarımcı hikâye işini yaptı: TASARIMCI/HIKAYE.md hazır. Onayın bekleniyor.",
           "last_text": "Dostum haklıydın, oyunun bir bağlamı yoktu.",
           "workers": [
             {"id": "w5", "type": "general-purpose", "desc": "Steam takvim/kurallar araştırması", "model": "sonnet", "state": "done", "started": 1795590000.0, "last_active": 1795590900.0, "tool_count": 31, "last_tool": "WebFetch"}
           ]
+        },
+        {
+          "id": "m6", "model": "fable", "title": "FF stüdyo direktörü", "state": "working", "last_active": 1795599970.0,
+          "local_id": "local_ff-direktor", "ust": "", "ust_mid": "", "ust_baslik": "", "kok": "local_ff-direktor", "derinlik": 0, "ata": [], "rutbe": "direktor", "serit": "", "serit_kaynak": "", "cocuk_say": 3, "torun_etkin": true,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "", "last_text": "Şeritlere iş kartlarını dağıttım.", "workers": []
+        },
+        {
+          "id": "m8", "model": "opus", "title": "FF Görsel şeridi: v99 ışık cilası", "state": "idle", "last_active": 1795598200.0,
+          "local_id": "local_ff-gorsel", "ust": "local_ff-direktor", "ust_mid": "m6", "ust_baslik": "FF stüdyo direktörü", "kok": "local_ff-direktor", "derinlik": 1, "ata": ["local_ff-direktor"], "rutbe": "serit", "serit": "Görsel", "serit_kaynak": "baslik", "cocuk_say": 0, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "Işık cilası bitti.", "last_text": "Işık cilası bitti.", "workers": []
+        },
+        {
+          "id": "m9", "model": "opus", "title": "FF v91 devir", "state": "away", "last_active": 1795310000.0,
+          "local_id": "local_ff-v91", "ust": "local_ff-cikis", "ust_mid": "m2", "ust_baslik": "Fluff Frenzy yapımcı: pazarlama araştırması + roadmap", "kok": "local_ff-direktor", "derinlik": 2, "ata": ["local_ff-direktor", "local_ff-cikis"], "rutbe": "", "serit": "", "serit_kaynak": "", "cocuk_say": 1, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "v91 devredildi.", "last_text": "v91 devredildi.", "workers": []
+        },
+        {
+          "id": "m10", "model": "opus", "title": "FF v92 devir", "state": "away", "last_active": 1795350000.0,
+          "local_id": "local_ff-v92", "ust": "local_ff-v91", "ust_mid": "m9", "ust_baslik": "FF v91 devir", "kok": "local_ff-direktor", "derinlik": 3, "ata": ["local_ff-direktor", "local_ff-cikis", "local_ff-v91"], "rutbe": "", "serit": "", "serit_kaynak": "", "cocuk_say": 1, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "v92 devredildi.", "last_text": "v92 devredildi.", "workers": []
+        },
+        {
+          "id": "m11", "model": "opus", "title": "FF v93 devir", "state": "away", "last_active": 1795390000.0,
+          "local_id": "local_ff-v93", "ust": "local_ff-v92", "ust_mid": "m10", "ust_baslik": "FF v92 devir", "kok": "local_ff-direktor", "derinlik": 4, "ata": ["local_ff-direktor", "local_ff-cikis", "local_ff-v91", "local_ff-v92"], "rutbe": "", "serit": "", "serit_kaynak": "", "cocuk_say": 1, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "v93 devredildi.", "last_text": "v93 devredildi.", "workers": []
+        },
+        {
+          "id": "m12", "model": "opus", "title": "FF v94 devir", "state": "away", "last_active": 1795430000.0,
+          "local_id": "local_ff-v94", "ust": "local_ff-v93", "ust_mid": "m11", "ust_baslik": "FF v93 devir", "kok": "local_ff-direktor", "derinlik": 5, "ata": ["local_ff-direktor", "local_ff-cikis", "local_ff-v91", "local_ff-v92", "local_ff-v93"], "rutbe": "", "serit": "", "serit_kaynak": "", "cocuk_say": 1, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "v94 devredildi.", "last_text": "v94 devredildi.", "workers": []
+        },
+        {
+          "id": "m13", "model": "opus", "title": "FF v95 devir", "state": "away", "last_active": 1795470000.0,
+          "local_id": "local_ff-v95", "ust": "local_ff-v94", "ust_mid": "m12", "ust_baslik": "FF v94 devir", "kok": "local_ff-direktor", "derinlik": 6, "ata": ["local_ff-direktor", "local_ff-cikis", "local_ff-v91", "local_ff-v92", "local_ff-v93", "local_ff-v94"], "rutbe": "", "serit": "", "serit_kaynak": "", "cocuk_say": 0, "torun_etkin": false,
+          "plan": [], "plan_done": 0, "plan_total": 0, "current_step": "",
+          "recap": "v95 devredildi.", "last_text": "v95 devredildi.", "workers": []
         }
       ]
     },

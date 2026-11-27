@@ -352,8 +352,8 @@ func _bolum_dugmeler() -> void:
 			if r.intersects(liste[j]["rect"]):
 				ust_uste = true
 	_not("plaza düğmeleri", kodlar)
-	_kontrol("B1 düğme: Şerit · Bildirim · Puantaj · Sabitle · küçült · kapat sırası", kodlar == ["serit", "bildirim", "puantaj", "pin", "min", "x"])
-	_kontrol("B1 düğme: 6 düğme pencere içinde ve çakışmıyor", not tasma and not ust_uste)
+	_kontrol("B1 düğme: Şerit · Bildirim · Puantaj · Ekip · Sabitle · küçült · kapat sırası", kodlar == ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"])   # v10.2b: Ekip eklendi
+	_kontrol("B1 düğme: 7 düğme pencere içinde ve çakışmıyor", not tasma and not ust_uste)
 	app.fare_hareket(Vector2(10, 10))
 	var pr := Rect2()
 	for d in liste:

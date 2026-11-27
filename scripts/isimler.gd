@@ -295,12 +295,36 @@ static func isle(d: Dictionary) -> void:
 			m["temel_ad"] = temel
 			m["sira"] = n
 			m["yardimci"] = n - 1
-			m["ad"] = temel if n == 1 else "%s #%d" % [temel, n]
+			m["kisi_ad"] = temel if n == 1 else "%s #%d" % [temel, n]   # v10.2: kişi kimliği (görünüş tohumu, kariyer); görünen ad aşağıda
 			m["direktor"] = String(m.get("model", "")) == "fable"   # v10.1: Fable müdür = Stüdyo Direktörü
-			m["rol"] = Dil.t("Stüdyo Direktörü") if m["direktor"] else rol_etiketi(n)
+			m["serit_harf"] = ""
+			if m["direktor"]:
+				m["rol"] = Dil.t("Stüdyo Direktörü")
+			elif String(m.get("rutbe", "")) == "serit":
+				m["rol"] = Dil.t("Şerit yöneticisi")
+			else:
+				m["rol"] = rol_etiketi(n)
 			for w in m.get("workers", []):
 				w["ad"] = isci_ad(String(w.get("type", "")))
 				w["isci_anahtar"] = isci_anahtar(String(w.get("type", "")))
+		# v10.2: şerit yöneticileri sıra artan A, B, C… (bu katta); görünen ad rol birincil, kişi adı ikincil (kisi_ad)
+		var seritler: Array = []
+		for m in sirali:
+			if String(m.get("rutbe", "")) == "serit" and String(m.get("serit", "")) != "" and not bool(m["direktor"]):
+				seritler.append(m)
+		seritler.sort_custom(func(a, b): return int(a["sira"]) < int(b["sira"]))
+		for i in seritler.size():
+			seritler[i]["serit_harf"] = char(65 + i % 26)
+		for m in sirali:
+			var et := String(m.get("serit", ""))
+			if bool(m["direktor"]):
+				m["ad"] = Dil.t("Direktör")   # ★ metinde yok (Nunito'da glif yok): yıldızı çizim katmanı vektörle koyar
+			elif String(m["serit_harf"]) != "":
+				m["ad"] = "%s · %s" % [m["serit_harf"], et]
+			elif String(m.get("rutbe", "")) == "" and et != "":
+				m["ad"] = et
+			else:
+				m["ad"] = m["kisi_ad"]
 	# 7 gün görünmeyenlerin numarası boşalır
 	for id in sira.keys():
 		if not (id in gorulen) and simdi - float(sira_son.get(id, simdi)) > SIRA_OMUR:

@@ -150,5 +150,11 @@
   "en çok %s": "peak %s",
   "Bu ay henüz işçi görevi bitmedi.": "No worker task finished this month yet.",
   "en yoğun saat: %s": "busiest hour: %s",
-  "bugünkü rekor: %d iş aynı anda": "today's record: %d jobs at once"
+  "bugünkü rekor: %d iş aynı anda": "today's record: %d jobs at once",
+ "EKİP DOSYASI": "TEAM FILE",
+ "EKİP AĞACI": "TEAM TREE",
+ "Bu katta görünür oturum yok.": "No visible sessions on this floor.",
+ "+%d daha": "+%d more",
+ "arşiv · %d": "archive · %d",
+ "ARŞİV · %d": "ARCHIVE · %d"
 }

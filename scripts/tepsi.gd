@@ -117,6 +117,7 @@ func _doldur() -> void:
 	menu.add_radio_check_item(Dil.t("Yalnız bildirim"), 2)
 	menu.set_item_checked(MOD_ID.get(app.mod, 0), true)
 	menu.add_item(Dil.t("Puantaj panosu (Mesai Defteri)"), 5)
+	menu.add_item(Dil.t("Ekip ağacı"), 6)   # v10.2b
 	for i in GORUNUM.size():
 		_alt_gorunum.add_radio_check_item(Dil.t(GORUNUM_AD[i]), 70 + i)
 		_alt_gorunum.set_item_checked(i, app.plaza_gorunum == GORUNUM[i])
@@ -187,6 +188,7 @@ func _calistir(id: int) -> void:
 		1: app.mod_uygula("serit")
 		2: app.mod_uygula("bildirim")
 		5: app.puantaj_ac()
+		6: app.ekip_agaci_ac()
 		21: app.gorev_cubugu_ayarla(app.gorev_cubugunda_gizle)   # gizliyse göster, gösteriliyorsa gizle
 		22: app.oyun_profili_ayarla(not app.oyun_profili_acik)
 		10: app.ses_ayarla(not app.ses_acik, app.ses_duzey)

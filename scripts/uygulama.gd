@@ -77,6 +77,8 @@ var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (v
 ## v8 B: Puantaj panosu, kariyer kartı, yoğunluk görselleri, konfeti
 var _pano: PuantajPano
 var _kariyer: KariyerKarti
+var _ekip: EkipAgaci                    ## v10.2b: Ekip ağacı kâğıt kartı
+var _ekip_kaynak := "plaza"            ## ekip ağacı hangi görünümden açıldı (geri dönüş hedefi)
 var _kariyer_kaynak := "plaza"          ## kariyer kartı hangi görünümden açıldı (geri dönüş hedefi)
 var zorla_seviye := ""                  ## OFIS_YOGUNLUK=sakin|normal|yogun|haldir (test/önizleme); boş: gerçek yoğunluk
 var zorla_gece := false                 ## OFIS_GECE=1
@@ -243,6 +245,9 @@ func _sahneleri_kur() -> void:
 	_pano.app = self
 	_kariyer = KariyerKarti.new()
 	_kariyer.app = self
+	_ekip = EkipAgaci.new()
+	_ekip.app = self
+	_detay.set("app", self)
 	_duzenle = null
 	if ResourceLoader.exists("res://scripts/ofis_duzenle.gd"):   # v9.6: başka işçi yazıyor; yoksa/derlenmiyorsa bağlantı sessizce pasif
 		var dsc = load("res://scripts/ofis_duzenle.gd")
@@ -257,7 +262,7 @@ func _sahneleri_kur() -> void:
 	_plaza.og = olay_gorsel
 	_plaza.app = self
 	_plaza.gorunum_tipi = plaza_gorunum
-	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _duzenle, _ust]:
+	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _duzenle, _ust]:
 		if n != null:
 			add_child(n)
 	if _duzenle != null:
@@ -266,6 +271,7 @@ func _sahneleri_kur() -> void:
 	_detay.visible = false
 	_pano.visible = false
 	_kariyer.visible = false
+	_ekip.visible = false
 	_ofis.visible = false
 	_plaza.saat = saat
 	_ofis.saat = saat
@@ -280,7 +286,7 @@ func _sahneleri_kur() -> void:
 
 ## 3B sahneleri tamamen serbest bırak (şerit ve bildirim modlarında yalnız 2B çizim kalır).
 func _sahneleri_birak() -> void:
-	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _duzenle, _ust]:
+	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _duzenle, _ust]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
 			n.queue_free()
@@ -289,6 +295,7 @@ func _sahneleri_birak() -> void:
 	_detay = null
 	_pano = null
 	_kariyer = null
+	_ekip = null
 	_duzenle = null
 	_ust = null
 	_hedef = {}
@@ -729,7 +736,7 @@ func dil_ayarla(kod: String) -> void:
 		_pano.yenile()
 	elif gorunum == "kariyer" and _kariyer != null:
 		_kariyer.guncelle()
-	for c in [_detay, _pano, _kariyer, _duzenle]:
+	for c in [_detay, _pano, _kariyer, _ekip, _duzenle]:
 		if c != null and is_instance_valid(c):
 			c.queue_redraw()
 	if _ust != null:
@@ -1250,6 +1257,19 @@ func isim_onayla(metin: String) -> void:
 	isim_kapat()
 	veri_ver(_veri)
 
+## v10.2: "Rolü değiştir…": müdürün şerit etiketi (kullanıcı katmanı; OFIS_TEST'te test dosyası). Boş = otomatik.
+func rol_degistir_ac(mid: String) -> void:
+	var m := _mudur_bul(mid)
+	var lid := String(m.get("local_id", ""))
+	if m.is_empty() or lid == "":
+		return
+	_metin_ac(Dil.t("Overtime · Rolü değiştir"), Dil.t("Rolü değiştir"), String(m.get("serit", "")), Dil.t("Boş bırak: otomatik"),
+			func(t: String): rol_kaydet(lid, t))
+
+func rol_kaydet(local_id: String, etiket: String) -> void:
+	Okuyucu.serit_kaydet(local_id, etiket.strip_edges())   # AyarKaynak.surum++ -> okuyucu.tara() ayarı tazeler
+	veri_ver(_veri)
+
 func isim_kapat() -> void:
 	if _isim_w != null and is_instance_valid(_isim_w):
 		_isim_w.queue_free()
@@ -1680,6 +1700,8 @@ func veri_ver(d: Dictionary) -> void:
 			_ofis.veri_guncelle(_floor_bul(_kat_key))
 		if gorunum == "detay":
 			_detay.guncelle(_mudur_bul(_mid), float(d.get("now", 0.0)))
+	if gorunum == "ekip" and _ekip != null:
+		_ekip.guncelle()
 	_ust.queue_redraw()
 
 func _gorunen_kur() -> void:
@@ -1706,6 +1728,8 @@ func _arka(g: String) -> String:
 		return "plaza"
 	if g == "kariyer":
 		return _arka(_kariyer_kaynak)
+	if g == "ekip":
+		return _arka(_ekip_kaynak)
 	return "ofis"
 
 ## Kâğıt kart görünümleri (detay, puantaj, kariyer): ilgili denetim ya da null.
@@ -1714,6 +1738,7 @@ func _kart_gor() -> Control:
 		"detay": return _detay
 		"puantaj": return _pano
 		"kariyer": return _kariyer
+		"ekip": return _ekip
 		"duzenle": return _duzenle
 	return null
 
@@ -1721,12 +1746,15 @@ func _gorunum_ayarla(g: String) -> void:
 	gorunum = g
 	_hedef = {}
 	# pano / kariyer kartı açıkken plaza yazı katmanı gizlenir: kat plakası artığı "Geri" düğmesiyle çakışmasın (v9a)
-	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer") and _arka(g) == "plaza")
+	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer" or g == "ekip") and _arka(g) == "plaza")
 	_plaza.aktif(_arka(g) == "plaza")
 	_ofis.aktif(_arka(g) == "ofis")
 	_detay.visible = (g == "detay")
 	_pano.visible = (g == "puantaj")
 	_kariyer.visible = (g == "kariyer")
+	_ekip.visible = (g == "ekip")
+	if g == "ekip":
+		_ekip.guncelle()
 	if _duzenle != null:
 		_duzenle.visible = (g == "duzenle")
 	_gorunen_kur()
@@ -1765,7 +1793,14 @@ func detay_ac(mid: String) -> void:
 		_gorunum_ayarla("detay"))
 
 func geri() -> void:
-	if gorunum == "kariyer":
+	if gorunum == "ekip":
+		if _ekip.arsiv_acik_mi():
+			_ekip.arsiv_kapat()
+			_poli_iste()
+			return
+		var hedef_e := _ekip_kaynak
+		_gecis_yap(func(): _gorunum_ayarla(hedef_e))
+	elif gorunum == "kariyer":
 		var hedef_k := _kariyer_kaynak
 		_gecis_yap(func(): _gorunum_ayarla(hedef_k))
 	elif gorunum == "puantaj":
@@ -1795,6 +1830,77 @@ func puantaj_ac() -> void:
 	_gecis_yap(func():
 		_pano.goster()
 		_gorunum_ayarla("puantaj"))
+
+## v10.2b: Ekip ağacı kartı (düğme, sağ tık menüsü, tepsi, detaydaki "+N daha"). kat_key boşsa: plazada üzerindeki/seçili kat, yoksa direktörü olan ilk kat, yoksa ilk kat.
+## Şerit/bildirim modundaysa önce plazaya döner. Açıldığı görünüm saklanır (Esc / ← oraya döner); detaydan geri dönüş ağaca döner.
+func ekip_agaci_ac(kat_key_ := "") -> void:
+	if mod != "plaza":
+		mod_uygula("plaza")
+	elif DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_WINDOWED
+	if _plaza == null or _gecis:
+		return
+	var key := kat_key_
+	if key == "" or _floor_bul(key).is_empty():
+		key = _ekip_varsayilan_kat()
+	if key == "" or _floor_bul(key).is_empty():
+		return
+	_lejant_acik = false
+	_menu_acik = false
+	if gorunum != "ekip":
+		var g := gorunum
+		if g in ["kariyer", "puantaj", "duzenle"]:
+			g = _arka(g)
+		_ekip_kaynak = g
+	_gecis_yap(func():
+		_ekip.goster(key)
+		if _arka("ekip") == "ofis" and _kat_key != key:
+			_kat_key = key
+			_ofis_kirli = true
+		_gorunum_ayarla("ekip"))
+
+func _ekip_varsayilan_kat() -> String:
+	if gorunum == "plaza" and not _hedef.is_empty():
+		var kk := String(_hedef.get("kat_key", ""))
+		if kk != "" and not _floor_bul(kk).is_empty():
+			return kk
+	if _kat_key != "" and not _floor_bul(_kat_key).is_empty():
+		return _kat_key
+	var katlar: Array = _veri.get("floors", [])
+	for f in katlar:
+		for m in f.get("managers", []):
+			if String(m.get("rutbe", "")) == "direktor":
+				return String(f.get("key", ""))
+	return String(katlar[0].get("key", "")) if katlar.size() > 0 else ""
+
+## v10.2b detay kartı yardımcıları: müdürün üstü ({m, kat}; kat yalnız üst başka kattaysa dolu) ve doğrudan alt oturumları ([{m, kat}], tüm katlardan).
+func zincir_ust(m: Dictionary) -> Dictionary:
+	var um_id := String(m.get("ust_mid", ""))
+	if um_id == "":
+		return {}
+	var um := _mudur_bul(um_id)
+	if um.is_empty():
+		return {}
+	var kat := ""
+	var uk := _kat_key_of(um_id, "")
+	if uk != _kat_key_of(String(m.get("id", "")), ""):
+		kat = String(_floor_bul(uk).get("name", ""))
+	return {"m": um, "kat": kat}
+
+func zincir_cocuklar(m: Dictionary) -> Array:
+	var out: Array = []
+	var lid := String(m.get("local_id", ""))
+	if lid == "":
+		return out
+	var own := _kat_key_of(String(m.get("id", "")), "")
+	for f in _veri.get("floors", []):
+		var ad := "" if String(f.get("key", "")) == own else String(f.get("name", ""))
+		for c in Zincir.cocuklar(f, lid):
+			out.append({"m": c, "kat": ad})
+	return out
+
+func kat_key_of(mid: String) -> String:
+	return _kat_key_of(mid, "")
 
 ## v9.6: "Ofisini düzenle" paneli (OfisDuzenle, scripts/ofis_duzenle.gd). Panel dosyası yoksa/derlenmiyorsa false döner, hiçbir şey olmaz.
 func duzenle_ac(kat_key: String) -> bool:
@@ -1913,6 +2019,7 @@ func kaydirici() -> Kaydirici:
 		"detay": return _detay.kay
 		"puantaj": return _pano.kay
 		"kariyer": return _kariyer.kay
+		"ekip": return _ekip.kay
 		"duzenle":
 			var dk = _duzenle.get("kay") if _duzenle != null else null
 			return dk as Kaydirici
@@ -2022,13 +2129,24 @@ func _dugmeler() -> Array:
 		return liste
 	var o: Vector2 = _plaza.dugme_konum() if gorunum == "plaza" else _ofis.dugme_konum()
 	if gorunum == "plaza":
-		var spec := [["serit", Dil.t("Şerit"), "serit"], ["bildirim", Dil.t("Bildirim"), "zil"], ["puantaj", Dil.t("Puantaj"), "cubuk"], ["pin", Dil.t("Sabitle"), "pin"], ["min", "", "min"], ["x", "", "x"]]
+		var spec := [["serit", Dil.t("Şerit"), "serit"], ["bildirim", Dil.t("Bildirim"), "zil"], ["puantaj", Dil.t("Puantaj"), "cubuk"], ["ekip", Dil.t("Ekip"), "agac"], ["pin", Dil.t("Sabitle"), "pin"], ["min", "", "min"], ["x", "", "x"]]
 		var gen: Array = []
-		var top := 4.0 * (spec.size() - 1)
-		for sp in spec:
-			var w := BTN if String(sp[1]) == "" else 28.0 + Yazi.olc(String(sp[1]), 13) + 10.0
-			gen.append(w)
-			top += w
+		var top := 0.0
+		# v10.2b: "Ekip" eklenince satır 420 px'e sığmayabilir (EN etiketleri daha uzun): sığana dek sırayla Sabitle, Şerit, Bildirim etiketsiz (yalnız simge; ipucu duruyor)
+		var sira_at := ["pin", "serit", "bildirim"]
+		while true:
+			gen.clear()
+			top = 4.0 * (spec.size() - 1)
+			for sp in spec:
+				var w := BTN if String(sp[1]) == "" else 28.0 + Yazi.olc(String(sp[1]), 13) + 10.0
+				gen.append(w)
+				top += w
+			if top <= W - 8.0 or sira_at.is_empty():
+				break
+			var at_kod: String = sira_at.pop_front()
+			for sp in spec:
+				if String(sp[0]) == at_kod:
+					sp[1] = ""
 		var x0 := clampf(o.x + 96.0 - top, 4.0, W - top - 4.0)
 		var by := _dugme_satir_y(Rect2(x0, o.y, top, BTN))
 		for i in spec.size():
@@ -2070,6 +2188,7 @@ func _ipucu_metni(kod: String) -> String:
 		"serit": return Dil.t("Şerit modu: ekranın üstünde tek satır. Tam ekran oyunda bile görünür, tıklamayı geçirir.")
 		"bildirim": return Dil.t("Yalnız bildirim: bina gizlenir; bir şey olunca köşede kart ve ses gelir.")
 		"puantaj": return Dil.t("Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin.")
+		"ekip": return Dil.t("Ekip: seçili katın üretim zinciri. Direktör, şeritler, işçiler ve arşiv bir ağaçta.")
 		"pin": return Dil.t("Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s.") % (Dil.t("AÇIK") if hep_ustte else Dil.t("KAPALI"))
 		"min": return Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
 		"x": return Dil.t("Kapat: Overtime uygulamasından çıkar.")
@@ -2136,7 +2255,7 @@ func fare_hareket(p: Vector2) -> void:
 	if kz_h != null and kz_h.hover_ayarla(p):
 		match gorunum:
 			"ofis": _ofis._ovr.queue_redraw()
-			"detay", "puantaj", "kariyer": _kart_gor()._ic.queue_redraw()
+			"detay", "puantaj", "kariyer", "ekip": _kart_gor()._ic.queue_redraw()
 			"duzenle":
 				if _duzenle != null and "_ic" in _duzenle and _duzenle._ic != null:
 					_duzenle._ic.queue_redraw()
@@ -2201,6 +2320,7 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 			"serit": mod_uygula("serit")
 			"bildirim": mod_uygula("bildirim")
 			"puantaj": puantaj_ac()
+			"ekip": ekip_agaci_ac()
 			"x": kapat()
 			"min":
 				if DisplayServer.get_name() != "headless":
@@ -2267,6 +2387,16 @@ func _hedef_calistir(h: Dictionary) -> void:
 			kariyer_ac(String(h.get("ad", "")), String(h.get("tur", "isci")))
 		"puantaj":
 			puantaj_ac()
+		"ust", "alt", "ekip_dugum":   # v10.2b: zincirde üst / alt oturum / ağaç düğümü -> o oturumun detayı
+			detay_ac(String(h.get("mid", "")))
+		"ekip":
+			ekip_agaci_ac(String(h.get("kat_key", "")))
+		"ekip_arsiv":
+			_ekip.arsiv_ac()
+			_poli_iste()
+		"ekip_arsiv_geri":
+			_ekip.arsiv_kapat()
+			_poli_iste()
 
 func _surukle_hareket(ekran: Vector2i, p: Vector2) -> void:
 	if not _suruklendi and (p - _bas_nokta).length() < ESIK and (Vector2(ekran - _bas_ekran)).length() < ESIK * olcek:
@@ -2297,7 +2427,7 @@ func _baglam(p: Vector2) -> Dictionary:
 	if gorunum == "detay":
 		var dh: Dictionary = _detay.hedef_at(p)
 		return {"mid": _mid, "wid": String(dh.get("wid", "")) if String(dh.get("tip", "")) == "isci" else ""}
-	if gorunum == "puantaj" or gorunum == "kariyer" or gorunum == "duzenle":
+	if gorunum == "puantaj" or gorunum == "kariyer" or gorunum == "duzenle" or gorunum == "ekip":
 		return {}
 	var h: Dictionary = _sahne().hedef_at(p)
 	var tip := String(h.get("tip", ""))
@@ -2342,6 +2472,8 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		_kat_menu_ogeleri(_menu_kat)
 	if alt == "" and b.is_empty() and gorunum == "ofis" and _menu_kat != "":
 		_menu_ogeler.append({"ad": Dil.t("Ofisini düzenle…"), "eylem": "duzenle"})
+	if alt == "" and (b.has("kat") or (b.has("mid") and not _mudur_bul(String(b["mid"])).is_empty())) and _menu_kat != "":
+		_menu_ogeler.append({"ad": Dil.t("Ekip ağacı"), "eylem": "ekip:%s" % _menu_kat})   # v10.2b
 	if alt == "dil":
 		var dk := "en" if Dil.en_mi() else "tr"
 		_menu_ogeler.append({"ad": "Language / Dil", "baslik": true, "eylem": ""})   # dil: yok
@@ -2355,9 +2487,11 @@ func menu_ac(p: Vector2, alt := "") -> void:
 	if alt == "" and b.has("mid") and not _mudur_bul(String(b["mid"])).is_empty():
 		var bm := _mudur_bul(String(b["mid"]))
 		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:%s:%s" % [b["mid"], b["wid"]]})
+		if String(b["wid"]) == "" and String(bm.get("local_id", "")) != "":   # v10.2: rol (şerit etiketi) elle
+			_menu_ogeler.append({"ad": Dil.t("Rolü değiştir…"), "eylem": "rol:%s" % b["mid"]})
 		if String(b["wid"]) == "":   # v9.6: oturumu başka kata taşı
 			_menu_ogeler.append({"ad": Dil.t("Başka kata taşı  ›"), "eylem": "tasim"})
-		var kad := String(bm.get("ad", ""))
+		var kad := String(bm.get("kisi_ad", bm.get("ad", "")))
 		var ktur := "mudur"
 		if String(b["wid"]) != "":
 			ktur = "isci"
@@ -2449,6 +2583,8 @@ func _menu_calistir(e: String) -> void:
 	elif e.begins_with("isim:"):
 		var pr := e.substr(5).split(":")
 		isim_degistir_ac(pr[0], pr[1] if pr.size() > 1 else "")
+	elif e.begins_with("rol:"):
+		rol_degistir_ac(e.substr(4))
 	elif e.begins_with("bosver:"):
 		bosver(e.substr(7))
 	elif e.begins_with("cevap:"):
@@ -2459,6 +2595,8 @@ func _menu_calistir(e: String) -> void:
 		lejant_ac()
 	elif e == "puantaj":
 		puantaj_ac()
+	elif e.begins_with("ekip:"):
+		ekip_agaci_ac(e.substr(5))
 	elif e.begins_with("kariyer:"):
 		var kp := e.substr(8).split(":", true, 1)
 		kariyer_ac(kp[1] if kp.size() > 1 else "", kp[0])
@@ -2493,7 +2631,7 @@ func _ust_ciz() -> void:
 			else:
 				Yazi.ikon(_ust, String(d["ikon"]), r.position + Vector2(15, BTN * 0.5), 6.0, ic, bg)
 				Yazi.yaz(_ust, et, r.position + Vector2(27, (BTN - Yazi.yuk(13)) * 0.5), 13, ic, bg)
-		if _dugme_hover in ["serit", "bildirim", "puantaj", "pin", "min", "x"]:
+		if _dugme_hover in ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"]:
 			_ipucu_ciz(liste)
 	son_hover_kart_r = Rect2()
 	son_hover_kat_r = Rect2()

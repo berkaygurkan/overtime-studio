@@ -56,5 +56,10 @@
 	"Diğer": "Other",
 	"Stüdyo Direktörü": "Studio Director",
 	"★ Direktör geldi": "★ The Director is in",
-	"★ Direktör": "★ Director"
+	"★ Direktör": "★ Director",
+	"Direktör": "Director",
+	"Şerit yöneticisi": "Lane manager",
+	"Bağlı: ": "Under: ",
+	"ALT OTURUMLAR · %d": "SUB-SESSIONS · %d",
+	"+%d daha · Ekip ağacı": "+%d more · Team tree"
 }

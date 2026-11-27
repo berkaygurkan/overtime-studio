@@ -135,7 +135,12 @@ func _ornek_testleri() -> void:
 	_kontrol("sıralama: bekleyen çalışandan önce (mevcut mantık korunur)", so._sira_kucuk(a, cw) and not so._sira_kucuk(cw, a))
 	Bekleme.sahte_sn = float(_guncel["now"])
 	var liste: Array = app._ofis._etkin()
-	_kontrol("sıralama: etkin listede bekleyen (m2) ilk", String(liste[0]["id"]) == "m2")
+	var ilk_bek := ""
+	for lm in liste:   # v10.2: rütbe önce (direktör, şeritler), bekleyen o sınıf içinde öne geçer
+		if String(lm.get("state", "")) == "waiting":
+			ilk_bek = String(lm["id"])
+			break
+	_kontrol("sıralama: etkin listede ilk bekleyen m2 (rütbe sırası içinde)", ilk_bek == "m2")
 
 	print("== ofis: MagicSell")
 	app.geri()
