@@ -1,7 +1,7 @@
 # K2 pencereli matris (v10.5): her koşu kilitli_calistir.ps1 ile gizli masaüstünde, sırayla.
 # Kullanım (arka planda): powershell -NoProfile -File tools\k2_matris.ps1 [-Cikti $env:TEMP\ofis_k2_v105] [-Yalniz plaza_cila,menu_hook]
 # Çıktı: <Cikti>\NN_<betik>_o<ornek>_<dil>.log + ozet.txt ("SONUC: N kontrol, M basarisiz" satırlarından).
-# Beklenen sayılar v10.6 (2.098 kontrol, 32 koşu; v10.5: 2.090; v10.4: 2.125); fark varsa ozet'te "FARK" yazar.
+# Beklenen sayılar v10.7 (2.219 kontrol, 33 koşu; v10.6: 2.098 / 32; v10.5: 2.090; v10.4: 2.125); fark varsa ozet'te "FARK" yazar.
 param([string]$Cikti = (Join-Path $env:TEMP "ofis_k2"), [string[]]$Yalniz = @(), [int]$Zaman = 360)
 New-Item -ItemType Directory -Force $Cikti | Out-Null
 # betik (res://tools/<ad>.gd), ornek, dil, beklenen kontrol
@@ -15,13 +15,13 @@ $matris = @(
   @("ekran_ofis_zincir", 1, "tr", 27), @("ekran_ofis_zincir", 2, "en", 35),
   @("ekran_plaza_direktor", 1, "tr", 115), @("ekran_plaza_direktor", 2, "en", 115),
   @("ekran_ofis_direktor", 2, "tr", 38), @("ekran_ofis_direktor", 2, "en", 38),
-  @("ekran_plaza_cila", 1, "tr", 92), @("ekran_plaza_cila", 1, "en", 85),
+  @("ekran_plaza_cila", 1, "tr", 92), @("ekran_plaza_cila", 1, "en", 92),
   @("ekran_menu_duzenle", 1, "tr", 108), @("ekran_menu_duzenle", 1, "en", 114),
   @("ekran_detay_metin", 1, "tr", 48), @("ekran_serit_cila", 1, "tr", 40),
-  @("ekran_ofis_duzenle", 1, "tr", 67), @("ekran_bildirim_tikla", 1, "tr", 28),
+  @("ekran_ofis_duzenle", 1, "tr", 67), @("ekran_bildirim_tikla", 1, "tr", 36),
   @("ekran_detay_cevap", 1, "tr", 29), @("ekran_pano_puantaj", 1, "tr", 151),
-  @("ekran_bildirim_olay", 1, "tr", 83), @("ekran_serit_gezinme", 1, "tr", 103),
-  @("ekran_menu_dugme", 1, "tr", 71), @("ekran_plaza_gorunum", 1, "tr", 104)
+  @("ekran_bildirim_olay", 1, "tr", 93), @("ekran_bildirim_olay", 2, "en", 93), @("ekran_serit_gezinme", 1, "tr", 103),
+  @("ekran_menu_dugme", 1, "tr", 74), @("ekran_plaza_gorunum", 1, "tr", 104)
 )
 $ozet = Join-Path $Cikti "ozet.txt"
 "K2 matris $(Get-Date -Format s)" | Out-File $ozet -Encoding utf8

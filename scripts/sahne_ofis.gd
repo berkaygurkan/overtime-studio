@@ -106,6 +106,7 @@ const DG_SURE := 2.0                          ## giriş yürüyüşü süresi (s
 var logo_bilgi := {}                          ## {tur, kaynak, rect: Rect2 (ekran)}
 var _logo_node: MeshInstance3D
 var _plaka_rect := Rect2()                    ## son çizilen başlık plakaları (ekran)
+var og: OlayGorsel = null                    ## v10.7: olay anı durumu (uygulama verir); bekleyen kartın çerçevesi yanıp söner
 
 func _init() -> void:
 	custom_minimum_size = Vector2(W, H)
@@ -897,6 +898,9 @@ func _liste_ciz() -> void:
 		var bg := Color("2a3358") if hv else Yazi.KOYU
 		Yazi.kutu(c, r, bg, 10.0, Color("ffe58a") if hv else Color(sirket_renk.r, sirket_renk.g, sirket_renk.b, 0.85), 2.0)
 		var st: String = m.get("state", "idle")
+		var okay: Dictionary = og.kayit_of(String(m.get("id", ""))) if (st == "waiting" and og != null) else {}
+		if not okay.is_empty() and OlayGorsel.rozet_acik(okay, OlayGorsel.simdi_ms()) and (OlayGorsel.simdi_ms() / 500) % 2 == 0:
+			Yazi.kutu(c, r.grow(-1.0), Color(0, 0, 0, 0), 10.0, OlayGorsel.RENK_BEKLIYOR, 3.0)   # v10.7: yeni bekleyen: kehribar çerçeve 1 Hz yanıp söner (olay kaydı durdukça)
 		var dc: Color = Yazi.durum(st)["renk"]
 		c.draw_rect(Rect2(r.position.x + 1, r.position.y + 10, 4, r.size.y - 20), dc)
 		var yas := Bekleme.yas_sn(m)

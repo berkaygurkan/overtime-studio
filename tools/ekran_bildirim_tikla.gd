@@ -174,6 +174,32 @@ func _initialize() -> void:
 	await _kart_bekle_kapat()
 	app._bildirim.temizle()
 
+	# 6) v10.7 uzun soru: 2 satır, kelime sınırı, 2. satır "…", kart yüksekliği büyür; kısa soruda eski yükseklik
+	var uzun := "Bu degisikligi once kucuk bir dalda deneyip testleri calistirdiktan sonra ana dala birlestirmemi ister misin yoksa dogrudan ana dala mi yazayim ve sonra butun surum notlarini ayri bir dosyada mi toplayayim bunu da onaylar misin lutfen cevap ver"
+	var kisa_e := _olay("bekliyor", mid_a)
+	var uzun_e := _olay("bekliyor", mid_a, {"soru": uzun, "metin": "Seni bekliyor: " + uzun})
+	var h_kisa := Kart.yukseklik(true, kisa_e)
+	var h_uzun := Kart.yukseklik(true, uzun_e)
+	var sat: Array = Kart.orta_satirlar(Kart.icerik(uzun_e), uzun_e)
+	_kontrol("v10.7 uzun soru: kısa kart yüksekliği eski değer (%d)" % h_kisa, h_kisa == Kart.H + Kart.IPUCU_H and Kart.orta_satirlar(Kart.icerik(kisa_e), kisa_e).size() == 1)
+	_kontrol("v10.7 uzun soru: kart yüksekliği büyük (%d > %d)" % [h_uzun, h_kisa], h_uzun > h_kisa)
+	_kontrol("v10.7 uzun soru: 2 satır, ikinci '…' ile biter ya da tamamı sığar", sat.size() == 2 and String(sat[1]).ends_with("…"))
+	_kontrol("v10.7 uzun soru: iki satır da genişliğe sığar", Yazi.olc(String(sat[0]), Kart.ORTA_PX) <= Kart.ORTA_W and Yazi.olc(String(sat[1]), Kart.ORTA_PX) <= Kart.ORTA_W)
+	_kontrol("v10.7 uzun soru: ilk satır kelime sınırında (cümle ortasında harf kesilmemiş)", String(sat[0]) == "" or uzun_e["metin"].begins_with(String(sat[0])) and (uzun_e["metin"] as String).substr(String(sat[0]).length(), 1) == " ")
+	Yazi.kayit.clear()
+	b.olay(uzun_e)
+	await _bekle(0.8)
+	_kontrol("v10.7 uzun soru: pencere yüksekliği = kart", b.pencere != null and b.pencere.size.y == h_uzun)
+	_kontrol("v10.7 uzun soru: 2 satır da çizildi", _yazi_var(String(sat[0])) and _yazi_var(String(sat[1])))
+	await _kaydet_pencere(b.pencere, "kart_uzun_soru")
+	await _kart_bekle_kapat()
+	Yazi.kayit.clear()
+	b.olay(kisa_e)
+	await _bekle(0.8)
+	_kontrol("v10.7 kısa soru: pencere yüksekliği eski (%d)" % (Kart.H + Kart.IPUCU_H), b.pencere != null and b.pencere.size.y == Kart.H + Kart.IPUCU_H)
+	await _kaydet_pencere(b.pencere, "kart_kisa_soru")
+	await _kart_bekle_kapat()
+
 	app.bildir = _eski["bildir"]
 	app.ses_acik = _eski["ses"]
 	app.kart_konum = _eski["kart"]

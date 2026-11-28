@@ -26,6 +26,19 @@ func _initialize() -> void:
 		app.veri_ver(veri.duplicate(true))
 	await create_timer(sn_bekle).timeout
 	await _faz("once")
+	if deney == "ofisackapa":   # v10.7: plaza taban -> ofis aç -> kapa (2 tur); v10.7 ölçümü: bırakma ~3-5 MB kazandırdı, geri alındı
+		var key: String = String((app._veri.get("floors", []) as Array)[0].get("key", ""))
+		var tur_n := int(OS.get_environment("OFIS_ACKAPA_TUR")) if OS.get_environment("OFIS_ACKAPA_TUR") != "" else 2
+		for tur in tur_n:
+			app.kat_ac(key)
+			await create_timer(4.0).timeout
+			await _faz("ofis_acik%d" % tur)
+			app.geri()
+			await create_timer(4.0).timeout
+			await _faz("ofis_kapali%d" % tur)
+		print("DENEY ofisackapa: tur=", tur_n)
+		quit(0)
+		return
 	if deney == "baz" or deney == "bos" or deney == "ofis":
 		_dokum()
 		await _faz("sonra")   # aynı koşu ikinci örnek (kararlılık)

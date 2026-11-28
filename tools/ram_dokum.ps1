@@ -39,7 +39,7 @@ try {
     $o = Olc; $sonuc += "OLC exe $Mod(+10sn) Private={0:N1} MB WS={1:N1} MB" -f ($o[0]/1MB), ($o[1]/1MB)
   } else {
     $gorulen = @{}; $t0 = Get-Date
-    while (((Get-Date) - $t0).TotalSeconds -lt ($Bekle + 60)) {
+    while (((Get-Date) - $t0).TotalSeconds -lt ($Bekle + 60 + 20 * [int]$env:OFIS_ACKAPA_TUR)) {
       $p = Get-Process -Id $kok -ErrorAction SilentlyContinue
       if (-not $p) { break }
       $satirlar = Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue

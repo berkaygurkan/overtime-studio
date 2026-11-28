@@ -69,6 +69,10 @@ var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız ken
 var gozcu_yolu := ""
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
 var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (varsayılan: testte eski kart davranışı; v8b testi açar)
+var test_hatirlatma := false             ## v10.7 test: hatırlatma testte yalnız açıkça istenince (başka bölümlerin sayaçları bozulmasın)
+const HATIRLATMA_SN := [120.0, 300.0]   ## v10.7: hâlâ bekleyen müdür için tekrar (ses + kart/balon + şerit flaşı): 2 dk ve 5 dk
+var _hatir := {}                        ## mid -> {t0: ms, n: verilen hatırlatma, e: ilk olay}
+var hatirlatma_say := 0                 ## test
 
 ## v8 B: Puantaj panosu, kariyer kartı, yoğunluk görselleri, konfeti
 var _pano: PuantajPano
@@ -521,6 +525,8 @@ func _v8_olay(e: Dictionary) -> void:
 ## ses aynen çalar. Plaza küçültülmüş / ekran dışı / başka modda ise kart eskisi gibi çıkar. İşçi bitti / takıldı eski kart yolunda kalır.
 func _olay_dagit(e: Dictionary) -> void:
 	var tur := String(e.get("tur", ""))
+	if tur == "bekliyor" and String(e.get("mid", "")) != "" and not bool(e.get("hatirlatma", false)):
+		_hatir[String(e["mid"])] = {"t0": OlayGorsel.simdi_ms(), "n": 0, "e": e.duplicate()}
 	var gorsel := bool(bildir.get(tur, false)) and olay_gorsel.ekle(e)
 	if gorsel:
 		if _plaza != null:
@@ -534,6 +540,29 @@ func _olay_dagit(e: Dictionary) -> void:
 			_bildirim.olay(e)
 	if _serit != null:
 		_serit.olay(e)
+
+## v10.7: bekleyen müdür hâlâ bekliyorsa (OlayGorsel kaydı duruyorsa) HATIRLATMA_SN anlarında olay bir kez daha dağıtılır:
+## ses + (plaza ekrandaysa balon, değilse köşe kartı) + şerit flaşı + ofiste el sallama. Odak/bayrak değişikliği yok (_olay_dagit yolu). Veri turunda çağrılır.
+func _hatirlatma_kontrol() -> void:
+	if _hatir.is_empty() or (test and not test_hatirlatma):
+		return
+	var simdi := OlayGorsel.simdi_ms()
+	for mid in _hatir.keys():
+		var k: Dictionary = olay_gorsel.kayit_of(mid)
+		if k.is_empty() or String(k.get("tur", "")) != "bekliyor":
+			_hatir.erase(mid)
+			continue
+		var h: Dictionary = _hatir[mid]
+		var n: int = h["n"]
+		if n >= HATIRLATMA_SN.size() or float(simdi - int(h["t0"])) / 1000.0 < float(HATIRLATMA_SN[n]):
+			continue
+		h["n"] = n + 1
+		var e2: Dictionary = (h["e"] as Dictionary).duplicate()
+		e2["hatirlatma"] = true
+		if e2.has("simdi"):   # kart yaşı ("az önce" değil, geçen süre) ilk olaydan bu yana ilerlesin
+			e2["simdi"] = float(e2["simdi"]) + float(simdi - int(h["t0"])) / 1000.0
+		hatirlatma_say += 1
+		_olay_dagit(e2)
 
 ## v10.1: Stüdyo Direktörü giriş anı. Tetik: direktör (Fable müdür) veride ilk kez görününce ya da idle/away -> working/delegating;
 ## AÇILIŞTAKİ İLK VERİDE YOK (yalnız taban); aynı oturum için 30 dk'da bir. Süs: ses yok, bildirim kartı yok, _one_getir yok, odak/bayrak değişikliği yok.

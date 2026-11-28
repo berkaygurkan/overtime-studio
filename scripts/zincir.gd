@@ -44,7 +44,7 @@ static func ozet(kat: Dictionary, simdi: float) -> Dictionary:
 		for w in m.get("workers", []):
 			if String(w.get("state", "")) == "working":
 				o["calisan_isci"] += 1
-		if arsivde_mi(m, simdi):
+		if String(m.get("state", "")) == "away" or arsivde_mi(m, simdi):   # v10.7: away müdür görünen sayılmaz (ofis ile aynı)
 			o["arsiv"].append(m)
 		else:
 			o["gorunen"].append(m)

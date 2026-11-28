@@ -274,9 +274,9 @@ func _bolum_plaza() -> void:
 	var metin := String(bk[0]["metin"]) if bk.size() == 1 else ""
 	_not("balon metni", metin)
 	metin = metin.replace(" · " + Bekleme.yas_metni(Bekleme.yas_sn(app._mudur_bul("m2"))) + ":", ":")   # v10a: balon yaşı eklendi ("Seni bekliyor · 15 dk:"); eski kontrol yaşsız biçimle
-	_kontrol("balon: 1 balon, metin '%s · Seni bekliyor: ...' doğru ad" % ad, bk.size() == 1 and metin.begins_with(ad + " · Seni bekliyor: v76'ya geçeyim mi?"))
+	_kontrol("balon: 1 balon, metin '%s · Seni bekliyor: ...' doğru ad" % ad, bk.size() == 1 and metin.begins_with(ad + " · " + Dil.t("Seni bekliyor:") + " v76'ya geçeyim mi?"))
 	_kontrol("balon: doğru kat (kat_key m2'nin katı)", bk.size() == 1 and String(bk[0]["kat_key"]) == key)
-	var soru_len := metin.length() - (ad + " · Seni bekliyor: ").length()
+	var soru_len := metin.length() - (ad + " · " + Dil.t("Seni bekliyor:") + " ").length()
 	_kontrol("balon: soru ≤ 60 harf (%d)" % soru_len, soru_len <= 60)
 	if bk.size() == 1:
 		var br: Rect2 = bk[0]["rect"]
@@ -285,7 +285,7 @@ func _bolum_plaza() -> void:
 		_kontrol("balon: katın hemen yanında/altında-üstünde, katı örtmüyor (dikey boşluk %.0f px, merkez farkı %.0f px)" % [maxf(br.position.y - kr.end.y, kr.position.y - br.end.y), absf(br.get_center().y - kr.get_center().y)], (br.position.y >= kr.end.y - 1.0 or br.end.y <= kr.position.y + 1.0) and absf(br.get_center().y - kr.get_center().y) <= kr.size.y + br.size.y)
 	_kaydet_img(_plaza_img(), "plaza_balon")
 	await _topla("plaza balon", _plaza_cizim())
-	_kontrol("balon: metin çiziliyor (yazı kaydında 'bekliyor')", _yazi_icerir("bekliyor"))
+	_kontrol("balon: metin çiziliyor (yazı kaydında 'bekliyor')", _yazi_icerir(Dil.t("Seni bekliyor")))
 	# --- balon kapanır, rozet kalır (t=10,5 sn)
 	_saat(10500)
 	await _kare(1)
@@ -301,7 +301,7 @@ func _bolum_plaza() -> void:
 		_kontrol("rozet: kehribar #F5B83D zeminli (piksel uzaklığı %.2f)" % _uzak(pc, AMBER), _uzak(pc, AMBER) < 0.12)
 		_kaydet_img(img2, "plaza_rozet")
 	await _topla("plaza rozet", _plaza_cizim())
-	_kontrol("rozet: simge + metin 'BEKLİYOR' (renk tek başına değil)", _yazi_icerir("BEKLİYOR"))
+	_kontrol("rozet: simge + metin 'BEKLİYOR' (renk tek başına değil)", _yazi_icerir(Dil.t("BEKLİYOR")))
 	# --- bekliyor rozeti 5 dk sonra da duruyor
 	_saat(300000)
 	pz._og_tik()
@@ -356,7 +356,7 @@ func _bolum_plaza() -> void:
 	var bm := String(pz.balon_kayit[0]["metin"]) if pz.balon_kayit.size() >= 1 else ""
 	_not("bitti balon metni", bm)
 	var ad1 := String(app._mudur_bul("m1").get("ad", ""))
-	_kontrol("bitti balonu: '%s işi bitti: Silah sistemi tamamlandı' doğru ad + kat" % OlayGorsel.tamlama(ad1), bm.begins_with(OlayGorsel.tamlama(ad1) + " işi bitti: Silah sistemi tamamlandı") and String(pz.balon_kayit[0]["kat_key"]) == key_b)
+	_kontrol("bitti balonu: '%s işi bitti: Silah sistemi tamamlandı' doğru ad + kat" % OlayGorsel.tamlama(ad1), bm.begins_with(Dil.t("%s işi bitti: %s") % [OlayGorsel.tamlama(ad1), "Silah sistemi tamamlandı"]) and String(pz.balon_kayit[0]["kat_key"]) == key_b)
 	_kaydet_img(_plaza_img(), "plaza_balon_bitti")
 	_saat(500000 + 59000)
 	pz._og_tik()
@@ -416,6 +416,14 @@ func _bolum_kart_geri_donus() -> void:
 	app._bildirim.kuyruk.clear()
 	app.olay_gorsel.kayitlar.clear()
 
+## v10.7: görünen kart kaybolana kadar bekle (en çok 10 sn), sırayı boşalt.
+func _kart_bosalt() -> void:
+	app._bildirim.kuyruk.clear()
+	var n := 0
+	while app._bildirim.pencere != null and n < 50:
+		await _bekle(0.2)
+		n += 1
+
 # ---------------------------------------------------------------- ofis
 func _bolum_ofis() -> void:
 	var key: String = app._plaza.kat_key_of_mid("m2")
@@ -436,7 +444,14 @@ func _bolum_ofis() -> void:
 	var rest: Vector3 = sh1.rotation_degrees
 	var yrest := k.position.y
 	_saat(800000)
+	await _kart_bosalt()
+	var kof: int = app._bildirim.kart_say
+	var sof: int = app._bildirim.ses_say
 	app._olay_dagit(_olay("bekliyor", "m2"))
+	await _kare(2)
+	_kontrol("v10.7 ofis görünümünde bekliyor köşe kartı çıkıyor (kart_say %d -> %d, pencere %s)" % [kof, app._bildirim.kart_say, str(app._bildirim.pencere != null and app._bildirim.pencere.visible)], app._bildirim.kart_say == kof + 1 and app._bildirim.pencere != null and app._bildirim.pencere.visible)
+	_kontrol("v10.7 ofis görünümünde bekliyor sesi çalıyor (ses_say %d -> %d)" % [sof, app._bildirim.ses_say], app._bildirim.ses_say == sof + 1 and app._bildirim.son_ses == "bekliyor")
+	_kontrol("v10.7 ofis listesinde m2 kartı yanıp sönen çerçeve için olay kaydını görüyor", of.og != null and not of.og.kayit_of("m2").is_empty() and OlayGorsel.rozet_acik(of.og.kayit_of("m2"), OlayGorsel.simdi_ms()))
 	# ofis görünümünde plaza katmanı görünmez: kart eskisi gibi çıkar (kullanıcı balonu göremez)
 	_kontrol("ofis görünümünde kart yerine balon denenmez (plaza_ekranda=false)", not app.plaza_ekranda())
 	var farklar := 0
@@ -455,6 +470,7 @@ func _bolum_ofis() -> void:
 	_saat(800000 + 3500)
 	of.ilerle(of._n + 1)
 	_kontrol("ofis: 3 sn sonra kol eski konuma döndü", (sh1.rotation_degrees - rest).length() < 1.0 and not of.olay_anim_aktif("m2"))
+	await _hatirlatma_bolumu()
 	# bitti: zıplama
 	_saat(900000)
 	app._olay_dagit(_olay("bitti", "m2"))
@@ -490,7 +506,13 @@ func _bolum_serit() -> void:
 	var g := s.genislik
 	var h := s.yuk
 	_saat(0)
+	await _kart_bosalt()
+	var ksr: int = app._bildirim.kart_say
+	var ssr: int = app._bildirim.ses_say
 	app._olay_dagit(_olay("bekliyor", "m2"))
+	await _kare(2)
+	_kontrol("v10.7 şerit modunda bekliyor köşe kartı çıkıyor (kart_say %d -> %d, pencere %s)" % [ksr, app._bildirim.kart_say, str(app._bildirim.pencere != null and app._bildirim.pencere.visible)], app._bildirim.kart_say == ksr + 1 and app._bildirim.pencere != null and app._bildirim.pencere.visible)
+	_kontrol("v10.7 şerit modunda bekliyor sesi çalıyor (ses_say %d -> %d)" % [ssr, app._bildirim.ses_say], app._bildirim.ses_say == ssr + 1 and app._bildirim.son_ses == "bekliyor")
 	await _bekle(0.6)   # odak kayma animasyonu (gerçek saat) bitsin: temiz görüntü
 	# --- yanıp sönme: arka plan rengi
 	var px := {}
@@ -526,7 +548,7 @@ func _bolum_serit() -> void:
 	_kontrol("10 sn sonra sol blok olay renginde (uzaklık %.2f)" % _uzak(blok, AMBER), _uzak(blok, AMBER) < 0.08)
 	_kaydet_img(img3, "serit_rozet_bekliyor")
 	await _topla("serit rozet", [s, s._a_blok, s._a_s1, s._a_s2])
-	_kontrol("sol blokta '⏳ BEKLİYOR' etiketi (simge + metin)", _yazi_icerir("BEKLİYOR"))
+	_kontrol("sol blokta '⏳ BEKLİYOR' etiketi (simge + metin)", _yazi_icerir(Dil.t("BEKLİYOR")))
 	# bekliyor durum değişene kadar kalır (5 dk)
 	_saat(300000)
 	s._tik()
@@ -548,7 +570,7 @@ func _bolum_serit() -> void:
 	_kontrol("bitti: 11 sn sonra sol blok yeşil (uzaklık %.2f), odak bitti oturumunda (%s)" % [_uzak(blokb, YESIL), s._odak_mid], _uzak(blokb, YESIL) < 0.08 and s._odak_mid == "m1")
 	_kaydet_img(imgb, "serit_rozet_bitti")
 	await _topla("serit bitti", [s, s._a_blok, s._a_s1, s._a_s2])
-	_kontrol("sol blokta '✓ BİTTİ' etiketi", _yazi_icerir("BİTTİ"))
+	_kontrol("sol blokta '✓ BİTTİ' etiketi", _yazi_icerir(Dil.t("BİTTİ")))
 	_saat(1000000 + 59000)
 	s._tik()
 	_kontrol("bitti rozeti 59. sn'de duruyor", og.sayilar()["bitti"] == 1)
@@ -569,7 +591,7 @@ func _bolum_serit() -> void:
 	s._tik()
 	s._yenile()
 	await _kare(4)
-	_kontrol("sayaç metni '%s' (2 bekliyor … ✓ 1 bitti)" % s.sayac_metni(), s.sayac_metni().find("2 bekliyor") >= 0 and s.sayac_metni().find("✓ 1 bitti") >= 0)
+	_kontrol("sayaç metni '%s' (2 bekliyor … ✓ 1 bitti)" % s.sayac_metni(), s.sayac_metni().find(Dil.t("%d bekliyor") % 2) >= 0 and s.sayac_metni().find("✓ " + Dil.t("%d bitti") % 1) >= 0)
 	_kontrol("sayaç (OlayGorsel) '%s' = '⏳2 ✓1'" % og.sayac_metni(), og.sayac_metni() == "⏳2 ✓1")
 	_kaydet_img(_serit_img(), "serit_sayac")
 	await _topla("serit sayac", [s, s._a_blok, s._a_s1, s._a_s2])
@@ -737,3 +759,36 @@ func _bolum_okunurluk() -> void:
 			kal += 1
 			print("  OKUNURLUK KUSURU: '", k["m"], "' ", k["px"], "px kontrast ", snappedf(o, 0.01), " ", k["nerede"])
 	_kontrol("okunurluk: %d yazı stili, en küçük %d px (≥ 11), en düşük kontrast %.2f (≥ 4,5)" % [tum.size(), min_px, min_oran], kal == 0 and tum.size() >= 8)
+
+## v10.7: hâlâ bekleyen müdüre 2 dk ve 5 dk hatırlatma (ses + köşe kartı; ofis görünümünde), en çok 2 kez; bekleme bitince durur.
+func _hatirlatma_bolumu() -> void:
+	app.test_hatirlatma = true
+	await _kart_bosalt()
+	var h0: int = app.hatirlatma_say
+	_saat(800000 + 60000)
+	app._hatirlatma_kontrol()
+	_kontrol("hatırlatma: 1 dk'da henüz yok (%d)" % (app.hatirlatma_say - h0), app.hatirlatma_say == h0)
+	var k1: int = app._bildirim.kart_say
+	var s1: int = app._bildirim.ses_say
+	_saat(800000 + 121000)
+	app._hatirlatma_kontrol()
+	await _kare(2)
+	_kontrol("hatırlatma: 2 dk'da 1. hatırlatma: ses + kart (hat %d, kart %d -> %d, ses %d -> %d)" % [app.hatirlatma_say - h0, k1, app._bildirim.kart_say, s1, app._bildirim.ses_say],
+		app.hatirlatma_say == h0 + 1 and app._bildirim.kart_say == k1 + 1 and app._bildirim.ses_say == s1 + 1 and app._bildirim.son_ses == "bekliyor")
+	app._hatirlatma_kontrol()
+	_kontrol("hatırlatma: aynı anda tekrar yok", app.hatirlatma_say == h0 + 1)
+	await _kart_bosalt()
+	_saat(800000 + 301000)
+	app._hatirlatma_kontrol()
+	_saat(800000 + 900000)
+	app._hatirlatma_kontrol()
+	_kontrol("hatırlatma: 5 dk'da 2. hatırlatma, sonra bir daha yok (toplam %d)" % (app.hatirlatma_say - h0), app.hatirlatma_say == h0 + 2)
+	# bekleme biterse (veri senkronu kaydı siler) hatırlatma kaydı da düşer
+	app._olay_dagit(_olay("bekliyor", "m2"))
+	app.olay_gorsel.kayitlar.erase("m2")
+	_saat(800000 + 900000 + 200000)
+	app._hatirlatma_kontrol()
+	_kontrol("hatırlatma: bekleme bitince yok ve kayıt silindi", app.hatirlatma_say == h0 + 2 and not app._hatir.has("m2"))
+	app.test_hatirlatma = false
+	await _kart_bosalt()
+	_saat(800000 + 3500)

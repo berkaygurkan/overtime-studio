@@ -88,6 +88,11 @@ func _hosgeldin_ciz() -> void:
 # ---------------------------------------------------------------- kaydırma (çubuk, sürükleme, tuşlar)
 ## Düğme dizilimi [{kod, etiket, ikon, rect}]. Plazada beş ETİKETLİ düğme (Şerit, Bildirim, Sabitle, küçült, kapat);
 ## ofis/detayda yalnız simgeli üç düğme (başlık plakası ile çakışmasın).
+const ET_SOL := 21.0       ## v10.7: etiketli düğme: yazı başlangıcı = simge alanı (eski 27); genişlik = ET_SOL + yazı + ET_SAG (eski 28+yazı+10)
+const ET_SAG := 6.0        ## sağ iç boşluk (eski 10)
+const ET_IKON_X := 11.0    ## simge merkezi (eski 15)
+const DUGME_ARA := 3.0     ## düğmeler arası (eski 4)
+
 func _dugmeler() -> Array:
 	var liste: Array = []
 	if _plaza == null:
@@ -101,9 +106,9 @@ func _dugmeler() -> Array:
 		var sira_at := ["pin", "serit", "bildirim"]
 		while true:
 			gen.clear()
-			top = 4.0 * (spec.size() - 1)
+			top = DUGME_ARA * (spec.size() - 1)
 			for sp in spec:
-				var w := BTN if String(sp[1]) == "" else 28.0 + Yazi.olc(String(sp[1]), 13) + 10.0
+				var w := BTN if String(sp[1]) == "" else ET_SOL + Yazi.olc(String(sp[1]), 13) + ET_SAG   # v10.7: dar iç boşluk (yazı 13 px kalır)
 				gen.append(w)
 				top += w
 			if top <= W - 8.0 or sira_at.is_empty():
@@ -116,7 +121,7 @@ func _dugmeler() -> Array:
 		var by := _dugme_satir_y(Rect2(x0, o.y, top, BTN))
 		for i in spec.size():
 			liste.append({"kod": spec[i][0], "etiket": spec[i][1], "ikon": spec[i][2], "rect": Rect2(Vector2(x0, by), Vector2(gen[i], BTN))})
-			x0 += float(gen[i]) + 4.0
+			x0 += float(gen[i]) + DUGME_ARA
 	else:
 		for i in 3:
 			var kod: String = ["min", "pin", "x"][i]
@@ -185,8 +190,8 @@ func _ust_ciz() -> void:
 			if et == "":
 				Yazi.ikon(_ust, String(d["ikon"]), r.get_center(), 6.5, ic, bg)
 			else:
-				Yazi.ikon(_ust, String(d["ikon"]), r.position + Vector2(15, BTN * 0.5), 6.0, ic, bg)
-				Yazi.yaz(_ust, et, r.position + Vector2(27, (BTN - Yazi.yuk(13)) * 0.5), 13, ic, bg)
+				Yazi.ikon(_ust, String(d["ikon"]), r.position + Vector2(ET_IKON_X, BTN * 0.5), 6.0, ic, bg)
+				Yazi.yaz(_ust, et, r.position + Vector2(ET_SOL, (BTN - Yazi.yuk(13)) * 0.5), 13, ic, bg)
 		if _dugme_hover in ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"]:
 			_ipucu_ciz(liste)
 	son_hover_kart_r = Rect2()

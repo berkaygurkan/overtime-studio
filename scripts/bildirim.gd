@@ -97,7 +97,7 @@ func _goster(e: Dictionary) -> void:
 	# v9.6.2: müdürün Claude oturumu bulunabiliyorsa kart tıklanabilir (unfocusable/NOACTIVATE aynen kalır)
 	var mid: String = String(e.get("mid", ""))
 	var acik: bool = Kart.tur_acilabilir(String(e.get("tur", ""))) and mid != "" and app.oturum_acilabilir(mid)
-	var kh := Kart.yukseklik(acik)
+	var kh := Kart.yukseklik(acik, e)
 	w.size = Vector2i(Kart.W, kh)
 	w.mouse_passthrough = not acik
 	if acik:

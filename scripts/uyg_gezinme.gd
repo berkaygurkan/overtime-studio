@@ -30,6 +30,7 @@ func _sahneleri_kur() -> void:
 	_ust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ust.draw.connect(_ust_ciz)
 	_plaza.og = olay_gorsel
+	_ofis.set("og", olay_gorsel)   # v10.7: ofis listesinde bekleyen kartın yanıp sönen çerçevesi
 	_plaza.app = self
 	_plaza.gorunum_tipi = plaza_gorunum
 	for n in [_plaza, _ofis, _detay, _pano, _kariyer, _ekip, _brifing, _duzenle, _ust]:
@@ -406,6 +407,7 @@ func veri_ver(d: Dictionary) -> void:
 		for e in _olaylar.karsilastir(d):
 			_olay_dagit(e)
 	olay_gorsel.veri(d)
+	_hatirlatma_kontrol()   # v10.7: hâlâ bekleyenlere 2 / 5 dk hatırlatma
 	_veri = d
 	_direktor_izle(d)
 	if _serit != null:

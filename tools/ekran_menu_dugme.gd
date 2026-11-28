@@ -157,7 +157,24 @@ func _initialize() -> void:
 	var etiketler: Array = []
 	for x in dl:
 		etiketler.append(x["etiket"])
-	_kontrol("duglemeler: Serit / Bildirim / Puantaj (v8) / Sabitle + kucult + kapat", etiketler == ["", "Bildirim", "Puantaj", "Ekip", "", "", ""] and dl.map(func(x): return x["kod"]) == ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"])   # v10.2b: "Ekip" eklendi; 420 px TR satırında Sabitle + Şerit yalnız simge
+	# v10.7: etiketsiz dugmeler (min/x hep simge). TR: 5 etiket de gorunur; EN: en cok 1 etiket (Sabitle) simgeye duser.
+	var etiketsiz: Array = []
+	for x in dl:
+		if String(x["etiket"]) == "" and not (x["kod"] in ["min", "x"]):
+			etiketsiz.append(x["kod"])
+	_kontrol("duglemeler: kodlar sirali (7 dugme)", dl.map(func(x): return x["kod"]) == ["serit", "bildirim", "puantaj", "ekip", "pin", "min", "x"])
+	if Dil.kod == "en":
+		_kontrol("duglemeler v10.7: EN etiketsiz <= 1 (%s)" % str(etiketsiz), etiketsiz.size() <= 1 and (etiketsiz.is_empty() or etiketsiz[0] == "pin"))
+	else:
+		_kontrol("duglemeler v10.7: TR 5 etiket de gorunur (etiketsiz %s)" % str(etiketsiz), etiketsiz.is_empty())
+	var son_r: Rect2 = dl[dl.size() - 1]["rect"]
+	_kontrol("duglemeler v10.7: son dugme sag kenari <= 420-4 (%.1f)" % son_r.end.x, son_r.end.x <= 416.0)
+	var ust_uste := false
+	for i in dl.size():
+		for j in range(i + 1, dl.size()):
+			if (dl[i]["rect"] as Rect2).intersects(dl[j]["rect"]):
+				ust_uste = true
+	_kontrol("duglemeler v10.7: ust uste binmiyor", not ust_uste)
 	var sigiyor := true
 	for i in dl.size():
 		var r: Rect2 = dl[i]["rect"]

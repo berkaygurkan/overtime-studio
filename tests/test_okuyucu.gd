@@ -1280,7 +1280,7 @@ func _v102_zincir() -> void:
 	esit("Zincir.arsivde_mi dallar", [Zincir.arsivde_mi(M.call("z-a1"), simdi), Zincir.arsivde_mi(M.call("z-a2"), simdi), Zincir.arsivde_mi(M.call("z-a3"), simdi),
 		Zincir.arsivde_mi(M.call("z-b1"), simdi), Zincir.arsivde_mi(M.call("z-c1"), simdi), Zincir.arsivde_mi(M.call("z-cik"), simdi)], [true, true, true, false, false, false])
 	var oz := Zincir.ozet(zk, simdi)
-	esit("Zincir.ozet sayıları", [oz["direktorler"].size(), oz["seritler"].size(), oz["arsiv"].size(), oz["gorunen"].size()], [1, 2, 3, 9])
+	esit("Zincir.ozet sayıları", [oz["direktorler"].size(), oz["seritler"].size(), oz["arsiv"].size(), oz["gorunen"].size()], [1, 2, 4, 8])   # v10.7: away müdür arşivde (görünen sayılmaz)
 	# saf dallar
 	var t := 100000.0
 	esit("arsiv: direktör asla", Zincir.arsivde_mi({"state": "away", "rutbe": "direktor", "last_active": 0.0}, t), false)

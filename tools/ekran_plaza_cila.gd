@@ -482,20 +482,13 @@ func _bolum_lejant() -> void:
 	app.lejant_ac()
 	await _topla([app._ust])
 	_kontrol("lejant açıldı", app._lejant_acik)
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: 'Kat plakasında' bölümü", _yazi_icerir("Kat plakasında"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: kat simgesi satırı", _yazi_icerir("Kat simgesi"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: kum saati '14 dk' = bekleme yaşı satırı", _yazi_icerir("Kum saati = seni bu kadar") and _yazi_icerir("bekliyor"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: arka plan satırı", _yazi_icerir("arka plan = komut arka planda"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: Z = uzun süredir yanıt yok / takılmış olabilir", _yazi_icerir("Z = uzun süredir yanıt yok"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: bağlam halkası (sarı ≈300k, turuncu ≈400k yeni oturum öner)", _yazi_icerir("halka = bağlam doluluğu") and _yazi_icerir("300k") and _yazi_icerir("400k"))
-	if not Dil.en_mi():   # v10: lejant metin kontrolleri kaynak (Türkçe) metne bakar; İngilizce lejant bölümü uygulama işçisinin sözlüğünde
-		_kontrol("lejant: eski bölümler korunuyor (durum, yoğunluk, Puantaj)", _yazi_icerir("Ofis yoğunluğu") and _yazi_icerir("Puantaj (Mesai Defteri)") and _yazi_icerir("BUSY!") and _yazi_icerir("Seni bekliyor"))
+	_kontrol("lejant: 'Kat plakasında' bölümü", _yazi_icerir(Dil.t("Kat plakasında")))
+	_kontrol("lejant: kat simgesi satırı", _yazi_icerir(_lej("Kat simgesi + renk = şirket.", 11)))
+	_kontrol("lejant: kum saati '14 dk' = bekleme yaşı satırı", _yazi_icerir(_lej("Kum saati = seni bu kadar süredir bekliyor (2 · 14 dk = 2 oturum, en eskisi).", 24)) and _yazi_icerir("waiting" if Dil.en_mi() else "bekliyor"))
+	_kontrol("lejant: arka plan satırı", _yazi_icerir(_lej("arka plan = komut arka planda çalışıyor.", 12)))
+	_kontrol("lejant: Z = uzun süredir yanıt yok / takılmış olabilir", _yazi_icerir(_lej("Z = uzun süredir yanıt yok, takılmış olabilir.", 22)))
+	_kontrol("lejant: bağlam halkası (sarı ≈300k, turuncu ≈400k yeni oturum öner)", _yazi_icerir(_lej("halka = bağlam doluluğu. Sarı ≈300k, turuncu ≈400k: yeni oturum öner.", 14)) and _yazi_icerir("300k") and _yazi_icerir("400k"))
+	_kontrol("lejant: eski bölümler korunuyor (durum, yoğunluk, Puantaj)", _yazi_icerir(Dil.t("Ofis yoğunluğu (bina, ofis içi, şerit)").substr(0, 12)) and _yazi_icerir(Dil.t("Puantaj (Mesai Defteri)")) and _yazi_icerir("BUSY!") and _yazi_icerir(Dil.t("Seni bekliyor")))
 	var kesisen := 0
 	var kart_r := Rect2(14, 10, 392, 640)
 	for i in app.lejant_metin_r.size():
@@ -592,3 +585,6 @@ func _bolum_done_pencere() -> void:
 	app.yogunluk_zorla("", false)
 	_ver(taban.duplicate(true))
 	await _bekle(1.0)
+
+func _lej(tr: String, n: int) -> String:
+	return Dil.t(tr).substr(0, n)
