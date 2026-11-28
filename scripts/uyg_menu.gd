@@ -265,6 +265,8 @@ func menu_ac(p: Vector2, alt := "") -> void:
 			_menu_ogeler.append({"ad": Dil.t("Puantaj (Mesai Defteri)"), "eylem": "puantaj"})
 		_menu_ogeler.append({"ad": Dil.t("Plaza görünümü  ›"), "eylem": "pgm"})
 		_menu_ogeler.append({"ad": Dil.t("Hep üstte"), "eylem": "ust", "kutu": true})
+		if _mac_mi():
+			_menu_ogeler.append({"ad": Dil.t("Masaüstü widgetı"), "eylem": "masaustu_widget", "kutu": true, "secili": masaustu_widget})
 		for o in [[1.0, Dil.t("Boyut 1×")], [1.5, Dil.t("Boyut 1,5×")], [2.0, Dil.t("Boyut 2×")]]:
 			_menu_ogeler.append({"ad": o[1], "eylem": "olcek:%s" % str(o[0]), "secili": absf(olcek - o[0]) < 0.01})
 		_menu_ogeler.append({"ad": Dil.t("Şerit modu"), "eylem": "mod:serit"})
@@ -282,7 +284,16 @@ func menu_ac(p: Vector2, alt := "") -> void:
 	_ust.queue_redraw()
 	_poli_iste()
 
+var _menu_isliyor := false
+
 func _menu_calistir(e: String) -> void:
+	if e.is_empty() or _menu_isliyor:
+		return
+	_menu_isliyor = true
+	_menu_calistir_impl(e)
+	_menu_isliyor = false
+
+func _menu_calistir_impl(e: String) -> void:
 	if e == "pgm":
 		menu_ac(_menu_nokta, "gorunum")
 	elif e == "dilm":
@@ -329,6 +340,8 @@ func _menu_calistir(e: String) -> void:
 		geri()
 	elif e == "ust":
 		_ustte_degistir()
+	elif e == "masaustu_widget":
+		call("masaustu_widget_ayarla", not masaustu_widget)
 	elif e.begins_with("olcek:"):
 		olcek_ayarla(float(e.substr(6)))
 	elif e.begins_with("mod:"):

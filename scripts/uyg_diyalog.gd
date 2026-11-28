@@ -20,16 +20,38 @@ static func claude_url_of(local_id: String) -> String:
 	return "claude://code/continue?session=" + local_id
 
 func _yapistir_bul() -> String:
-	var adaylar := [OS.get_executable_path().get_base_dir().path_join("yapistir.exe"),
-			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe")]
+	var adaylar: Array[String] = []
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if PlatformYol.mac():
+		adaylar = [
+			exe_dir.path_join("yapistir"),
+			exe_dir.get_base_dir().path_join("Resources/yapistir"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir"),
+		]
+	else:
+		adaylar = [
+			exe_dir.path_join("yapistir.exe"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe"),
+		]
 	for a in adaylar:
 		if FileAccess.file_exists(a):
 			return a
 	return ""
 
-## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa sessizce false (yalnız pano).
+## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa (ya da macOS'ta erişilebilirlik izni yoksa) false (yalnız pano).
 func yapistir_baslat() -> bool:
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows":
+	if DisplayServer.get_name() == "headless":
+		return false
+	if PlatformYol.mac():
+		if not _mac_erisim_var_mi():
+			return false
+		var y_mac := _yapistir_bul()
+		if y_mac == "":
+			return false
+		yapistir_pid = OS.create_process(y_mac, [])
+		yapistir_baslat_say += 1
+		return yapistir_pid > 0
+	if OS.get_name() != "Windows":
 		return false
 	var y := _yapistir_bul()
 	if y == "":

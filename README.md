@@ -53,7 +53,7 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 
 - **Read-only.** Overtime only reads Claude Code's local session logs in `~/.claude/projects/` and the Claude desktop app's session index (for *Open session*). It never writes to them. The one exception is opt-in: the tray item *Hook bridge: permission-prompt card* (off by default, Windows) shows you the exact change and, only after you confirm, adds two observer hooks to `~/.claude/settings.json` so a permission prompt becomes a card within seconds. Turning it off removes them (byte-for-byte restore if you did not edit the file meanwhile).
 - **No network, no tokens.** Nothing leaves your machine. It doesn't call any API.
-- **Never presses Enter for you.** *Reply to Claude* copies your text, opens the session and (on Windows) pastes it. Sending is always your click.
+- **Never presses Enter for you.** *Reply to Claude* copies your text, opens the session and pastes it (Windows via `yapistir.exe`; macOS via `yapistir` when Accessibility permission is granted). Sending is always your click.
 - **Doesn't steal focus.** Windows are non-activating; background updates never bring Overtime to the front.
 - Your settings live in one file: `%APPDATA%\Godot\app_userdata\Overtime\ofis_ayarlar.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Overtime/`).
 
@@ -66,16 +66,18 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 
 The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` hides the windows from the taskbar, `tam_ekran.exe` detects full-screen games and movies, and `yapistir.exe` pastes your reply into Claude.
 
+### macOS helpers (source in repo)
+macOS ships equivalent native helpers compiled from Objective-C source via `tools/mac_derle.sh` (universal `arm64 + x86_64`, automatically built by `baslat.command`, `test-headless.sh` and `build-macos.sh`): `addons/mac_pencere` (GDExtension for Dock/Cmd+Tab toggle, window transparency cleanup, desktop widget level, Accessibility check and notch Dynamic Island alerts), `tam_ekran` (read-only fullscreen detection) and `yapistir` (Cmd+V paste without Enter, only when Accessibility permission is granted).
+
 ### Run from source (Windows / macOS)
 1. Install **[Godot 4.7.2](https://godotengine.org/download/archive/)** (standard edition, not .NET).
 2. `git clone https://github.com/muratcanpayir/overtime-studio.git`
-3. Open Godot → **Import** → select `project.godot` → **Run** (F5).
+3. **macOS shortcut:** run `./baslat.command` (compiles native helpers, imports on first run, and launches Overtime), `./test-headless.sh` for headless tests, or `./build-macos.sh` for a universal release `.app` / `.zip`.
    Or from a terminal: `godot --path overtime-studio` (first time: `godot --headless --path overtime-studio --import`).
 4. To build your own executable: **Project → Export** → preset **"Windows Dagitim"** or **"macOS"** (install export templates via *Editor → Manage Export Templates* first).
 
-> **macOS status:** the code handles macOS paths and the build is prepared, but it **hasn't been tested on a real Mac yet**.
-> The three Windows helpers are simply disabled there. An unsigned `.app` may be blocked on first launch: right-click → **Open**,
-> or run `xattr -dr com.apple.quarantine Overtime.app`. Test checklist: [TASARIM_MAC.md](TASARIM_MAC.md) (Turkish).
+> **macOS status:** source runs, headless tests and universal `.app` export work on Apple Silicon (verified with Godot 4.7.2). An unsigned/ad-hoc `.app` may be blocked on first launch: right-click → **Open** (or System Settings → Privacy & Security → **Open Anyway**),
+> or run `xattr -dr com.apple.quarantine Overtime.app`. Details & notes: [TASARIM_MAC.md](TASARIM_MAC.md) (Turkish).
 
 ## Using it
 
@@ -110,10 +112,10 @@ The [developer guide](docs/DEVELOPER.md) explains the architecture in English.
 
 ## Project status
 
-Overtime is a personal project shared as-is. Windows is the main platform; macOS builds are untested.
+Overtime is a personal project shared as-is. Windows is the main platform; macOS native support (GDExtension window/Dock/notch controls and native helpers) builds and runs from source and exports cleanly on Apple Silicon.
 This repository is read-only for the public. Feel free to fork it for your own use.
 There is **no license** yet, which means all rights are reserved: you can read the code and run it for yourself, but please ask before redistributing.
-The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`).
+The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`). Third-party runtime and font notices are listed in `THIRD_PARTY_NOTICES.txt`.
 
 ---
 

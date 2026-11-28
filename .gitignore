@@ -9,9 +9,12 @@ shots/
 # Kişisel eşlemeler: her kullanıcı kendi ayarlar_kisisel.json'unu oluşturur (bkz. ayarlar_kisisel.ornek.json)
 ayarlar_kisisel.json
 
-# Derlenmiş yardımcılar (kaynak .cs repoda; exe'ler Releases'te)
+# Derlenmiş yardımcılar (kaynak .cs / .m repoda; derlenmiş binary'ler Releases'te / yerelde derlenir)
 *.exe
 *.pdb
+addons/mac_pencere/bin/*.dylib
+tools/tam_ekran/tam_ekran
+tools/yapistir/yapistir
 
 # İç çalışma notları (geliştiricinin kişisel süreci, gerçek proje adları)
 CLAUDE.md

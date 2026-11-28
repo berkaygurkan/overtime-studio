@@ -126,11 +126,13 @@ func _goster(e: Dictionary) -> void:
 		get_tree().root.add_child(dw)
 		dugme_pencere = dw
 	var ur := DisplayServer.screen_get_usable_rect()
+	var safe := DisplayServer.get_display_safe_area() if PlatformYol.mac() else ur
+	var top_y := maxi(ur.position.y, safe.position.y)
 	var konum := String(app.kart_konum)
 	var sag := konum.begins_with("sag")
 	var ust := konum.ends_with("ust")
 	var hx := (ur.end.x - Kart.W - 14) if sag else (ur.position.x + 14)
-	var hy := (ur.position.y + 14) if ust else (ur.end.y - kh - 14)
+	var hy := (top_y + 14) if ust else (ur.end.y - kh - 14)
 	var bx := (ur.end.x + 4) if sag else (ur.position.x - Kart.W - 4)
 	var of: Vector2i = app.test_ofset()
 	w.position = Vector2i(bx, hy) + of
@@ -138,6 +140,8 @@ func _goster(e: Dictionary) -> void:
 	if dw != null:
 		dw.position = Vector2i(bx + Kart.W - KartDugme.W - 5, hy + 5) + of
 		dw.show()
+	if app != null and app.has_method("_mac_pencere_temizle"):
+		app._mac_pencere_temizle.call_deferred()
 	app.hizli(true)
 	var tw := create_tween()
 	_tw = tw
@@ -181,3 +185,16 @@ func _konumla(w: Window, dw: Window, x: int, hy: int, of: Vector2i) -> void:
 ## Görünen kartı hemen kapat, sırayı temizle (mod değişiminde).
 func temizle() -> void:
 	kuyruk.clear()
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+		if app != null:
+			app.hizli(false)
+	_tw = null
+	_bitir_cb = Callable()
+	if pencere != null and is_instance_valid(pencere):
+		pencere.queue_free()
+	pencere = null
+	kart = null
+	if dugme_pencere != null and is_instance_valid(dugme_pencere):
+		dugme_pencere.queue_free()
+	dugme_pencere = null

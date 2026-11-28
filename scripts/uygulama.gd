@@ -67,6 +67,10 @@ func _ready() -> void:
 	_tm.wait_time = 2.0
 	_tm.timeout.connect(_tara)
 	add_child(_tm)
+	_ada_tm = Timer.new()
+	_ada_tm.wait_time = 0.06
+	_ada_tm.timeout.connect(_ada_yokla)
+	add_child(_ada_tm)
 	_ekran_yol = OS.get_environment("OFIS_EKRAN")
 	if _ekran_yol != "":
 		var et := Timer.new()
@@ -84,7 +88,11 @@ func _ready() -> void:
 ## Tepsi simgesi sol tık / çift tık: doğrudan plazaya dön (küçültülmüşse geri getir).
 func plazaya_don() -> void:
 	if mod != "plaza":
+		_kucultuldu = false
 		mod_uygula("plaza")
+	elif _kucultuldu:
+		_kucultuldu = false
+		mod_uygula("plaza", false)
 	elif DisplayServer.get_name() != "headless":
 		get_window().mode = Window.MODE_WINDOWED
 		if not _plaza_gorunur():
@@ -160,11 +168,34 @@ func kart_konum_ayarla(k: String) -> void:
 
 func hep_ustte_ayarla(v: bool) -> void:
 	hep_ustte = v
+	if hep_ustte and masaustu_widget:
+		masaustu_widget = false
+		_masaustu_pencere_uygula()
 	if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget)
 	_ayar_kaydet()
 	if _ust != null:
 		_ust.queue_redraw()
+
+func masaustu_widget_ayarla(v: bool) -> void:
+	masaustu_widget = v and PlatformYol.mac()
+	if masaustu_widget:
+		hep_ustte = false
+		odak_birak()
+		if mod != "plaza":
+			mod_uygula("plaza")
+		elif DisplayServer.get_name() != "headless" and _ust_uygula_mi():
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+			_masaustu_pencere_uygula()
+	else:
+		_masaustu_pencere_uygula()
+		if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+			_one_getir()
+	_ayar_kaydet() if not test else null
+	if _ust != null:
+		_ust.queue_redraw()
+	_poli_iste()
 
 # ---------------------------------------------------------------- veri
 func _process(delta: float) -> void:
@@ -239,9 +270,15 @@ func _exit_tree() -> void:
 	if _tarama_gorev >= 0:
 		WorkerThreadPool.wait_for_task_completion(_tarama_gorev)
 		_tarama_gorev = -1
+	if _mac_pencere != null:
+		_mac_pencere.call("ada_gizle")
+		_mac_pencere.free()
+		_mac_pencere = null
 
 # ---------------------------------------------------------------- girdi
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _kucultuldu and mod == "plaza" and not test:
+		plazaya_don.call_deferred()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or (what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not _diyalog_acik()):
 		odak_birak()   # v9.6.1: başka uygulamaya geçildi -> önce odaksız (sonraki bayrak değişimleri SWP_NOACTIVATE ile)
 		ust_koru()
@@ -430,7 +467,10 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 			"x": kapat()
 			"min":
 				if DisplayServer.get_name() != "headless":
-					get_window().mode = Window.MODE_MINIMIZED
+					if PlatformYol.mac():
+						_kucult()
+					else:
+						get_window().mode = Window.MODE_MINIMIZED
 			"pin": _ustte_degistir()
 		return
 	if gorunum != "plaza" and _geri_r.has_point(p):

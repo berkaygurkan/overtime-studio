@@ -235,9 +235,13 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 		if not (o["proje"] in yollar):
 			yollar.append(o["proje"])
 	yollar.sort_custom(func(a, b): return String(a).length() < String(b).length())
+	var genis_kokler := [PlatformYol.ev().replace("\\", "/").trim_suffix("/").to_lower(), "/", "/tmp", "/private/tmp"]
 	for o in oturumlar:
 		for ust in yollar:
-			if ust != o["proje"] and _s(o["proje"]).to_lower().begins_with(String(ust).to_lower() + "/"):
+			var ust_metin := String(ust).replace("\\", "/").trim_suffix("/")
+			if ust_metin.to_lower() in genis_kokler or (ust_metin.length() == 2 and ust_metin[1] == ":"):
+				continue   # ev/kök/geçici dizin bir proje değildir; tüm oturumları üstüne toplamaz
+			if ust != o["proje"] and _s(o["proje"]).to_lower().begins_with(ust_metin.to_lower() + "/"):
 				o["proje"] = ust
 				break
 	# şirket ataması

@@ -88,10 +88,14 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 	if not m in ["plaza", "serit", "bildirim"]:
 		m = "plaza"
 	var eski := mod
-	if not ilk and eski == "plaza" and DisplayServer.get_name() != "headless":
+	if not ilk and eski == "plaza" and not _kucultuldu and _plaza_gorunur() and DisplayServer.get_name() != "headless":
 		_kayit_konum = DisplayServer.window_get_position()
 		_konum_var = true
+	if eski != m and _bildirim != null:
+		_bildirim.temizle()
 	mod = m
+	if m == "plaza":
+		_kucultuldu = false
 	var headless := DisplayServer.get_name() == "headless"
 	if otomatik and m != "plaza" and not headless:
 		# v9.6.1: oyun öne geldi -> ağır sahne temizliğinden ÖNCE hep üstte kalksın ve pencere ekrandan çekilsin
@@ -101,6 +105,8 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		DisplayServer.window_set_position(Vector2i(-32000, -32000))
 	if m == "plaza":
 		_serit_birak()
+		if not headless:
+			_mac_pencere_gizle(false)
 		if _plaza == null:
 			_sahneleri_kur()
 		set_process(true)
@@ -120,6 +126,7 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		_pencere_ayarla()
 		if not ilk and not otomatik:
 			_one_getir()    # kullanıcı plazayı açıkça seçti (tepsi/menü/hap/şerit düğmesi)
+		_mac_pencere_temizle.call_deferred()
 		_tm.wait_time = 2.0
 		_tara()
 		if ilk:
@@ -132,6 +139,13 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		_poli_iste()
 	else:
 		set_process(false)
+		if m == "bildirim" and not headless:
+			_mac_pencere_gizle(true)
+			if masaustu_widget:
+				var mp0 := _mac_pencere_nesnesi()
+				if mp0 != null:
+					mp0.call("masaustu_modu", false)
+			DisplayServer.window_set_position(Vector2i(-32000, -32000))
 		if not headless:
 			# pencere küçülmeden önce ölçekleme kapatılır: aksi halde 87x28 / 1x1 pencerede dönüşüm tekil olur (affine_invert det == 0)
 			var sw := get_window()
@@ -140,8 +154,10 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 			sw.min_size = Vector2i(0, 0)
 		_sahneleri_birak()
 		custom_minimum_size = Vector2.ZERO
-		size = Vector2(Serit.TAM, Serit.YUK)
 		if m == "serit":
+			if not headless:
+				_mac_pencere_gizle(false)
+			size = Vector2(Serit.TAM, Serit.YUK)
 			if _serit == null:
 				_serit = Serit.new()
 				_serit.app = self
@@ -170,6 +186,7 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 				_serit.veri_ver(_veri)
 			_serit.pencere_kur.call_deferred(serit_cx, serit_y, test_ofset())
 		else:
+			size = Vector2(Serit.TAM, Serit.YUK)
 			_serit_birak()
 			if not headless:
 				_pencere_sakla()
@@ -177,10 +194,13 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		_tara()
 	_uyku_ayarla()
 	yogunluk_uygula()
+	_ada_esitle(m == "bildirim" and not ilk and not otomatik)
 	if _geri_yol != null:
+		# macOS'ta sağ alt köşe animasyonu/kartı kapalıdır (dönüş notch adasından ve menü çubuğundan yapılır).
+		_geri_yol.etkin = not PlatformYol.mac()
 		# v10a: profil (tam ekran) bildirim modunda sıcak köşe/hap/onay kartı yok (oyunda fare köşede durabilir)
 		_geri_yol.mod_degisti("plaza" if (otomatik and m == "bildirim") else m)
-		if m == "bildirim" and not otomatik:
+		if m == "bildirim" and not otomatik and not PlatformYol.mac():
 			if ilk:
 				_geri_yol.hap_goster()      # açılışta bildirim modu: ilk 5 sn dönüş hapı kendiliğinden görünür
 			else:
@@ -189,30 +209,68 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 	if not ilk:
 		_ayar_kaydet()
 
+## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme binayı gizler,
+## bildirim kartlarını ve menü çubuğu/notch adası geri dönüşünü etkinleştirir.
+func _kucult() -> void:
+	if mod != "plaza" or _kucultuldu:
+		return
+	if DisplayServer.get_name() != "headless" and _plaza_gorunur():
+		_kayit_konum = DisplayServer.window_get_position()
+		_konum_var = true
+	_kucultuldu = true
+	_menu_acik = false
+	_hedef = {}
+	set_process(false)
+	if _plaza != null:
+		_plaza.aktif(false)
+	if _ofis != null:
+		_ofis.aktif(false)
+	if DisplayServer.get_name() != "headless":
+		_mac_pencere_gizle(true)
+		if masaustu_widget:
+			var mp_k := _mac_pencere_nesnesi()
+			if mp_k != null:
+				mp_k.call("masaustu_modu", false)
+		DisplayServer.window_set_position(Vector2i(-32000, -32000))
+		var sw := get_window()
+		sw.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		sw.content_scale_size = Vector2i.ZERO
+		sw.min_size = Vector2i(0, 0)
+		_pencere_sakla()
+	if _geri_yol != null:
+		_geri_yol.etkin = not PlatformYol.mac()
+		_geri_yol.mod_degisti("bildirim")
+	_ada_esitle(true)
+
 ## Plazayı öne getir: ALWAYS_ON_TOP aç-kapa (ön plan hakkı gerekmez) + ön plana al.
 ## YALNIZ kullanıcı plazayı açıkça seçtiğinde çağrılır (tepsi, menü, hap). Veri yenilemesi ve olaylar ASLA çağırmaz (odak çalmaz).
 func _one_getir() -> void:
 	one_getir_say += 1   # test sayacı (testte gerçek çağrı yapılmaz)
 	if DisplayServer.get_name() == "headless" or test:
 		return
+	if masaustu_widget:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+		_masaustu_pencere_uygula()
+		return
 	odak_al()   # kullanıcı plazayı seçti: odaklanabilir olsun (v9.6.1)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
 	DisplayServer.window_move_to_foreground()
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("one_getir")
 
 var one_getir_say := 0
 
 var _kart_tm: Timer = null
-## Boşta uyku süresi (low processor mode): plaza 33 ms, şerit 100 ms, bildirim 250 ms; animasyon sürerken 16 ms.
+## Boşta uyku süresi (low processor mode): plaza ve şerit 16 ms (60 fps; boşta çizim yok), bildirim 250 ms; animasyon sürerken 8 ms (120 fps).
 var _hizli_say := 0
 
 func _uyku_ayarla() -> void:
-	var bosta := 33000
-	if mod == "serit":
-		bosta = 100000
-	elif mod == "bildirim":
+	var bosta := 16000
+	if mod == "bildirim":
 		bosta = 250000
-	OS.low_processor_usage_mode_sleep_usec = 16000 if _hizli_say > 0 else bosta
+	OS.low_processor_usage_mode_sleep_usec = 8000 if _hizli_say > 0 else bosta
 
 ## Yalnız bildirim modu: ana pencere kullanıcıya görünmez. Godot ana pencerenin visible'ını değiştirmeye izin vermez;
 ## 1×1 piksel, ekran dışı, odaksız (NOACTIVATE: görev çubuğunda da düğmesi olmaz) pencereye indirilir.
@@ -222,7 +280,12 @@ func _pencere_sakla() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
 	win.size = Vector2i(1, 1)
-	win.position = Vector2i(-32000, -32000)
+	if _mac_mi():
+		# macOS: LSUIElement ile alt panel olmadan; küçük offscreen pencere bildirim modunu korur.
+		win.mode = Window.MODE_WINDOWED
+		win.position = Vector2i(-32000, -32000)
+	else:
+		win.position = Vector2i(-32000, -32000)
 	DisplayServer.window_set_mouse_passthrough(PackedVector2Array())
 
 func _serit_birak() -> void:
@@ -247,9 +310,14 @@ func _gozcu_bul() -> String:
 	return ""
 
 func gorev_gizle_baslat() -> void:
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows" or not gorev_cubugunda_gizle or gozcu_pid > 0:
+	if DisplayServer.get_name() == "headless" or OS.get_environment("OFIS_GOREV_GIZLE") == "0":
 		return
-	if OS.get_environment("OFIS_GOREV_GIZLE") == "0":
+	if PlatformYol.mac():
+		var mp := _mac_pencere_nesnesi()
+		if mp != null:
+			mp.call("dock_gizle", gorev_cubugunda_gizle)
+		return
+	if OS.get_name() != "Windows" or not gorev_cubugunda_gizle or gozcu_pid > 0:
 		return
 	gozcu_yolu = _gozcu_bul()
 	if gozcu_yolu == "":
@@ -258,6 +326,11 @@ func gorev_gizle_baslat() -> void:
 	gozcu_pid = OS.create_process(gozcu_yolu, [str(hwnd), str(OS.get_process_id())])
 
 func gorev_gizle_durdur() -> void:
+	if PlatformYol.mac():
+		var mp := _mac_pencere_nesnesi()
+		if mp != null:
+			mp.call("dock_gizle", false)
+		return
 	if gozcu_pid > 0:
 		OS.kill(gozcu_pid)
 	gozcu_pid = -1
@@ -267,7 +340,7 @@ func gorev_gizle_durdur() -> void:
 ## plazayı açıkça seçince (_one_getir) odaklanabilir olur; uygulama odağı kaybedince yine odaksız. Test modunda hep odaksız.
 var odak_al_say := 0   ## test sayacı
 func odak_al() -> void:
-	if DisplayServer.get_name() == "headless" or test or mod != "plaza":
+	if DisplayServer.get_name() == "headless" or test or mod != "plaza" or masaustu_widget:
 		return
 	if DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS):
 		odak_al_say += 1
@@ -280,7 +353,7 @@ func odak_birak() -> void:
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 
 func ust_koru() -> bool:
-	if DisplayServer.get_name() == "headless" or mod != "plaza" or not hep_ustte or not _ust_uygula_mi():
+	if DisplayServer.get_name() == "headless" or mod != "plaza" or not hep_ustte or masaustu_widget or not _ust_uygula_mi():
 		return false
 	if not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP):
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
@@ -354,6 +427,7 @@ func _veri_uygula(d: Dictionary) -> void:
 	if _plaza != null:
 		_plaza.hata_metni = _hata_metni
 	veri_ver(d)
+	_ada_esitle(false)
 
 ## Bekleyen müdürü "Bitti" yap: cevap gerekmiyor. Kayıt, o anki last_active ile tutulur.
 func bosver(mid: String) -> void:
@@ -478,6 +552,7 @@ func _kart_gor() -> Control:
 func _gorunum_ayarla(g: String) -> void:
 	gorunum = g
 	_hedef = {}
+	_pencere_adi_guncelle()
 	# pano / kariyer kartı açıkken plaza yazı katmanı gizlenir: kat plakası artığı "Geri" düğmesiyle çakışmasın (v9a)
 	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer" or g == "ekip" or g == "brifing") and _arka(g) == "plaza")
 	_plaza.aktif(_arka(g) == "plaza")
@@ -497,15 +572,32 @@ func _gorunum_ayarla(g: String) -> void:
 	_ust.queue_redraw()
 	_poli_iste()
 
+func _pencere_adi_guncelle() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var ad := "Overtime"
+	if gorunum in ["ofis", "duzenle"] and _kat_key != "":
+		var f := _floor_bul(_kat_key)
+		if not f.is_empty() and String(f.get("name", "")) != "":
+			ad = "Overtime · " + String(f.get("name", ""))
+	elif gorunum == "detay" and _mid != "":
+		var m := _mudur_bul(_mid)
+		if not m.is_empty() and String(m.get("title", "")) != "":
+			ad = "Overtime · " + String(m.get("title", ""))
+	elif gorunum == "puantaj":
+		ad = "Overtime · " + Dil.t("Mesai Defteri")
+	get_window().title = ad
+
 func _gecis_yap(f: Callable) -> void:
 	if _gecis:
 		return
 	_gecis = true
-	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.08)
+	call("hizli", true)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 0.0, 0.09)
 	tw.tween_callback(f)
-	tw.tween_property(self, "modulate:a", 1.0, 0.12)
-	tw.tween_callback(func(): _gecis = false)
+	tw.tween_property(self, "modulate:a", 1.0, 0.13)
+	tw.tween_callback(func(): _gecis = false; call("hizli", false); _poli_iste())
 
 func kat_ac(key: String) -> void:
 	if _floor_bul(key).is_empty():
@@ -803,7 +895,10 @@ func _hedef_ayni(a: Dictionary, b: Dictionary) -> bool:
 
 func _ustte_degistir() -> void:
 	hep_ustte = not hep_ustte
+	if hep_ustte and masaustu_widget:
+		masaustu_widget = false
+		_masaustu_pencere_uygula()
 	if DisplayServer.get_name() != "headless" and _ust_uygula_mi():
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget)
 	_ayar_kaydet() if not test else null
 	_ust.queue_redraw()

@@ -28,6 +28,7 @@ func _init() -> void:
 	_v101_model()
 	_v102_zincir()
 	_v103_tur_say()
+	_genis_kok_testi()
 	_canli_tarama()
 	if atlanan > 0:
 		print("ATLANDI: %d (kişisel eşleme yok)" % atlanan)
@@ -352,6 +353,21 @@ func _v9b_ad_gecisi() -> void:
 
 
 
+func _genis_kok_testi() -> void:
+	print("== geniş kök katlanmaz")
+	var eski_home := OS.get_environment("HOME")
+	OS.set_environment("HOME", "/home/overtime-test")
+	var ok := O.new("/yok")
+	var kayitlar := [
+		{"proje": "/home/overtime-test", "m": {"id": "home", "title": "Ev", "state": "idle", "last_active": 100.0, "workers": []}},
+		{"proje": "/home/overtime-test/proje", "m": {"id": "project", "title": "Proje", "state": "idle", "last_active": 90.0, "workers": []}}
+	]
+	var adlar := _adlar(ok.katlari_kur(kayitlar, 200.0))
+	adlar.sort()
+	esit("ev ve proje ayrı kat", adlar, ["overtime-test", "proje"])
+	OS.set_environment("HOME", eski_home)
+
+
 func _canli_tarama() -> void:
 	print("== canlı tarama (salt okuma)")
 	var ok = O.new()
@@ -437,7 +453,7 @@ func _v7_testleri() -> void:
 	esit("kat: anahtarlar benzersiz", benzersiz.size(), anahtarlar.size())
 	esit("kat: anahtar = ad", katlar[0]["key"], katlar[0]["name"])
 	esit_k("kat: ofis oturumu Overtime Studio", adlar.get("Overtime Studio", 0), 1)
-	esit("kat: Fluff Frenzy basliktan gelir", adlar.get("Fluff Frenzy", 0), 1)
+	esit_k("kat: Fluff Frenzy basliktan gelir", adlar.get("Fluff Frenzy", 0), 1)
 	esit_k("kat: Ortak Ofis 7 oturum (4 siniri yok)", adlar.get("Ortak Ofis", 0), 7)
 	esit("kat: Merkez adi kalmadi", adlar.has("Merkez"), false)
 	# isimler
@@ -938,7 +954,7 @@ x"), "Chalk & Felt")
 	esit("kural: büyük/küçük harf duyarsız içerme", ProjeKimlik.ad_uygun("FLUFF FRENZY", "Fluff Frenzy"), false)
 	esit("kural: boş bulunan -> değişmez", ProjeKimlik.ad_uygun("", "Oyun Salonu"), false)
 	# geçici proje + transcript kökü
-	var tmp := OS.get_environment("TEMP").replace("\\", "/") + "/ofis_v92_kimlik"
+	var tmp := PlatformYol.gecici() + "/ofis_v92_kimlik"
 	OS.move_to_trash(tmp) if false else null
 	var kok := tmp + "/kok"
 	var proje := tmp + "/oyun/bilardo"

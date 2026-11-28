@@ -160,7 +160,7 @@ func _ipucu_metni(kod: String) -> String:
 		"puantaj": return Dil.t("Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin.")
 		"ekip": return Dil.t("Ekip: seçili katın üretim zinciri. Direktör, şeritler, işçiler ve arşiv bir ağaçta.")
 		"pin": return Dil.t("Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s.") % (Dil.t("AÇIK") if hep_ustte else Dil.t("KAPALI"))
-		"min": return Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
+		"min": return Dil.t("Küçült: binayı gizler; menü çubuğu simgesinden veya sağ alt köşeden geri dönebilirsin.") if PlatformYol.mac() else Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
 		"x": return Dil.t("Kapat: Overtime uygulamasından çıkar.")
 	return ""
 

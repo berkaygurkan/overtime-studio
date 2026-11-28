@@ -224,12 +224,18 @@ func pencere_kur(cx: int, y: int, ofset: Vector2i) -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, not test)
 	DisplayServer.window_set_mouse_passthrough(PackedVector2Array())   # tutamak penceresinin tamamı tıklanır
 	var ur := DisplayServer.screen_get_usable_rect()
+	var safe := DisplayServer.get_display_safe_area() if PlatformYol.mac() else ur
+	var top_y := maxi(ur.position.y, safe.position.y)
 	if _cx < 0 or not ur.grow(100).has_point(Vector2i(_cx, _y)):
 		_cx = ur.position.x + ur.size.x / 2
-		_y = ur.position.y + 3
+		_y = top_y + 4
+	else:
+		_y = clampi(_y, top_y + 2, maxi(top_y + 2, ur.end.y - yuk - 2))
 	_boyut_uygula()
 	pencere.show()
 	_boyut_uygula()   # gösterildikten sonra konum/boyut yeniden uygulanır (gizli pencerede konum yok sayılıyordu)
+	if app != null and app.has_method("_mac_pencere_temizle"):
+		app._mac_pencere_temizle.call_deferred()
 
 func _boyut_uygula() -> void:
 	custom_minimum_size = Vector2(genislik, yuk)
@@ -845,6 +851,12 @@ func tutamac_surukle(ekran: Vector2i) -> void:
 	if not _bas_basili or DisplayServer.get_name() == "headless" or pencere == null:
 		return
 	var yeni := _bas_pencere + (ekran - _bas_ekran)
+	if PlatformYol.mac():
+		var ur := DisplayServer.screen_get_usable_rect()
+		var safe := DisplayServer.get_display_safe_area()
+		var top_y := maxi(ur.position.y, safe.position.y)
+		yeni.x = clampi(yeni.x, ur.position.x, maxi(ur.position.x, ur.end.x - ALAN_W))
+		yeni.y = clampi(yeni.y, top_y, maxi(top_y, ur.end.y - yuk))
 	app.get_window().position = yeni
 	pencere.position = yeni
 

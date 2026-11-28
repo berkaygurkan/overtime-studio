@@ -19,6 +19,7 @@ const KART_H := 84
 const KART_METIN := "Bildirim modu: geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla"   # dil: yok (kullanılmıyor)
 
 var app: Node
+var etkin := true                 ## false ise (ör. macOS'ta notch adası + menü çubuğu simgesi varken) sağ alt köşe animasyonu/kartları kapalıdır
 var sahte_konum := Vector2i(-1, -1)
 var hap_pencere: Window = null
 var kart_pencere: Window = null
@@ -34,9 +35,9 @@ func _ready() -> void:
 	_zaman.timeout.connect(yokla)
 	add_child(_zaman)
 
-## Yoklama yalnız şerit/bildirim modunda çalışır.
+## Yoklama yalnız şerit/bildirim modunda çalışır (etkin değilse sağ alt köşe tamamen kapalı kalır).
 func mod_degisti(mod: String) -> void:
-	if mod == "serit" or mod == "bildirim":
+	if etkin and (mod == "serit" or mod == "bildirim"):
 		if _zaman.is_stopped():
 			_zaman.start()
 	else:
@@ -60,7 +61,16 @@ func yakin_mi(p: Vector2i) -> bool:
 	if p.x < 0:
 		return false
 	var k := kose_nokta()
-	return absi(p.x - k.x) <= YAKIN_PX and absi(p.y - k.y) <= YAKIN_PX
+	if absi(p.x - k.x) <= YAKIN_PX and absi(p.y - k.y) <= YAKIN_PX:
+		return true
+	if PlatformYol.mac() and sahte_konum.x < 0 and DisplayServer.get_name() != "headless":
+		var sr := Rect2i(DisplayServer.screen_get_position(), DisplayServer.screen_get_size())
+		var k2 := sr.end
+		if absi(p.x - k2.x) <= 12 and absi(p.y - k2.y) <= 12:
+			return true
+		if absi(p.x - k.x) <= 12 and absi(p.y - k.y) <= 12:
+			return true
+	return false
 
 func yokla() -> void:
 	if hap_pencere != null and is_instance_valid(hap_pencere):
@@ -86,7 +96,7 @@ func _pencere(w_: int, h_: int, baslik: String, tikla: bool) -> Window:
 	w.transparent = true
 	w.transparent_bg = true
 	w.always_on_top = not app.test
-	w.unfocusable = true
+	w.unfocusable = not (tikla and PlatformYol.mac())
 	w.exclusive = false
 	w.mouse_passthrough = not tikla
 	w.gui_snap_controls_to_pixels = true
@@ -97,6 +107,8 @@ func _konum(w_: int, h_: int, ic: int) -> Vector2i:
 	return Vector2i(ur.end.x - w_ - ic, ur.end.y - h_ - ic) + app.test_ofset()
 
 func hap_goster() -> void:
+	if not etkin:
+		return
 	hap_say += 1
 	hap_kapat()
 	_hap_bitis = Time.get_ticks_msec() + int(HAP_SN * 1000.0)
@@ -117,6 +129,8 @@ func _hap_ekle(w: Window) -> void:
 	get_tree().root.add_child(w)
 	w.position = _konum(HAP_W, HAP_H, 14)
 	w.show()
+	if app != null and app.has_method("_mac_pencere_temizle"):
+		app._mac_pencere_temizle.call_deferred()
 
 func hap_kapat() -> void:
 	if hap_pencere != null and is_instance_valid(hap_pencere):
@@ -126,8 +140,11 @@ func hap_kapat() -> void:
 
 ## Bildirim moduna girerken onay kartı.
 func kart_goster() -> void:
+	if not etkin:
+		return
 	kart_say += 1
-	_kart_ac(Dil.t("Overtime — Bildirim modu"), Dil.t("Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla."), KART_SN)
+	var msg := Dil.t("Geri dönmek için fareyi sağ alt köşeye götür ya da menü çubuğu simgesine tıkla.") if PlatformYol.mac() else Dil.t("Geri dönmek için fareyi sağ alt köşeye götür ya da tepsi simgesine tıkla.")
+	_kart_ac(Dil.t("Overtime — Bildirim modu"), msg, KART_SN)
 
 ## v9.4: kısa ipucu (ör. "Panoya kopyalandı · Claude'da Ctrl+V, sonra Enter"). Aynı tıklama geçiren kart; başlık "Overtime…" olduğundan görev çubuğunda görünmez.
 var ipucu_say := 0
@@ -149,6 +166,8 @@ func _kart_ac(baslik: String, metin: String, sn: float) -> void:
 	get_tree().root.add_child(w)
 	w.position = _konum(KART_W, KART_H, 14)
 	w.show()
+	if app != null and app.has_method("_mac_pencere_temizle"):
+		app._mac_pencere_temizle.call_deferred()
 	kart_pencere = w
 	var ref: WeakRef = weakref(w)
 	var tw := create_tween()
@@ -187,7 +206,7 @@ class HapDugme extends Control:
 
 	func tikla() -> void:
 		if app != null:
-			app.mod_uygula.call_deferred("plaza")
+			app.plazaya_don.call_deferred()
 
 	func _draw() -> void:
 		var bg := Color("34406a") if hover else Yazi.KOYU
