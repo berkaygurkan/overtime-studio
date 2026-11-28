@@ -24,6 +24,7 @@ var _t := 0.0
 var _tick := 0
 var _off := 0
 var _gece := 0.0
+var kur_say := 0   ## test: sahne kaç kez kuruldu (v10.7.1)
 var _katlar: Array = []
 var _ist: Array = []
 var _led = null
@@ -125,10 +126,16 @@ func _hazirla() -> void:
 	kay.degisti = _kay_degisti
 	add_child(_ovr)
 
+## v10.7.1: sahne yalnız 10 dk'lık saat dilimi ya da yuvarlanmış gece oranı değişince yeniden kurulur (eskiden her dakika; şafakta her
+## kurulum yeni karartılmış malzeme üretip önbellekte biriktiriyordu: 8 saatte +41 MB).
 func saat_ayarla(h: float) -> void:
+	var eski := saat_anahtari(saat)
 	saat = h
-	if sv:
+	if sv and saat_anahtari(h) != eski:
 		_kur_sahne()
+
+static func saat_anahtari(h: float) -> String:
+	return "%d|%.2f" % [int(fposmod(h, 24.0) * 6.0), Modeller.gece_adimli(h)]
 
 func kur(m: Dictionary) -> void:
 	_hazirla()
@@ -434,8 +441,9 @@ func _ap(v: Vector3) -> Vector2:
 func _kur_sahne() -> void:
 	_temizle()
 	var floors: Array = model.get("floors", [])
-	_gece = Modeller.gece_orani(saat)
+	_gece = Modeller.gece_adimli(saat)   # v10.7.1: yuvarlanmış
 	Modeller.gece_karart = _gece
+	kur_say += 1
 	kamera.size = float(H) / PPU
 	var bas := Basis.from_euler(Vector3(-deg_to_rad(PITCH), deg_to_rad(YAW), 0.0))
 	var alt := 1e9

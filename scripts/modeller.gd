@@ -127,6 +127,12 @@ static func _shader(tip: String) -> Shader:
 	return _sh_opak
 
 static var gece_karart := 0.0   ## 0..1: ışıksız yüzeyleri geceye göre karartır (plaza)
+const GECE_ADIM := 0.05   ## v10.7.1: gece oranı bu adımlara yuvarlanır (karartılmış malzeme çeşidi sınırlı; şafak/akşamüstü sızıntısı)
+const MAT_SINIR := 4000
+
+## Yuvarlanmış gece oranı (sahne kurulumu ve malzeme anahtarı için).
+static func gece_adimli(saat: float) -> float:
+	return snappedf(gece_orani(saat), GECE_ADIM)
 
 static func mat(c: Color, glow: float = 0.0, tile: float = 0.0) -> ShaderMaterial:
 	if gece_karart > 0.0 and glow < 0.5:
@@ -140,6 +146,8 @@ static func mat(c: Color, glow: float = 0.0, tile: float = 0.0) -> ShaderMateria
 	m.set_shader_parameter("col", c)
 	m.set_shader_parameter("glow", glow)
 	m.set_shader_parameter("tile", tile)
+	if _mats.size() >= MAT_SINIR:   # v10.7.1: güvenlik sınırı (sahnedeki düğümler kendi malzemelerini tutar; önbellek yeniden dolar)
+		_mats.clear()
 	_mats[key] = m
 	return m
 
