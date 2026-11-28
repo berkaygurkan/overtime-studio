@@ -20,6 +20,7 @@ var veri_kaynagi: Callable
 var gorunum := "plaza"
 var olcek := 1.0
 var hep_ustte := true                   ## v5: varsayılan AÇIK (eski ayar dosyasında bir kez açılır)
+var masaustu_widget := false            ## macOS: masaüstü simge düzeyinde (kCGDesktopIconWindowLevel) sabit pencere   # dil: yok (yorum)
 var test_ust_zorla := false             ## test: hep üstte bayrağı test modunda da uygulansın (gizli masaüstü)
 var bosverilen := {}                    ## {oturum_id: last_active} "Boşver" kayıtları # dil: yok (yorum)
 var _surum_gecis := false
@@ -41,7 +42,7 @@ var _mouse := Vector2(-100, -100)
 var _hedef := {}
 var _gecis := false
 var _kare := 0
-var _okuyucu: Okuyucu
+var _okuyucu: CokluOkuyucu
 var _hata_metni := ""
 var _poli_say := -1
 var _menu_acik := false
@@ -63,14 +64,18 @@ var _saat_kontrol := 0.0
 var _poli := PackedVector2Array()
 var _geri_r := Rect2(10, 10, 74, 30)
 var _poli_istek := false
+var _poli_son_ms := 0
 var _detay_kaynak := "ofis"
 var _kz: Kaydirici = null              ## basılı kaydırma (çubuk / içerik sürükleme)
 var _tik_bekle := false                ## kaydırılabilir bölgede basış: sürüklenmezse bırakınca tıklama sayılır
 var _tik_nokta := Vector2.ZERO
 var _geri_yol: GeriYol
-var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (gorev_gizle.exe gözcüsü); tepsi menüsü "Görev çubuğunda göster" # dil: yok (yorum)
+var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (Windows: gorev_gizle.exe, macOS: MacPencere.dock_gizle) # dil: yok (yorum)
 var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız kendi başlattığım)
 var gozcu_yolu := ""
+var _kucultuldu := false                  ## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme durumu
+var _mac_pencere: Object = null
+var _ada_tm: Timer = null
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
 var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (varsayılan: testte eski kart davranışı; v8b testi açar)
 
@@ -171,15 +176,19 @@ func _ready() -> void:
 	if OS.get_environment("OFIS_ORNEK") in ["1", "en"]:
 		veri_kaynagi = func() -> Dictionary:
 			var f := FileAccess.open("res://tests/fixtures/ornek_model_en.json" if OS.get_environment("OFIS_ORNEK") == "en" else "res://tests/fixtures/ornek_model.json", FileAccess.READ)
-			return JSON.parse_string(f.get_as_text())
+			if f == null:
+				push_warning("OFIS_ORNEK fikstürü bulunamadı; boş veri kullanılıyor.")
+				return {"now": Time.get_unix_time_from_system(), "floors": []}
+			var d = JSON.parse_string(f.get_as_text())
+			return d if d is Dictionary else {"now": Time.get_unix_time_from_system(), "floors": []}
 	elif not veri_kaynagi.is_valid():
-		_okuyucu = Okuyucu.new()
+		_okuyucu = CokluOkuyucu.new()
 		veri_kaynagi = func() -> Dictionary: return _okuyucu.tara()
 	_olaylar = Olaylar.new()
 	yogunluk = Yogunluk.new()
 	yogunluk.tz_sn = Puantaj.sistem_tz()
 	if OS.get_environment("OFIS_PUANTAJ") == "1" or (not test and OS.get_environment("OFIS_PUANTAJ") != "0"):
-		puantaj = Puantaj.new("", "user://puantaj_test_uyg" if test else "", _ayar_yol)
+		puantaj = Puantaj.new("", "user://puantaj_test_uyg" if test else "", _ayar_yol, _okuyucu)
 		puantaj.hazir.connect(func(): yogunluk.rekor_ata(int(puantaj.bugun()["rekor_eszaman"]), puantaj.bugun_anahtar()))
 		puantaj.hazir.connect(func(): _ekip_onb_t = -100.0; _ayin_onb_t = -100.0)
 		puantaj.baslat()
@@ -201,6 +210,10 @@ func _ready() -> void:
 	_tm.wait_time = 2.0
 	_tm.timeout.connect(_tara)
 	add_child(_tm)
+	_ada_tm = Timer.new()
+	_ada_tm.wait_time = 0.06
+	_ada_tm.timeout.connect(_ada_yokla)
+	add_child(_ada_tm)
 	_ekran_yol = OS.get_environment("OFIS_EKRAN")
 	if _ekran_yol != "":
 		var et := Timer.new()
@@ -308,10 +321,14 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 	if not m in ["plaza", "serit", "bildirim"]:
 		m = "plaza"
 	var eski := mod
-	if not ilk and eski == "plaza" and DisplayServer.get_name() != "headless":
+	if not ilk and eski == "plaza" and not _kucultuldu and _plaza_gorunur() and DisplayServer.get_name() != "headless":
 		_kayit_konum = DisplayServer.window_get_position()
 		_konum_var = true
+	if eski != m and _bildirim != null:
+		_bildirim.temizle()
 	mod = m
+	if m == "plaza":
+		_kucultuldu = false
 	var headless := DisplayServer.get_name() == "headless"
 	if otomatik and m != "plaza" and not headless:
 		# v9.6.1: oyun öne geldi -> ağır sahne temizliğinden ÖNCE hep üstte kalksın ve pencere ekrandan çekilsin
@@ -321,6 +338,8 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		DisplayServer.window_set_position(Vector2i(-32000, -32000))
 	if m == "plaza":
 		_serit_birak()
+		if not headless:
+			_mac_pencere_gizle(false)
 		if _plaza == null:
 			_sahneleri_kur()
 		set_process(true)
@@ -338,8 +357,13 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 			# Odaksız pencere tıklama alır (şerit tutamağı gibi); kullanıcı plazaya tıklayınca odak_al(), başka uygulamaya geçince yine odaksız.
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 		_pencere_ayarla()
+		if _plaza != null:
+			_plaza.aktif(_arka(gorunum) == "plaza")
+		if _ofis != null:
+			_ofis.aktif(_arka(gorunum) == "ofis")
 		if not ilk and not otomatik:
 			_one_getir()    # kullanıcı plazayı açıkça seçti (tepsi/menü/hap/şerit düğmesi)
+		_mac_pencere_temizle.call_deferred()
 		_tm.wait_time = 2.0
 		_tara()
 		if ilk:
@@ -352,6 +376,13 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		_poli_iste()
 	else:
 		set_process(false)
+		if m == "bildirim" and not headless:
+			_mac_pencere_gizle(true)
+			if masaustu_widget:
+				var mp0 := _mac_pencere_nesnesi()
+				if mp0 != null:
+					mp0.call("masaustu_modu", false)
+			DisplayServer.window_set_position(Vector2i(-32000, -32000))
 		if not headless:
 			# pencere küçülmeden önce ölçekleme kapatılır: aksi halde 87x28 / 1x1 pencerede dönüşüm tekil olur (affine_invert det == 0)
 			var sw := get_window()
@@ -360,8 +391,10 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 			sw.min_size = Vector2i(0, 0)
 		_sahneleri_birak()
 		custom_minimum_size = Vector2.ZERO
-		size = Vector2(Serit.TAM, Serit.YUK)
 		if m == "serit":
+			if not headless:
+				_mac_pencere_gizle(false)
+			size = Vector2(Serit.TAM, Serit.YUK)
 			if _serit == null:
 				_serit = Serit.new()
 				_serit.app = self
@@ -397,10 +430,13 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 		_tara()
 	_uyku_ayarla()
 	yogunluk_uygula()
+	_ada_esitle(m == "bildirim" and not ilk and not otomatik)
 	if _geri_yol != null:
+		# macOS'ta sağ alt köşe animasyonu/kartı kapalıdır (dönüş notch adasından ve menü çubuğundan yapılır).
+		_geri_yol.etkin = not PlatformYol.mac()
 		# v10a: profil (tam ekran) bildirim modunda sıcak köşe/hap/onay kartı yok (oyunda fare köşede durabilir)
 		_geri_yol.mod_degisti("plaza" if (otomatik and m == "bildirim") else m)
-		if m == "bildirim" and not otomatik:
+		if m == "bildirim" and not otomatik and not PlatformYol.mac():
 			if ilk:
 				_geri_yol.hap_goster()      # açılışta bildirim modu: ilk 5 sn dönüş hapı kendiliğinden görünür
 			else:
@@ -412,7 +448,11 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 ## Tepsi simgesi sol tık / çift tık: doğrudan plazaya dön (küçültülmüşse geri getir).
 func plazaya_don() -> void:
 	if mod != "plaza":
+		_kucultuldu = false
 		mod_uygula("plaza")
+	elif _kucultuldu:
+		_kucultuldu = false
+		mod_uygula("plaza", false)
 	elif DisplayServer.get_name() != "headless":
 		get_window().mode = Window.MODE_WINDOWED
 		if not _plaza_gorunur():
@@ -422,7 +462,40 @@ func plazaya_don() -> void:
 
 ## Plaza penceresi gerçekten görünür boyutta mı (headless: her zaman evet).
 func _plaza_gorunur() -> bool:
-	return DisplayServer.get_name() == "headless" or DisplayServer.window_get_size().x >= 64
+	return DisplayServer.get_name() == "headless" or (not _kucultuldu and DisplayServer.window_get_size().x >= 64)
+
+## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme binayı gizler,
+## bildirim kartlarını ve sağ alt sıcak köşeyi etkinleştirir (menü çubuğu simgesinden geri gelir).
+func _kucult() -> void:
+	if mod != "plaza" or _kucultuldu:
+		return
+	if DisplayServer.get_name() != "headless" and _plaza_gorunur():
+		_kayit_konum = DisplayServer.window_get_position()
+		_konum_var = true
+	_kucultuldu = true
+	_menu_acik = false
+	_hedef = {}
+	set_process(false)
+	if _plaza != null:
+		_plaza.aktif(false)
+	if _ofis != null:
+		_ofis.aktif(false)
+	if DisplayServer.get_name() != "headless":
+		_mac_pencere_gizle(true)
+		if masaustu_widget:
+			var mp_k := _mac_pencere_nesnesi()
+			if mp_k != null:
+				mp_k.call("masaustu_modu", false)
+		DisplayServer.window_set_position(Vector2i(-32000, -32000))
+		var sw := get_window()
+		sw.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		sw.content_scale_size = Vector2i.ZERO
+		sw.min_size = Vector2i(0, 0)
+		_pencere_sakla()
+	if _geri_yol != null:
+		_geri_yol.etkin = not PlatformYol.mac()
+		_geri_yol.mod_degisti("bildirim")
+	_ada_esitle(true)
 
 ## Plazayı öne getir: ALWAYS_ON_TOP aç-kapa (ön plan hakkı gerekmez) + ön plana al.
 ## YALNIZ kullanıcı plazayı açıkça seçtiğinde çağrılır (tepsi, menü, hap). Veri yenilemesi ve olaylar ASLA çağırmaz (odak çalmaz).
@@ -430,14 +503,201 @@ func _one_getir() -> void:
 	one_getir_say += 1   # test sayacı (testte gerçek çağrı yapılmaz)
 	if DisplayServer.get_name() == "headless" or test:
 		return
+	if masaustu_widget:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+		_masaustu_pencere_uygula()
+		return
 	odak_al()   # kullanıcı plazayı seçti: odaklanabilir olsun (v9.6.1)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
 	DisplayServer.window_move_to_foreground()
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("one_getir")
 
 var one_getir_say := 0
 
-## Boşta uyku süresi (low processor mode): plaza 33 ms, şerit 100 ms, bildirim 250 ms; animasyon sürerken 16 ms.
+func _ada_ozet() -> Dictionary:
+	var calisan := 0
+	var bekleyen := 0
+	for f in _veri.get("floors", []):
+		for m in f.get("managers", []):
+			var st := String(m.get("state", ""))
+			if st == "waiting":
+				bekleyen += 1
+			elif st == "working":
+				calisan += 1
+			for w in m.get("workers", []):
+				var wst := String(w.get("state", ""))
+				if wst == "waiting":
+					bekleyen += 1
+				elif wst == "working":
+					calisan += 1
+	var metin := Dil.t("Küçültüldü") if _kucultuldu else Dil.t("Bildirim modu")
+	var bekl := bekleyen > 0
+	if bekleyen > 0:
+		metin = Dil.t("%d bekliyor") % bekleyen
+	elif calisan > 0:
+		metin = Dil.t("%d çalışıyor") % calisan
+	return {"metin": metin, "ac_metin": Dil.t("Plazayı aç"), "bekliyor": bekl}
+
+var _ada_hizli_aktif := false
+var _ada_hizli_gen := 0
+var _ada_kuyruk: Array = []
+var _ada_uyari_aktif := false
+var _ada_uyari_mid := ""
+var _ada_uyari_anahtar := ""
+
+func _ada_hizli_ac(sure: float) -> void:
+	if not is_inside_tree():
+		return
+	if not _ada_hizli_aktif:
+		_ada_hizli_aktif = true
+		hizli(true)
+	_ada_hizli_gen += 1
+	var gen := _ada_hizli_gen
+	get_tree().create_timer(sure).timeout.connect(func() -> void:
+		if gen == _ada_hizli_gen and _ada_hizli_aktif:
+			_ada_hizli_aktif = false
+			hizli(false)
+	)
+
+func _ada_gosterilebilir() -> bool:
+	var oyun_tam := oyun_profili != null and oyun_profili.etkin
+	return (_kucultuldu or mod == "bildirim") and not oyun_tam
+
+## Dinamik ada için kısa başlık/alt satır üretir (saf: testler doğrudan çağırır).
+static func ada_uyari_bicimle(e: Dictionary) -> Dictionary:
+	var tur := String(e.get("tur", "bekliyor"))
+	var kat := String(e.get("kat", ""))
+	var ad := String(e.get("ad", ""))
+	var mid := String(e.get("mid", ""))
+	var tip := String(e.get("tip", ""))
+	var onek := ("%s · " % kat) if kat != "" else ""
+	var kim := ad if ad != "" else Dil.t("Müdür")
+	var baslik := ""
+	var alt := ""
+	match tur:
+		"bitti":
+			baslik = onek + Dil.t("%s tamamlandı") % kim
+			var rec := Yazi.ilk_cumle(Yazi.duz(String(e.get("recap", ""))))
+			var yed := Yazi.duz(String(e.get("guncel_is", "")))
+			alt = Yazi.kisalt_sozcuk(rec if rec != "" else yed, 54)
+		"bekliyor":
+			baslik = onek + Dil.t("%s bekliyor") % kim
+			var soru := Yazi.duz(String(e.get("soru", "")))
+			var yed2 := Yazi.duz(String(e.get("guncel_is", "")))
+			alt = Yazi.kisalt_sozcuk(soru if soru != "" else yed2, 54)
+		"isci_bitti":
+			var u_ad := ad if ad != "" else Sprites.unvan(tip)
+			baslik = Dil.t("%s işini bitirdi") % u_ad
+			var sure_m := Detay.fmt_dur(float(e.get("sure", 0.0)))
+			alt = (onek + sure_m) if kat != "" else sure_m
+		"takildi":
+			var u_ad2 := ad if ad != "" else Sprites.unvan(tip)
+			baslik = Dil.t("%s takıldı") % u_ad2
+			var yanit_m := Dil.t("%s yanıt yok") % Detay.fmt_dur(float(e.get("sure", 0.0)))
+			alt = (onek + yanit_m) if kat != "" else yanit_m
+		"gun_sonu":
+			baslik = Dil.t("Günün özeti")
+			alt = Yazi.duz(String(e.get("metin", "")).trim_prefix(Olaylar.gun_sonu_onek()))
+		"rekor":
+			baslik = Dil.t("Yeni rekor!")
+			alt = Yazi.duz(String(e.get("metin", "")))
+		_:
+			baslik = onek + kim
+			alt = Yazi.kisalt_sozcuk(Yazi.duz(String(e.get("metin", ""))), 54)
+	return {
+		"tur": tur, "baslik": baslik, "alt": alt, "mid": mid,
+		"ac_metin": Dil.t("Aç") if mid != "" else Dil.t("Plazayı aç"),
+	}
+
+func _ada_uyari_temizle() -> void:
+	_ada_kuyruk.clear()
+	_ada_uyari_aktif = false
+	_ada_uyari_mid = ""
+	_ada_uyari_anahtar = ""
+
+func _ada_olay(e: Dictionary) -> void:
+	var tur := String(e.get("tur", ""))
+	if not bool(bildir.get(tur, false)):
+		return
+	if not _ada_gosterilebilir():
+		return
+	var u := ada_uyari_bicimle(e)
+	var anahtar := "%s|%s|%s" % [tur, String(u["mid"]), String(u["baslik"])]
+	if _ada_uyari_aktif and _ada_uyari_anahtar == anahtar:
+		return
+	for k in _ada_kuyruk:
+		if String(k.get("_anahtar", "")) == anahtar:
+			return
+	u["_anahtar"] = anahtar
+	_ada_kuyruk.append(u)
+	while _ada_kuyruk.size() > 6:
+		_ada_kuyruk.pop_front()
+	if not _ada_uyari_aktif:
+		_ada_sonraki_uyari()
+
+func _ada_sonraki_uyari() -> void:
+	if _ada_kuyruk.is_empty() or not _ada_gosterilebilir():
+		_ada_uyari_aktif = false
+		_ada_uyari_mid = ""
+		_ada_uyari_anahtar = ""
+		_ada_esitle(false)
+		return
+	var u: Dictionary = _ada_kuyruk.pop_front()
+	_ada_uyari_aktif = true
+	_ada_uyari_mid = String(u.get("mid", ""))
+	_ada_uyari_anahtar = String(u.get("_anahtar", ""))
+	var sure := 2.4 if not _ada_kuyruk.is_empty() else 3.8
+	_ada_hizli_ac(sure + 0.6)
+	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
+		return
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	mp.call("ada_uyari_goster", String(u["baslik"]), String(u["alt"]), String(u["tur"]), String(u["ac_metin"]), sure)
+	if _ada_tm != null and _ada_tm.is_stopped():
+		_ada_tm.start()
+
+func _ada_esitle(animasyon := false) -> void:
+	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
+		if not _ada_gosterilebilir():
+			_ada_uyari_temizle()
+		return
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	if _ada_gosterilebilir():
+		if animasyon:
+			_ada_hizli_ac(1.75)
+		var oz := _ada_ozet()
+		mp.call("ada_goster", String(oz["metin"]), String(oz["ac_metin"]), bool(oz["bekliyor"]), animasyon)
+		if _ada_tm != null and _ada_tm.is_stopped():
+			_ada_tm.start()
+	else:
+		_ada_uyari_temizle()
+		mp.call("ada_gizle")
+		if _ada_tm != null and not _ada_tm.is_stopped():
+			_ada_tm.stop()
+
+func _ada_yokla() -> void:
+	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
+		return
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	if bool(mp.call("ada_tiklandi_mi")):
+		var hedef_mid := _ada_uyari_mid if _ada_uyari_aktif else ""
+		_ada_uyari_temizle()
+		plazaya_don.call_deferred()
+		if hedef_mid != "" and not _mudur_bul(hedef_mid).is_empty():
+			detay_ac.call_deferred(hedef_mid)
+		return
+	if _ada_uyari_aktif and bool(mp.call("ada_uyari_bitti_mi")):
+		_ada_sonraki_uyari()
+
+## Boşta uyku süresi (low processor mode): plaza ve şerit 16 ms (60 fps; boşta çizim yok), bildirim 250 ms; animasyon sürerken 8 ms (120 fps).
 var _hizli_say := 0
 
 func hizli(a: bool) -> void:
@@ -445,12 +705,10 @@ func hizli(a: bool) -> void:
 	_uyku_ayarla()
 
 func _uyku_ayarla() -> void:
-	var bosta := 33000
-	if mod == "serit":
-		bosta = 100000
-	elif mod == "bildirim":
+	var bosta := 16000
+	if mod == "bildirim":
 		bosta = 250000
-	OS.low_processor_usage_mode_sleep_usec = 16000 if _hizli_say > 0 else bosta
+	OS.low_processor_usage_mode_sleep_usec = 8000 if _hizli_say > 0 else bosta
 
 ## Yalnız bildirim modu: ana pencere kullanıcıya görünmez. Godot ana pencerenin visible'ını değiştirmeye izin vermez;
 ## 1×1 piksel, ekran dışı, odaksız (NOACTIVATE: görev çubuğunda da düğmesi olmaz) pencereye indirilir.
@@ -460,7 +718,12 @@ func _pencere_sakla() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
 	win.size = Vector2i(1, 1)
-	win.position = Vector2i(-32000, -32000)
+	if _mac_mi():
+		# macOS: LSUIElement ile alt panel olmadan; küçük offscreen pencere bildirim modunu korur.
+		win.mode = Window.MODE_WINDOWED
+		win.position = Vector2i(-32000, -32000)
+	else:
+		win.position = Vector2i(-32000, -32000)
 	DisplayServer.window_set_mouse_passthrough(PackedVector2Array())
 
 func _serit_birak() -> void:
@@ -515,10 +778,42 @@ func _gozcu_bul() -> String:
 			return a
 	return ""
 
+func _mac_pencere_nesnesi() -> Object:
+	if DisplayServer.get_name() == "headless" or test or not PlatformYol.mac():
+		return null
+	if _mac_pencere == null and ClassDB.class_exists("MacPencere"):
+		_mac_pencere = ClassDB.instantiate("MacPencere")
+	return _mac_pencere
+
+func _mac_pencere_temizle() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("pencere_temizle", true)
+		_masaustu_pencere_uygula()
+
+func _mac_pencere_gizle(gizle: bool) -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("pencere_gizle", gizle)
+
+func _masaustu_pencere_uygula() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("masaustu_modu", masaustu_widget and mod == "plaza" and _ust_uygula_mi())
+
+func _mac_erisim_var_mi() -> bool:
+	var mp := _mac_pencere_nesnesi()
+	return mp != null and bool(mp.call("erisim_var_mi"))
+
 func gorev_gizle_baslat() -> void:
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows" or not gorev_cubugunda_gizle or gozcu_pid > 0:
+	if DisplayServer.get_name() == "headless" or OS.get_environment("OFIS_GOREV_GIZLE") == "0":
 		return
-	if OS.get_environment("OFIS_GOREV_GIZLE") == "0":
+	if PlatformYol.mac():
+		var mp := _mac_pencere_nesnesi()
+		if mp != null:
+			mp.call("dock_gizle", gorev_cubugunda_gizle)
+		return
+	if OS.get_name() != "Windows" or not gorev_cubugunda_gizle or gozcu_pid > 0:
 		return
 	gozcu_yolu = _gozcu_bul()
 	if gozcu_yolu == "":
@@ -527,6 +822,11 @@ func gorev_gizle_baslat() -> void:
 	gozcu_pid = OS.create_process(gozcu_yolu, [str(hwnd), str(OS.get_process_id())])
 
 func gorev_gizle_durdur() -> void:
+	if PlatformYol.mac():
+		var mp := _mac_pencere_nesnesi()
+		if mp != null:
+			mp.call("dock_gizle", false)
+		return
 	if gozcu_pid > 0:
 		OS.kill(gozcu_pid)
 	gozcu_pid = -1
@@ -563,7 +863,7 @@ func _ust_uygula_mi() -> bool:
 ## plazayı açıkça seçince (_one_getir) odaklanabilir olur; uygulama odağı kaybedince yine odaksız. Test modunda hep odaksız.
 var odak_al_say := 0   ## test sayacı
 func odak_al() -> void:
-	if DisplayServer.get_name() == "headless" or test or mod != "plaza":
+	if DisplayServer.get_name() == "headless" or test or mod != "plaza" or masaustu_widget:
 		return
 	if DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS):
 		odak_al_say += 1
@@ -576,7 +876,7 @@ func odak_birak() -> void:
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 
 func ust_koru() -> bool:
-	if DisplayServer.get_name() == "headless" or mod != "plaza" or not hep_ustte or not _ust_uygula_mi():
+	if DisplayServer.get_name() == "headless" or mod != "plaza" or not hep_ustte or masaustu_widget or not _ust_uygula_mi():
 		return false
 	if not DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP):
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
@@ -585,11 +885,34 @@ func ust_koru() -> bool:
 
 func hep_ustte_ayarla(v: bool) -> void:
 	hep_ustte = v
+	if hep_ustte and masaustu_widget:
+		masaustu_widget = false
+		_masaustu_pencere_uygula()
 	if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget)
 	_ayar_kaydet()
 	if _ust != null:
 		_ust.queue_redraw()
+
+func masaustu_widget_ayarla(v: bool) -> void:
+	masaustu_widget = v and PlatformYol.mac()
+	if masaustu_widget:
+		hep_ustte = false
+		odak_birak()
+		if mod != "plaza":
+			mod_uygula("plaza")
+		elif DisplayServer.get_name() != "headless" and _ust_uygula_mi():
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+			_masaustu_pencere_uygula()
+	else:
+		_masaustu_pencere_uygula()
+		if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+			_one_getir()
+	_ayar_kaydet() if not test else null
+	if _ust != null:
+		_ust.queue_redraw()
+	_poli_iste()
 
 # ---------------------------------------------------------------- ayar / pencere
 func _gercek_saat() -> float:
@@ -620,6 +943,9 @@ func _ayar_yukle() -> void:
 			_surum_gecis = true
 		else:
 			hep_ustte = bool(d.get("ust", true))
+		masaustu_widget = bool(d.get("masaustu_widget", false)) and PlatformYol.mac()
+		if masaustu_widget:
+			hep_ustte = false
 		if d.get("bosverilen") is Dictionary:
 			bosverilen = (d["bosverilen"] as Dictionary).duplicate()
 		lejant_goruldu = bool(d.get("lejant", false))
@@ -652,7 +978,7 @@ var _kayit_konum := Vector2i.ZERO
 var _konum_var := false
 
 func _ayar_kaydet() -> void:
-	if mod == "plaza" and DisplayServer.get_name() != "headless":
+	if mod == "plaza" and not _kucultuldu and _plaza_gorunur() and DisplayServer.get_name() != "headless":
 		_kayit_konum = DisplayServer.window_get_position()
 		_konum_var = true
 	var mevcut := {}
@@ -660,7 +986,7 @@ func _ayar_kaydet() -> void:
 		var eski = JSON.parse_string(FileAccess.get_file_as_string(_ayar_yol))
 		if eski is Dictionary:
 			mevcut = eski   # kat_adlari gibi başka anahtarları koru
-	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
+	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "masaustu_widget": masaustu_widget, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
 			"mod": oyun_profili.kayit_modu(mod) if oyun_profili != null else mod, "oyun_profili": oyun_profili_acik, "ses": ses_acik, "duzey": ses_duzey, "bildir": bildir, "kart": kart_konum, "serit_cx": serit_cx, "serit_y": serit_y, "surum": SURUM, "bosverilen": bosverilen,
 			"gun_sonu_bildirim": bool(bildir.get("gun_sonu", true)), "puantaj_esik_sn": mesai_esik_sn, "gorev_cubugunda_gizle": gorev_cubugunda_gizle, "otomatik_yapistir": otomatik_yapistir, "plaza_gorunum": plaza_gorunum, "pg_secildi": pg_secildi, "dil": dil_ayar if dil_ayar != "" else ("en" if Dil.en_mi() else "tr")}, true)
 	var f := FileAccess.open(_ayar_yol, FileAccess.WRITE)
@@ -677,7 +1003,8 @@ func _pencere_ayarla() -> void:
 		sc = minf(sc, float(ur.size.y) * 0.97 / float(H))
 	var ws := Vector2i(int(roundf(W * sc)), int(roundf(H * sc)))
 	win.size = ws
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and _ust_uygula_mi())
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget and _ust_uygula_mi())
+	_masaustu_pencere_uygula.call_deferred()
 	if otomatik_konum:
 		if _konum_var and ur.grow(200).has_point(_kayit_konum + ws / 2):
 			win.position = _kayit_konum
@@ -747,11 +1074,16 @@ func olcek_ayarla(o: float) -> void:
 func _poli_iste() -> void:
 	if mod != "plaza":
 		return
-	_poli_say = 3
+	var simdi := Time.get_ticks_msec()
+	_poli_say = 8 if (simdi - _poli_son_ms < 160) else 3
 	_poli_istek = true
 
 func _poligon_hesapla() -> void:
+	if _gecis or (_plaza != null and _plaza.acik_anim_surer()):
+		_poli_say = 2
+		return
 	_poli_istek = false
+	_poli_son_ms = Time.get_ticks_msec()
 	if DisplayServer.get_name() == "headless" or mod != "plaza":
 		return
 	var img := get_viewport().get_texture().get_image()
@@ -775,9 +1107,8 @@ func _tara() -> void:
 	if veri_kaynagi.is_valid():
 		if _tarama_gorev >= 0:
 			return   # ilk tarama iş parçacığında sürüyor
-		# v9.5: İLK tarama (soğuk disk önbelleğinde ~10 sn sürebilir) iş parçacığında: pencere donmaz. Sonraki turlar önbellekli (~50 ms), ana iş parçacığında.
-		# İlk taramada ana iş parçacığı okuyucuya dokunmaz (_tarama_gorev >= 0 iken tara çağrılmaz). Testte eşzamanlı kalır.
-		if _okuyucu != null and not _ilk_veri and not test and DisplayServer.get_name() != "headless":
+		# Sağlayıcı taramaları (özellikle SQLite) ana iş parçacığını bloklamasın.
+		if _okuyucu != null and not test and DisplayServer.get_name() != "headless":
 			_tarama_gorev = WorkerThreadPool.add_task(func():
 				_tarama_sonuc = _okuyucu.tara()
 				_ilk_tarama_bitti.call_deferred())
@@ -801,6 +1132,7 @@ func _veri_uygula(d: Dictionary) -> void:
 	if _plaza != null:
 		_plaza.hata_metni = _hata_metni
 	veri_ver(d)
+	_ada_esitle(false)
 
 func _process(delta: float) -> void:
 	_kare += 1
@@ -819,6 +1151,8 @@ func _process(delta: float) -> void:
 	if _dugme_goster > 0.0:
 		_dugme_goster -= delta
 		if _dugme_goster <= 0.0:
+			if _plaza != null and _plaza.has_method("ok_ust_yenile"):
+				_plaza.call("ok_ust_yenile")
 			_ust.queue_redraw()
 			_poli_iste()
 
@@ -854,6 +1188,13 @@ func _mudur_bul(mid: String) -> Dictionary:
 	return {}
 
 
+func _esleme_anahtari(mid: String) -> String:
+	var m := _mudur_bul(mid)
+	if not m.is_empty() and String(m.get("esleme_anahtari", "")) != "":
+		return String(m["esleme_anahtari"])
+	return mid.substr(0, 8)
+
+
 ## Oturumun kendi katının anahtarı (tıklama hedefi kat anahtarıyla çözülür; yoksa yedek).
 func _kat_key_of(mid: String, yedek := "") -> String:
 	for f in _veri.get("floors", []):
@@ -864,6 +1205,17 @@ func _kat_key_of(mid: String, yedek := "") -> String:
 
 ## Yeni veriye kalıcı çalışan adlarını yazar, "Boşver" kayıtlarını uygular (waiting -> idle; yeniden etkinleşen kayıt düşer).
 func _veriyi_isle(d: Dictionary) -> void:
+	# Örnek veri/eski sözleşme uyumluluğu: sağlayıcı ve hedef alanları yoksa Claude kabul et.
+	for f in d.get("floors", []):
+		for m in f.get("managers", []):
+			if String(m.get("provider", "")) == "":
+				m["provider"] = "claude"
+			if String(m.get("esleme_anahtari", "")) == "":
+				var mid := String(m.get("id", ""))
+				m["esleme_anahtari"] = mid.substr(0, 8) if String(m.get("provider", "claude")) == "claude" else mid
+			if not (m.get("hedef") is Dictionary):
+				var url := claude_url_of(String(m.get("local_id", "")))
+				m["hedef"] = {"acilabilir": url != "", "cevap_verilebilir": url != "", "strateji": "claude_desktop" if url != "" else "none", "url": url, "otomatik_yapistir": true}
 	Isimler.isle(d)
 	# okuyucu dışı veri (örnek model, eski sürüm): güncel iş metni yoksa aynı sırayla türet; hepsi markdown'dan arındırılır
 	for f in d.get("floors", []):
@@ -908,12 +1260,13 @@ func bosver(mid: String) -> void:
 	_ayar_kaydet()
 	veri_ver(_veri)
 
-# ---------------------------------------------------------------- v9.4: Claude'a cevap (pano + oturumu aç + yapıştır; ENTER ASLA GÖNDERİLMEZ)
+# ---------------------------------------------------------------- v11: oturum aç / cevap (pano + hedef açma; ENTER ASLA GÖNDERİLMEZ)
 ## YALNIZ kullanıcı tıklamasıyla çağrılır (detay düğmeleri/çipler, sağ tık menüsü, cevap penceresi). Olay ya da veri turu asla çağırmaz.
 ## Test modunda (OFIS_TEST=1) pano, shell_open ve yardımcı ÇAĞRILMAZ; yalnız sayaç/son_claude_url/son_claude_metin kaydedilir.
 var claude_gonder_say := 0
 var son_claude_url := ""
 var son_claude_metin := ""
+var son_oturum_komut := ""
 var oyun_profili_acik := true          ## v10a ayar: tam ekranda kendiliğinden yalnız bildirim (oyun_profili.gd)
 var oyun_profili: OyunProfili = null
 var otomatik_yapistir := true            ## ayar dosyası: otomatik_yapistir (yapistir.exe Ctrl+V yollar; Enter asla)
@@ -931,16 +1284,38 @@ static func claude_url_of(local_id: String) -> String:
 	return "claude://code/continue?session=" + local_id
 
 func _yapistir_bul() -> String:
-	var adaylar := [OS.get_executable_path().get_base_dir().path_join("yapistir.exe"),
-			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe")]
+	var adaylar: Array[String] = []
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if PlatformYol.mac():
+		adaylar = [
+			exe_dir.path_join("yapistir"),
+			exe_dir.get_base_dir().path_join("Resources/yapistir"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir"),
+		]
+	else:
+		adaylar = [
+			exe_dir.path_join("yapistir.exe"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe"),
+		]
 	for a in adaylar:
 		if FileAccess.file_exists(a):
 			return a
 	return ""
 
-## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa sessizce false (yalnız pano).
-func yapistir_baslat() -> bool:
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows":
+## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa (ya da macOS'ta erişilebilirlik izni yoksa) false (yalnız pano).
+func yapistir_baslat(hedef := "claude") -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	if PlatformYol.mac():
+		if not _mac_erisim_var_mi():
+			return false
+		var y_mac := _yapistir_bul()
+		if y_mac == "":
+			return false
+		yapistir_pid = OS.create_process(y_mac, [hedef])
+		yapistir_baslat_say += 1
+		return yapistir_pid > 0
+	if OS.get_name() != "Windows":
 		return false
 	var y := _yapistir_bul()
 	if y == "":
@@ -949,9 +1324,23 @@ func yapistir_baslat() -> bool:
 	yapistir_baslat_say += 1
 	return yapistir_pid > 0
 
-## v9.6.2: bildirim kartına tıklanınca oturum açılabilir mi (müdürün geçerli local_id'si var mı).
+func _mudur_hedefi(mid: String) -> Dictionary:
+	var m := _mudur_bul(mid)
+	if m.is_empty():
+		return {}
+	var h = m.get("hedef", {})
+	if h is Dictionary:
+		return h
+	return {}
+
+
+func cevap_verilebilir(mid: String) -> bool:
+	return bool(_mudur_hedefi(mid).get("cevap_verilebilir", false))
+
+
+## Bildirim kartı ve menü için sağlayıcıdan bağımsız açılabilirlik.
 func oturum_acilabilir(mid: String) -> bool:
-	return claude_url_of(String(_mudur_bul(mid).get("local_id", ""))) != ""
+	return bool(_mudur_hedefi(mid).get("acilabilir", false))
 
 var oturum_ac_say := 0   ## kart tıklamasıyla açılan oturum sayısı (test)
 
@@ -960,43 +1349,96 @@ func oturum_ac_karttan(mid: String) -> bool:
 	oturum_ac_say += 1
 	return claude_gonder(mid, "")
 
-func claude_gonder(mid: String, metin: String) -> bool:
+static func _kabuk_tirnak(s: String) -> String:
+	return "'" + String(s).replace("'", "'\"'\"'") + "'"
+
+
+## CLI hedeflerini macOS'ta Terminal'de, diğer platformlarda doğrudan argüman dizisiyle açar.
+## Oturum dosyasından okunan komut ÇALIŞTIRILMAZ; hedef stratejisi ve komut yolu uygulama/ayar tarafındandır.
+func _cli_oturum_ac(h: Dictionary) -> bool:
+	var komut := String(h.get("komut", ""))
+	if komut == "" or not FileAccess.file_exists(komut):
+		return false
+	var args: Array = h.get("args", [])
+	var cwd := String(h.get("cwd", ""))
+	if cwd.contains("\n") or cwd.contains("\r") or cwd.to_utf8_buffer().has(0):
+		return false
+	for a in args:
+		var s := String(a)
+		if s.contains("\n") or s.contains("\r") or s.to_utf8_buffer().has(0):
+			return false
+	son_oturum_komut = komut
+	if OS.get_name() == "macOS":
+		var parcalar: Array[String] = [_kabuk_tirnak(komut)]
+		for a in args:
+			parcalar.append(_kabuk_tirnak(String(a)))
+		var satir := " ".join(parcalar)
+		if cwd != "":
+			satir = "cd " + _kabuk_tirnak(cwd) + " && " + satir
+		var ascript := "tell application \"Terminal\" to do script \"%s\"" % satir.replace("\\", "\\\\").replace("\"", "\\\"")
+		return OS.create_process("/usr/bin/osascript", ["-e", ascript]) > 0
+	return OS.create_process(komut, args) > 0
+
+
+func oturum_ac(mid: String, metin: String) -> bool:
 	var m := _mudur_bul(mid)
-	var url := claude_url_of(String(m.get("local_id", "")))
+	var h := _mudur_hedefi(mid)
 	var t := metin.strip_edges()
+	var provider := String(m.get("provider", "claude"))
+	var provider_ad := OturumAdaptor.gorunen_ad(provider)
+	var strateji := String(h.get("strateji", "none"))
+	var url := String(h.get("url", ""))
+	var acilabilir := bool(h.get("acilabilir", false))
 	claude_gonder_say += 1
-	son_claude_url = url
+	son_claude_url = url if provider == "claude" else ""
 	son_claude_metin = t
+	son_oturum_komut = ""
 	var yapistirildi := false
+	var acildi := false
 	if not test:
 		if t != "":
 			DisplayServer.clipboard_set(metin)
-		if url != "":
-			OS.shell_open(url)
-		if t != "" and url != "" and otomatik_yapistir:
-			yapistirildi = yapistir_baslat()
+		if strateji in ["claude_desktop", "codex_desktop", "opencode_desktop", "antigravity_desktop"] and url != "":
+			acildi = OS.shell_open(url) == OK
+		elif strateji.ends_with("_cli") and acilabilir:
+			acildi = _cli_oturum_ac(h)
+		if t != "" and acildi and bool(h.get("otomatik_yapistir", false)) and otomatik_yapistir:
+			yapistirildi = yapistir_baslat(provider)
+	elif acilabilir:
+		acildi = true
 	var ipucu := ""
-	if t == "":
-		ipucu = Dil.t("Claude'da oturum açılıyor.") if url != "" else Dil.t("Bu oturum Claude uygulamasında bulunamadı.")
-	elif url == "":
-		ipucu = Dil.t("Panoya kopyalandı. Bu oturum Claude uygulamasında bulunamadı.")
-	elif yapistirildi or (test and otomatik_yapistir):
-		ipucu = Dil.t("Panoya kopyalandı, Claude'a yapıştırılıyor. Olmazsa %s; göndermek için Enter.") % PlatformYol.kisayol("V")
+	if not acilabilir:
+		ipucu = Dil.t("Bu oturum %s içinde açılamıyor.") % provider_ad
+	elif t == "":
+		ipucu = Dil.t("%s oturumu açılıyor.") % provider_ad
+	elif yapistirildi or (test and bool(h.get("otomatik_yapistir", false))):
+		ipucu = Dil.t("Panoya kopyalandı, %s içine yapıştırılıyor. Olmazsa %s; göndermek için Enter.") % [provider_ad, PlatformYol.kisayol("V")]
 	else:
-		ipucu = Dil.t("Panoya kopyalandı · Claude'da %s, sonra Enter.") % PlatformYol.kisayol("V")
+		ipucu = Dil.t("Panoya kopyalandı · %s içinde %s, sonra Enter.") % [provider_ad, PlatformYol.kisayol("V")]
 	if _geri_yol != null:
-		_geri_yol.ipucu_goster(Dil.t("Overtime — Claude'a cevap"), ipucu)
-	return url != ""
+		_geri_yol.ipucu_goster(Dil.t("Overtime — oturum aç"), ipucu)
+	return acilabilir and (acildi or test)
+
+
+## Eski test/çağrılar için korunur; artık tüm sağlayıcıları destekler.
+func claude_gonder(mid: String, metin: String) -> bool:
+	return oturum_ac(mid, metin)
 
 ## Cevap yazma penceresi ("Adını değiştir…" gibi küçük, odak alan Window). Ctrl+Enter = gönder, Esc = kapat.
 func cevap_ac(mid: String) -> void:
 	var m := _mudur_bul(mid)
-	if m.is_empty() or claude_url_of(String(m.get("local_id", ""))) == "":
+	if m.is_empty() or not cevap_verilebilir(mid):
 		return
+	var provider := String(m.get("provider", "claude"))
+	var provider_ad := OturumAdaptor.gorunen_ad(provider)
+	var claude_mi := provider == "claude"
 	cevap_kapat()
 	_cevap_mid = mid
 	var w2 := Window.new()
-	w2.title = Dil.t("Claude'a cevap yaz")
+	if claude_mi:
+		w2.title = Dil.t("Claude'a cevap yaz")
+	else:
+		w2.title = Dil.t("%s oturumuna cevap yaz") % provider_ad
 	w2.visible = false
 	w2.size = Vector2i(360, 250)
 	w2.borderless = true
@@ -1009,7 +1451,10 @@ func cevap_ac(mid: String) -> void:
 	pn.add_theme_stylebox_override("panel", _isim_stil(Yazi.KOYU, Color("ffd24a"), 12))
 	w2.add_child(pn)
 	var et := Label.new()
-	et.text = Dil.t("Claude'a cevap · %s") % String(m.get("ad", m.get("title", "")))
+	if claude_mi:
+		et.text = Dil.t("Claude'a cevap · %s") % String(m.get("ad", m.get("title", "")))
+	else:
+		et.text = Dil.t("%s · %s") % [provider_ad, String(m.get("ad", m.get("title", "")))]
 	et.position = Vector2(16, 10)
 	et.size = Vector2(328, 22)
 	et.clip_text = true
@@ -1038,7 +1483,10 @@ func cevap_ac(mid: String) -> void:
 				cevap_onayla(te.text))
 	pn.add_child(te)
 	var ip := Label.new()
-	ip.text = Dil.t("%s: panoya kopyala ve Claude'da aç · Esc: vazgeç") % PlatformYol.kisayol("Enter")
+	if claude_mi:
+		ip.text = Dil.t("%s: panoya kopyala ve Claude'da aç · Esc: vazgeç") % PlatformYol.kisayol("Enter")
+	else:
+		ip.text = Dil.t("%s: panoya kopyala ve %s oturumunu aç · Esc: vazgeç") % [PlatformYol.kisayol("Enter"), provider_ad]
 	ip.position = Vector2(16, 160)
 	ip.add_theme_font_override("font", Yazi.font())
 	ip.add_theme_font_size_override("font_size", 11)
@@ -1092,7 +1540,7 @@ func cevap_onayla(metin: String) -> void:
 	if metin.strip_edges() == "":
 		return   # boş cevap gönderilmez; pencere açık kalır
 	cevap_kapat()
-	claude_gonder(mid, metin)
+	oturum_ac(mid, metin)
 
 func cevap_kapat() -> void:
 	if _cevap_w != null and is_instance_valid(_cevap_w):
@@ -1390,7 +1838,7 @@ func kati_ayri_yap(kat_key: String) -> void:
 
 ## Oturumu bir kata taşı: oturum_sirket {oturum kimliğinin ilk 8 karakteri: kat adı}. kat boş = otomatiğe dön (eşlemeyi kaldır).
 func oturum_tasi(mid: String, kat: String) -> void:
-	var anahtar := mid.substr(0, 8)
+	var anahtar := _esleme_anahtari(mid)
 	if anahtar == "":
 		return
 	kat = kat.strip_edges()
@@ -1543,7 +1991,7 @@ func _duzenle_dugme_ciz() -> void:
 
 # ---------------------------------------------------------------- v9.6: hoş geldin kartı (ilk açılış)
 const HOSGELDIN_SATIRLAR := [
-	"Her Claude Code projen bir kat.",   # dil: yok (kullanımda Dil.t)
+	"Her kodlama oturumun bir kat.",   # dil: yok (kullanımda Dil.t)
 	"Biri seni beklerse kehribar yanar.",   # dil: yok (kullanımda Dil.t)
 	"Kata tıkla = ofis, kişiye tıkla = ayrıntı.",   # dil: yok (kullanımda Dil.t)
 	"Sağ tık = düzenle. Kaybolursan: tepsi simgesi ya da ekranın sağ alt köşesi.",   # dil: yok (kullanımda Dil.t)
@@ -1706,6 +2154,7 @@ func _kart_gor() -> Control:
 func _gorunum_ayarla(g: String) -> void:
 	gorunum = g
 	_hedef = {}
+	_pencere_adi_guncelle()
 	# pano / kariyer kartı açıkken plaza yazı katmanı gizlenir: kat plakası artığı "Geri" düğmesiyle çakışmasın (v9a)
 	_plaza._ovr.visible = not ((g == "puantaj" or g == "kariyer") and _arka(g) == "plaza")
 	_plaza.aktif(_arka(g) == "plaza")
@@ -1719,15 +2168,33 @@ func _gorunum_ayarla(g: String) -> void:
 	_ust.queue_redraw()
 	_poli_iste()
 
+func _pencere_adi_guncelle() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var ad := "Overtime"
+	if gorunum in ["ofis", "duzenle"] and _kat_key != "":
+		var f := _floor_bul(_kat_key)
+		if not f.is_empty() and String(f.get("name", "")) != "":
+			ad = "Overtime · " + String(f.get("name", ""))
+	elif gorunum == "detay" and _mid != "":
+		var m := _mudur_bul(_mid)
+		if not m.is_empty() and String(m.get("baslik", "")) != "":
+			ad = "Overtime · " + String(m.get("baslik", ""))
+	elif gorunum == "puantaj":
+		ad = "Overtime · " + Dil.t("Mesai Defteri")
+	get_window().title = ad
+
+
 func _gecis_yap(f: Callable) -> void:
 	if _gecis:
 		return
 	_gecis = true
-	var tw := create_tween()
-	tw.tween_property(self, "modulate:a", 0.0, 0.08)
+	hizli(true)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 0.0, 0.09)
 	tw.tween_callback(f)
-	tw.tween_property(self, "modulate:a", 1.0, 0.12)
-	tw.tween_callback(func(): _gecis = false)
+	tw.tween_property(self, "modulate:a", 1.0, 0.13)
+	tw.tween_callback(func(): _gecis = false; hizli(false); _poli_iste())
 
 func kat_ac(key: String) -> void:
 	if _floor_bul(key).is_empty():
@@ -1832,13 +2299,26 @@ func lejant_kapat() -> void:
 		_ust.queue_redraw()
 		_poli_iste()
 
+func _exit_tree() -> void:
+	if _mac_pencere != null:
+		_mac_pencere.call("ada_gizle")
+		_mac_pencere.free()
+		_mac_pencere = null
+
+
 func kapat() -> void:
 	if not test:
 		_ayar_kaydet()
+	if puantaj != null:
+		puantaj.kapat()
+	if _okuyucu != null:
+		_okuyucu.kapat()
 	get_tree().quit()
 
 # ---------------------------------------------------------------- girdi
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _kucultuldu and mod == "plaza" and not test:
+		plazaya_don.call_deferred()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or (what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not _diyalog_acik()):
 		odak_birak()   # v9.6.1: başka uygulamaya geçildi -> önce odaksız (sonraki bayrak değişimleri SWP_NOACTIVATE ile)
 		ust_koru()
@@ -2043,6 +2523,15 @@ func _dugme_satir_y(row: Rect2) -> float:
 		return yu
 	return minf(yasak.end.y + 2.0, H - BTN - 4.0)
 
+func _dugme_satir_rect() -> Rect2:
+	if gorunum != "plaza":
+		return Rect2()
+	var rr := Rect2()
+	for d in _dugmeler():
+		var r: Rect2 = d["rect"]
+		rr = r if rr.size.x <= 0.0 else rr.merge(r)
+	return rr
+
 func _dugme_at(p: Vector2) -> String:
 	if _dugme_goster <= 0.0:
 		return ""
@@ -2057,15 +2546,18 @@ func _ipucu_metni(kod: String) -> String:
 		"bildirim": return Dil.t("Yalnız bildirim: bina gizlenir; bir şey olunca köşede kart ve ses gelir.")
 		"puantaj": return Dil.t("Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin.")
 		"pin": return Dil.t("Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s.") % (Dil.t("AÇIK") if hep_ustte else Dil.t("KAPALI"))
-		"min": return Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
+		"min": return Dil.t("Küçült: binayı gizler; menü çubuğu simgesinden veya sağ alt köşeden geri dönebilirsin.") if PlatformYol.mac() else Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
 		"x": return Dil.t("Kapat: Overtime uygulamasından çıkar.")
 	return ""
 
 func fare_hareket(p: Vector2) -> void:
 	_mouse = p
+	var yeni_goster := _dugme_goster <= 0.0
 	if _dugme_goster <= 0.0 and not _menu_acik:
 		_poli_iste()
 	_dugme_goster = 99.0 if p.x >= 0 else 0.7
+	if yeni_goster and _plaza != null and _plaza.has_method("ok_ust_yenile"):
+		_plaza.call("ok_ust_yenile")
 	if _gecis:
 		return
 	var eski_h := _hedef
@@ -2169,7 +2661,10 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 			"x": kapat()
 			"min":
 				if DisplayServer.get_name() != "headless":
-					get_window().mode = Window.MODE_MINIMIZED
+					if PlatformYol.mac():
+						_kucult()
+					else:
+						get_window().mode = Window.MODE_MINIMIZED
 			"pin": _ustte_degistir()
 		return
 	if gorunum != "plaza" and _geri_r.has_point(p):
@@ -2192,6 +2687,8 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 	_hedef_calistir(h)
 
 func _hedef_calistir(h: Dictionary) -> void:
+	if h.is_empty():
+		return
 	match String(h.get("tip", "")):
 		"kisi":
 			if gorunum == "detay":
@@ -2249,8 +2746,11 @@ func _bas_birak() -> void:
 
 func _ustte_degistir() -> void:
 	hep_ustte = not hep_ustte
+	if hep_ustte and masaustu_widget:
+		masaustu_widget = false
+		_masaustu_pencere_uygula()
 	if DisplayServer.get_name() != "headless" and _ust_uygula_mi():
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget)
 	_ayar_kaydet() if not test else null
 	_ust.queue_redraw()
 
@@ -2300,7 +2800,7 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		if _menu_hedefler.size() > MENU_ALT_MAX:
 			_menu_ogeler.append({"ad": Dil.t("Başka kat… (adını yaz)"), "eylem": "tasi_baska"})
 		_menu_ogeler.append({"ad": Dil.t("Yeni kat…"), "eylem": "tasi_yeni"})
-		if AyarKaynak.sozluk("oturum_sirket").has(_menu_mid.substr(0, 8)):
+		if AyarKaynak.sozluk("oturum_sirket").has(_esleme_anahtari(_menu_mid)):
 			_menu_ogeler.append({"ad": Dil.t("Otomatik (eşlemeyi kaldır)"), "eylem": "tasi_oto"})
 		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("kat"):
@@ -2319,7 +2819,7 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("mid") and not _mudur_bul(String(b["mid"])).is_empty():
 		var bm := _mudur_bul(String(b["mid"]))
-		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:%s:%s" % [b["mid"], b["wid"]]})
+		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:" + JSON.stringify([String(b["mid"]), String(b["wid"])])})
 		if String(b["wid"]) == "":   # v9.6: oturumu başka kata taşı
 			_menu_ogeler.append({"ad": Dil.t("Başka kata taşı  ›"), "eylem": "tasim"})
 		var kad := String(bm.get("ad", ""))
@@ -2331,8 +2831,10 @@ func menu_ac(p: Vector2, alt := "") -> void:
 					kad = String(kw.get("ad", ""))
 		if kad != "":
 			_menu_ogeler.append({"ad": Dil.t("Kariyer"), "eylem": "kariyer:%s:%s" % [ktur, kad]})
-		if String(b["wid"]) == "" and claude_url_of(String(bm.get("local_id", ""))) != "":
-			_menu_ogeler.append({"ad": Dil.t("Claude'a cevap yaz…"), "eylem": "cevap:%s" % b["mid"]})
+		if String(b["wid"]) == "" and (cevap_verilebilir(String(b["mid"])) or oturum_acilabilir(String(b["mid"]))):
+			if cevap_verilebilir(String(b["mid"])):
+				var ad := Dil.t("Claude'a cevap yaz…") if String(bm.get("provider", "claude")) == "claude" else Dil.t("%s oturumuna cevap yaz…") % OturumAdaptor.gorunen_ad(String(bm.get("provider", "claude")))
+				_menu_ogeler.append({"ad": ad, "eylem": "cevap:%s" % b["mid"]})
 			_menu_ogeler.append({"ad": Dil.t("Oturumu aç"), "eylem": "ac:%s" % b["mid"]})
 		if String(b["wid"]) == "" and String(bm.get("state", "")) == "waiting":
 			_menu_ogeler.append({"ad": Dil.t("Boşver (cevap gerekmiyor)"), "eylem": "bosver:%s" % b["mid"]})
@@ -2343,6 +2845,8 @@ func menu_ac(p: Vector2, alt := "") -> void:
 			_menu_ogeler.append({"ad": Dil.t("Puantaj (Mesai Defteri)"), "eylem": "puantaj"})
 		_menu_ogeler.append({"ad": Dil.t("Plaza görünümü  ›"), "eylem": "pgm"})
 		_menu_ogeler.append({"ad": Dil.t("Hep üstte"), "eylem": "ust", "kutu": true})
+		if _mac_mi():
+			_menu_ogeler.append({"ad": Dil.t("Masaüstü widgetı"), "eylem": "masaustu_widget", "kutu": true, "secili": masaustu_widget})
 		for o in [[1.0, Dil.t("Boyut 1×")], [1.5, Dil.t("Boyut 1,5×")], [2.0, Dil.t("Boyut 2×")]]:
 			_menu_ogeler.append({"ad": o[1], "eylem": "olcek:%s" % str(o[0]), "secili": absf(olcek - o[0]) < 0.01})
 		_menu_ogeler.append({"ad": Dil.t("Şerit modu"), "eylem": "mod:serit"})
@@ -2360,7 +2864,20 @@ func menu_ac(p: Vector2, alt := "") -> void:
 	_ust.queue_redraw()
 	_poli_iste()
 
+var _menu_isliyor := false
+
+func _mac_mi() -> bool:
+	return OS.get_name() == "macOS"
+
 func _menu_calistir(e: String) -> void:
+	if e.is_empty() or _menu_isliyor:
+		return
+	_menu_isliyor = true
+	_menu_calistir_impl(e)
+	_menu_isliyor = false
+
+
+func _menu_calistir_impl(e: String) -> void:
 	if e == "pgm":
 		menu_ac(_menu_nokta, "gorunum")
 	elif e == "dilm":
@@ -2407,13 +2924,20 @@ func _menu_calistir(e: String) -> void:
 		geri()
 	elif e == "ust":
 		_ustte_degistir()
+	elif e == "masaustu_widget":
+		masaustu_widget_ayarla(not masaustu_widget)
 	elif e.begins_with("olcek:"):
 		olcek_ayarla(float(e.substr(6)))
 	elif e.begins_with("mod:"):
 		mod_uygula(e.substr(4))
 	elif e.begins_with("isim:"):
-		var pr := e.substr(5).split(":")
-		isim_degistir_ac(pr[0], pr[1] if pr.size() > 1 else "")
+		var govde := e.substr(5)
+		var parca: Variant = JSON.parse_string(govde) if govde.begins_with("[") else null
+		if parca is Array and parca.size() >= 2:
+			isim_degistir_ac(String(parca[0]), String(parca[1]))
+		else:
+			var ayrac := govde.find(":")
+			isim_degistir_ac(govde.substr(0, ayrac) if ayrac > 0 else govde, govde.substr(ayrac + 1) if ayrac > 0 else "")
 	elif e.begins_with("bosver:"):
 		bosver(e.substr(7))
 	elif e.begins_with("cevap:"):
@@ -2527,7 +3051,7 @@ func _menu_ciz() -> void:
 			continue
 		Yazi.yaz(_ust, String(o["ad"]), r.position + Vector2(10, 5), 14, Color.WHITE, bg)
 		if o.get("kutu", false) or o.has("secili"):
-			var on: bool = hep_ustte if o.get("kutu", false) else bool(o["secili"])
+			var on: bool = bool(o["secili"]) if o.has("secili") else hep_ustte
 			var k := Rect2(r.end.x - 26, r.position.y + 7, 16, 16)
 			Yazi.kutu(_ust, k, Color("ffd23f") if on else Color(0, 0, 0, 0), 4.0, Color.WHITE, 1.5)
 			if on:
@@ -2606,7 +3130,10 @@ func _kart_ciz(h: Dictionary) -> void:
 		Yazi.plaka(_ust, rozet.capitalize(), Vector2(pos.x + 10 + bw + 8, y + 1), 11, Yazi.yazi_rengi(rc), rc, Vector2(5, 0), 4.0)
 	y += Yazi.yuk(px_b) + 4.0
 	if durum != "":
-		Yazi.cip(_ust, durum, Vector2(pos.x + 10, y), 12)
+		var cp := Yazi.cip(_ust, durum, Vector2(pos.x + 10, y), 12)
+		var prov := String(w.get("provider", m.get("provider", "claude"))) if not w.is_empty() else String(m.get("provider", "claude"))
+		if prov != "" and pos.x + 10 + cp.size.x + 64.0 <= pos.x + cw - 8.0:
+			Yazi.saglayici_rozeti(_ust, prov, Vector2(cp.end.x + 6.0, y + 1.0), 11, false)
 		y += Yazi.yuk(12) + 8.0
 	for s in satirlar:
 		Yazi.yaz(_ust, String(s["m"]), Vector2(pos.x + 10, y), int(s["px"]), s["renk"], Yazi.KOYU, cw - 20.0)
@@ -2795,11 +3322,13 @@ func _olay_dagit(e: Dictionary) -> void:
 			_plaza.olay_basla()
 		if _ofis != null and String(e.get("mid", "")) != "":
 			_ofis.olay_anim(String(e["mid"]), tur)
+	var ada_karsilar := PlatformYol.mac() and not test and _ada_gosterilebilir()
 	if _bildirim != null:
-		if gorsel and plaza_ekranda():
+		if (gorsel and plaza_ekranda()) or ada_karsilar:
 			_bildirim.sadece_ses(e)
 		else:
 			_bildirim.olay(e)
+	_ada_olay(e)
 	if _serit != null:
 		_serit.olay(e)
 

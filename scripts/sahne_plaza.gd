@@ -61,11 +61,12 @@ const MAX_MASA := 4
 
 ## v9d: plaza görünümü. kesit (kat önü açık) | kapali (cam/beton cephe, buzlu cam gölgeleri; fare üstündeki kat 0,25 sn'de açılır). "karma" eski ayar değeri = kapali.
 var gorunum_tipi := "kapali"
-const ACIK_SN := 0.25
+const ACIK_SN := 0.22
 var _acik := {}                  ## kapalı: kat anahtarı -> açıklık 0..1
 var _acik_hedef := ""            ## kapalı: açılması istenen (fare üstündeki) kat
 var _acik_tm: Timer
 var _acik_hizli := false
+var _acik_son_usec := 0
 var _mon: Array = []             ## kapalı cephe monitör parıltıları [{mi, faz}]
 var _golge: Array = []           ## v9d: cephe gölge kayıtları (golge_tik)
 var _lobi_blok := Rect2()        ## LOBİ / Puantaj / Ayın çalışanı plakalarının birleşik dikdörtgeni (balon örtmesin)
@@ -238,8 +239,10 @@ func _pencere_durumlari(kd: Array, lit: bool, tohum: int) -> Array:
 func _cephe_uygula(ceph: Node3D, a: float) -> void:
 	if ceph == null:
 		return
-	ceph.scale.y = maxf(1.0 - a, 0.001)
-	ceph.visible = a < 0.995
+	var t := clampf(a, 0.0, 1.0)
+	var e := 1.0 - pow(1.0 - t, 3.0)
+	ceph.scale.y = maxf(1.0 - e, 0.001)
+	ceph.visible = t < 0.995
 
 ## Kapalı kat: içindeki 3B kişiler yalnız cephe kalkmaya başlayınca görünür (kapalıyken çizim maliyeti yok).
 func _kisi_gorunur_ayarla(k: Dictionary, a: float) -> void:
@@ -256,10 +259,11 @@ func _karma_hedef(key: String) -> void:
 	_acik_hedef = key
 	if _acik_tm == null:
 		_acik_tm = Timer.new()
-		_acik_tm.wait_time = 0.05
+		_acik_tm.wait_time = 0.016
 		_acik_tm.timeout.connect(_acik_tik)
 		add_child(_acik_tm)
 	if _acik_tm.is_stopped():
+		_acik_son_usec = Time.get_ticks_usec()
 		_acik_tm.start()
 		_acik_hizli_ayarla(true)
 
@@ -271,7 +275,10 @@ func _acik_hizli_ayarla(h: bool) -> void:
 		app.hizli(h)
 
 func _acik_tik() -> void:
-	var adim := _acik_tm.wait_time / ACIK_SN
+	var simdi_usec := Time.get_ticks_usec()
+	var dt := clampf(float(simdi_usec - _acik_son_usec) / 1000000.0, 0.004, 0.05) if _acik_son_usec > 0 else _acik_tm.wait_time
+	_acik_son_usec = simdi_usec
+	var adim := dt / ACIK_SN
 	var bitti := true
 	for k in _katlar:
 		var key := String(k["key"])
@@ -374,7 +381,8 @@ func _kisiler(f: Dictionary) -> Array:
 		if st == "away":
 			continue
 		var mid := str(m.get("id", ""))
-		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("ad", mid))), "poz": "otur_yaz", "model": "", "mid": mid, "wid": "", "durum": st}
+		var mprov := String(m.get("provider", "claude"))
+		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("ad", mid))), "poz": "otur_yaz", "model": "", "provider": mprov, "mid": mid, "wid": "", "durum": st}
 		if st == "delegating":
 			kd["poz"] = "ayakta_izle"
 			cal.append(kd)
@@ -389,8 +397,9 @@ func _kisiler(f: Dictionary) -> Array:
 			diger.append(kd)
 		for w in m.get("workers", []):
 			var ws: String = w.get("state", "done")
+			var wprov := String(w.get("provider", mprov))
 			var wd := {"rol": Sprites.rol_of(w.get("type", "")), "tohum": Modeller.tohum_of(str(w.get("ad", w.get("id", "")))), "poz": "otur_yaz",
-					"model": w.get("model", ""), "mid": mid, "wid": str(w.get("id", "")), "durum": ws}
+					"model": w.get("model", ""), "provider": wprov, "mid": mid, "wid": str(w.get("id", "")), "durum": ws}
 			if ws == "working":
 				ical.append(wd)
 			elif ws == "stale":
@@ -549,7 +558,7 @@ func _hesapla() -> void:
 	_ok_ust_bekle = int(_ok_ust_ozet["bekleyen"]) > 0
 	_ok_alt_bekle = int(_ok_alt_ozet["bekleyen"]) > 0
 	var top_y: float = _ap(Vector3(0, PlazaP.LH + maxi(_katlar.size(), 1) * KH + 1.0, 0)).y
-	_ok_ust = Rect2(6, 8, 150, 30) if _ok_ust_n > 0 else Rect2()
+	ok_ust_yenile()
 	_ok_alt = Rect2(6, H - 44, 150, 30) if _ok_alt_n > 0 else Rect2()
 	var sag: Vector2 = _ap(_cati.to_global(_cati.get_meta("sag_ust")))
 	_dugme = Vector2(minf(sag.x + 4.0, W - 104.0), maxf(sag.y - 44.0, 4.0))
@@ -774,7 +783,8 @@ func _ciz() -> void:
 	kay.ciz(c, Vector2.ZERO, Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.8), Color(1, 0.9, 0.45, 1.0))
 	ok_kayit = []
 	if _ok_ust_n > 0:
-		_ok_ust.size.x = _ok_genislik(_ok_ust_n, _ok_ust_ozet)
+		var uw := _ok_genislik(_ok_ust_n, _ok_ust_ozet)
+		_ok_ust = Rect2(_ok_ust_konum(uw), Vector2(uw, 30.0))
 		_ok_plaka(c, _ok_ust, "yukari", _ok_ust_n, _ok_ust_ozet, String(_hedef.get("kimlik", "")) == "ok-", -1)
 	if _ok_alt_n > 0:
 		_ok_alt.size.x = _ok_genislik(_ok_alt_n, _ok_alt_ozet)
@@ -786,7 +796,7 @@ func _ciz() -> void:
 		# v9.6: dost boş durum ("klasör yok" hatası da aynı metni gösterir; başka hata altına eklenir)
 		var hata_goster := hata_metni != "" and not hata_metni.begins_with("klasör yok")   # dil: yok (okuyucu iç hata anahtarı)
 		Yazi.kutu(c, Rect2(cx - 160, cy - 40, 320, 92 if hata_goster else 66), Yazi.KOYU, 10.0, Color(1, 1, 1, 0.4), 1.5)
-		Yazi.yaz_orta(c, Dil.t("Henüz Claude Code oturumu yok"), Vector2(cx, cy - 18), 16, Color.WHITE, Yazi.KOYU)
+		Yazi.yaz_orta(c, Dil.t("Henüz kodlama oturumu yok"), Vector2(cx, cy - 18), 16, Color.WHITE, Yazi.KOYU)
 		Yazi.yaz_orta(c, Dil.t("Bir oturum açınca katın burada belirir."), Vector2(cx, cy + 10), 12, Color("c3cbe3"), Yazi.KOYU)
 		if hata_goster:
 			Yazi.yaz_orta(c, Yazi.kisalt(hata_metni, 11, 296.0), Vector2(cx, cy + 34), 11, Color("ffb067"), Yazi.KOYU)
@@ -851,7 +861,37 @@ func _ok_genislik(n: int, oz: Dictionary) -> float:
 	var w := 30.0 + Yazi.olc(Dil.t("%d kat daha") % n, 13) + 12.0
 	if int(oz["bekleyen"]) > 0:
 		w += 14.0 + 16.0 + Yazi.olc(Bekleme.yas_metni(float(oz["en_eski_sn"])), 12) + 2.0
-	return maxf(150.0, minf(w, W - 12.0))
+	return maxf(104.0, minf(w, W - 12.0))
+
+func _ok_ust_konum(w: float) -> Vector2:
+	var varsayilan := Vector2(6.0, 8.0)
+	if app == null or not ("_dugme_goster" in app) or float(app.get("_dugme_goster")) <= 0.0:
+		return varsayilan
+	if not app.has_method("_dugme_satir_rect"):
+		return varsayilan
+	var dr: Rect2 = app.call("_dugme_satir_rect")
+	if dr.size.x <= 0.0:
+		return varsayilan
+	var dr_g := dr.grow(4.0)
+	if not Rect2(varsayilan, Vector2(w, 30.0)).intersects(dr_g):
+		return varsayilan
+	var nr := tabela_rect().grow(6.0)
+	var sag := Vector2(W - w - 6.0, maxf(dr.end.y + 4.0, 48.0))
+	if not Rect2(sag, Vector2(w, 30.0)).intersects(nr) and not Rect2(sag, Vector2(w, 30.0)).intersects(dr_g):
+		return sag
+	var sol := Vector2(6.0, maxf(dr.end.y + 4.0, 48.0))
+	if not Rect2(sol, Vector2(w, 30.0)).intersects(nr) and not Rect2(sol, Vector2(w, 30.0)).intersects(dr_g):
+		return sol
+	return Vector2(W - w - 6.0, nr.end.y + 4.0)
+
+func ok_ust_yenile() -> void:
+	if _ok_ust_n > 0:
+		var uw := _ok_genislik(_ok_ust_n, _ok_ust_ozet)
+		_ok_ust = Rect2(_ok_ust_konum(uw), Vector2(uw, 30.0))
+	else:
+		_ok_ust = Rect2()
+	if _ovr != null:
+		_ovr.queue_redraw()
 
 func _ok_plaka(c: CanvasItem, r: Rect2, ik: String, n: int, oz: Dictionary, hv: bool, yon: int) -> void:
 	var bekle := int(oz["bekleyen"]) > 0

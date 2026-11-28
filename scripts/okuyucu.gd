@@ -36,15 +36,18 @@ var dinamik_adlar: Dictionary = {}      # v9.2: bu çalışmada yapılan yeniden
 var son_yeniden: Array = []             # v9.2: son katlari_kur çağrısında yapılanlar [[eski, yeni]]
 var gizli_klasorler: Array = []         # v9b: bu desenlere uyan klasörlerdeki oturumlar kat olmaz (Puantaj'da "Diğer")   # dil: yok
 var _kilit: Dictionary = {}             # v9b: oturum kimliği -> {baslik, imza, ad} (ilk içerik eşleşmesi kilitlenir)
+var _sirket_kilit := Mutex.new()         # görünüm ve Puantaj iş parçacıkları aynı kilidi paylaşır
 var _bas_onbellek: Dictionary = {}      # yol -> ilk insan isteği (baş değişmez)
 var _onbellek: Dictionary = {}         # yol -> {mtime, size, veri}
 var baglam_ayar := {"pencere": 1000000, "uyari": 300000, "devir": 400000}   # v10a: bağlam halkası (ayarlar.json "baglam")
 var kat_ad_elle: Dictionary = {}        # v9.6: kullanıcının arayüzden verdiği kat adları {eski ad: yeni ad} (otomatik adı ezer, geri çevrilmez)
 var _ayar_surum := 0                    # v9.6: AyarKaynak.surum değişince tara() ayarları yeniden yükler
+var son_hata := ""                      # Çok sağlayıcılı okuyucu için son tarama hatası (iç kullanım)
 
 
 ## v9.6: ayarları (genel + kişisel + kullanıcı katmanı) baştan okur; oturum kilitleri sıfırlanır (taşınan oturum yeniden çözülsün).
 func yeniden_yukle() -> void:
+	_sirket_kilit.lock()
 	ad_haritasi = {}
 	sirketler = {}
 	gruplar = {}
@@ -55,6 +58,7 @@ func yeniden_yukle() -> void:
 	kat_ad_elle = {}
 	_kilit = {}
 	_ayarlari_yukle()
+	_sirket_kilit.unlock()
 
 
 func _init(kok_yolu: String = "") -> void:
@@ -111,9 +115,22 @@ func _ayarlari_yukle() -> void:
 func tara(simdi: float = -1.0) -> Dictionary:
 	if simdi < 0.0:
 		simdi = Time.get_unix_time_from_system()
+	var d := {"now": simdi, "floors": katlari_kur(ham_oturumlar(simdi), simdi)}
+	if son_hata != "":
+		d["error"] = son_hata
+	return d
+
+
+## Claude oturumlarını katlara çevirmeden döndürür. Çok sağlayıcılı okuyucu bunları
+## diğer sağlayıcıların normalize kayıtlarıyla birleştirir. Biçim: [{m, proje, mt, ilk}].
+func ham_oturumlar(simdi: float = -1.0) -> Array:
+	if simdi < 0.0:
+		simdi = Time.get_unix_time_from_system()
+	son_hata = ""
 	var da := DirAccess.open(kok)
 	if da == null:
-		return {"now": simdi, "floors": [], "error": "klasör yok: " + kok}   # dil: yok (iç hata anahtarı; plaza begins_with ile gizler)
+		son_hata = "klasör yok: " + kok   # dil: yok (iç hata anahtarı; plaza begins_with ile gizler)
+		return []
 	if _ayar_surum != AyarKaynak.surum:   # v9.6: arayüzden düzenleme yapıldı
 		_ayar_surum = AyarKaynak.surum
 		yeniden_yukle()
@@ -137,7 +154,7 @@ func tara(simdi: float = -1.0) -> Dictionary:
 			if m.is_empty():
 				continue
 			oturumlar.append({"m": m, "proje": _proje_yolu(String(m.get("_cwd", "")), pdir), "mt": mt, "ilk": _ilk_istek(fyol)})
-	return {"now": simdi, "floors": katlari_kur(oturumlar, simdi)}
+	return oturumlar
 
 
 ## pdir (transcript klasör adı) bir alt projeye (gruplar değerleri) ait mi? ad_haritasi anahtarlarının klasör adında geçmesine bakar.
@@ -206,9 +223,13 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 		if not (o["proje"] in yollar):
 			yollar.append(o["proje"])
 	yollar.sort_custom(func(a, b): return String(a).length() < String(b).length())
+	var genis_kokler := [PlatformYol.ev().replace("\\", "/").trim_suffix("/").to_lower(), "/", "/tmp", "/private/tmp"]
 	for o in oturumlar:
 		for ust in yollar:
-			if ust != o["proje"] and String(o["proje"]).to_lower().begins_with(String(ust).to_lower() + "/"):
+			var ust_metin := String(ust).replace("\\", "/").trim_suffix("/")
+			if ust_metin.to_lower() in genis_kokler or (ust_metin.length() == 2 and ust_metin[1] == ":"):
+				continue   # ev/kök/geçici dizin bir proje değildir; tüm oturumları üstüne toplamaz
+			if ust != o["proje"] and String(o["proje"]).to_lower().begins_with(ust_metin.to_lower() + "/"):
 				o["proje"] = ust
 				break
 	# şirket ataması
@@ -323,6 +344,13 @@ func sirket_coz(g: Dictionary) -> String:
 
 ## Yalnız İÇERİK sinyalleri (elle eşleme, başlık, son istek + güncel iş, ilk istek); cwd'ye bakmaz, eşleşme yoksa "".
 func sirket_icerik(g: Dictionary) -> String:
+	_sirket_kilit.lock()
+	var ad := _sirket_icerik_kilitli(g)
+	_sirket_kilit.unlock()
+	return ad
+
+
+func _sirket_icerik_kilitli(g: Dictionary) -> String:
 	var id := String(g.get("id", ""))
 	if id != "":
 		for onek in oturum_sirket:
@@ -331,7 +359,7 @@ func sirket_icerik(g: Dictionary) -> String:
 	# v9b: oturum başına KİLİT: ilk içerik eşleşmesi sonrası guncel_is/son istek yüzünden kat değişmez.
 	# Yeniden çözülür: başlık değişirse ya da eşleme ayarı (imza) değişirse.
 	var baslik := String(g.get("baslik", ""))
-	var imza := _esleme_imzasi()
+	var imza := _esleme_imzasi_kilitli()
 	if id != "" and _kilit.has(id):
 		var k: Dictionary = _kilit[id]
 		if k["baslik"] == baslik and k["imza"] == imza:
@@ -348,12 +376,24 @@ func sirket_icerik(g: Dictionary) -> String:
 
 ## Eşleme ayarlarının imzası (Puantaj önbelleği ve oturum kilidi bunun değişmesiyle yeniden çözülür).
 func _esleme_imzasi() -> String:
+	_sirket_kilit.lock()
+	var imza := _esleme_imzasi_kilitli()
+	_sirket_kilit.unlock()
+	return imza
+
+
+func _esleme_imzasi_kilitli() -> String:
 	return str(sirketler.hash()) + "|" + str(ad_haritasi.hash()) + "|" + str(oturum_sirket.hash()) + "|e" + str(ESLEME_SURUM)
 
 
 ## v9b: kişisel/geçici klasör (gizli_klasorler desenleri, örn. "scratch-*"): cwd yol parçalarından biri uyarsa true.
 func gizli_mi(proje: String) -> bool:
 	var yol := proje.replace("\\", "/").trim_suffix("/")
+	var kl := yol.to_lower()
+	if kl == "/private/tmp" or kl.begins_with("/private/tmp/") or kl.begins_with("/var/folders/") or kl.begins_with("/private/var/folders/"):
+		return true
+	if kl.begins_with("-private-tmp-") or kl.begins_with("-var-folders-") or kl.begins_with("-private-var-folders-"):
+		return true
 	var parcalar := yol.split("/", false)
 	for pat in gizli_klasorler:
 		var p := String(pat)
@@ -531,6 +571,13 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 	for p1 in plan:
 		if p1["status"] == "completed":
 			son_tamam = Yazi.duz(String(p1["content"]))
+	if durum in ["idle", "away"] and not isciler.is_empty():
+		var taze_isciler: Array = []
+		for w in isciler:
+			var wyas := maxf(0.0, simdi - float(w.get("last_active", 0.0)))
+			if String(w.get("state", "")) == "working" or (wyas <= 600.0 and float(w.get("last_active", 0.0)) >= son_aktif - 30.0):
+				taze_isciler.append(w)
+		isciler = taze_isciler
 	var guncel := guncel_is_sec(soru_metni, simdiki, recap, son_tamam, baslik)
 	return {
 		"id": id, "title": baslik, "state": durum, "last_active": son_aktif,
@@ -548,6 +595,7 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 		"baglam": baglam_hesapla(int(ozet.get("baglam_token", 0)), baglam_ayar),
 		"arac_say": int(ozet.get("arac_say", 0)), "arac_ts": ozet.get("arac_ts", []),
 		"son_mesaj": Yazi.kisalt_sozcuk(Yazi.duz_satirli(String(ozet.get("son_tur_metin", ""))), SON_MESAJ_MAX - 1), "local_id": local_id_of(id),
+		"active_skill": String(ozet.get("active_skill", "")), "skills": (ozet.get("skills", []) as Array).duplicate(),
 		"workers": isciler, "_cwd": ozet.get("cwd", ""), "_son_istek": Yazi.duz(String(ozet.get("son_istek", ""))),
 	}
 
@@ -599,6 +647,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 		"plan": [], "recap": "", "son_metin": "", "cwd": "", "soru": false, "soru_metni": "", "secenekler": [], "ask_id": "", "ask_bekliyor": false, "recap_taze": false, "son_arac": "",
 		"son_tur_kaynak": "insan", "son_tur_wrapup": false, "son_tur_soru": "", "wrapup_hic": false, "son_tur_metin": "", "son_tur_metin_soru": "", "bekleyen_arac": false, "bekleyen_arac_ad": "", "bekleyen_arac_ts": 0.0,
 		"arac_say": 0, "arac_ts": [], "baglam_token": 0, "baglam_req": "", "baglam_ts": 0.0, "son_insan": "",
+		"active_skill": "", "skills": [],
 	}
 	var son_bitis := -1.0
 	var son_baslangic := -1.0
@@ -699,6 +748,13 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 							o["son_tur_metin"] = t
 					elif pt == "tool_use":
 						var an := String(parca.get("name", ""))
+						var inp = parca.get("input", {})
+						if an == "Skill" and inp is Dictionary:
+							OturumAdaptor.skill_ekle(o, String(inp.get("skill", "")))
+						elif OturumAdaptor.arac_norm(an) == "Read" and inp is Dictionary:
+							var sk := OturumAdaptor.skill_yoldan(String(inp.get("file_path", inp.get("path", ""))))
+							if sk != "":
+								OturumAdaptor.skill_ekle(o, sk)
 						var kimlik_t := String(parca.get("id", ""))
 						if not (an.ends_with("__update_plan") or an.ends_with("__wrap_up")):
 							if kimlik_t != "":
@@ -891,6 +947,8 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 			"last_active": son,
 			"tool_count": ozet.get("arac_sayisi", 0),
 			"last_tool": ozet.get("son_arac", ""),
+			"active_skill": String(ozet.get("active_skill", "")),
+			"skills": (ozet.get("skills", []) as Array).duplicate(),
 			"bekleyen": "arka" if arka_bekliyor else ("arac" if arac_bekliyor else ""),
 		})
 	sonuc.sort_custom(func(a, b):
@@ -903,7 +961,7 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 
 
 func _isci_ozeti(jyol: String) -> Dictionary:
-	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false}
+	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false, "active_skill": "", "skills": []}
 	var f := FileAccess.open(jyol, FileAccess.READ)
 	if f == null:
 		return o
@@ -930,8 +988,16 @@ func _isci_ozeti(jyol: String) -> Dictionary:
 		if icerik is Array:
 			for p in icerik:
 				if p is Dictionary and p.get("type", "") == "tool_use":
+					var pan := String(p.get("name", ""))
+					var pinp = p.get("input", {})
+					if pan == "Skill" and pinp is Dictionary:
+						OturumAdaptor.skill_ekle(o, String(pinp.get("skill", "")))
+					elif OturumAdaptor.arac_norm(pan) == "Read" and pinp is Dictionary:
+						var psk := OturumAdaptor.skill_yoldan(String(pinp.get("file_path", pinp.get("path", ""))))
+						if psk != "":
+							OturumAdaptor.skill_ekle(o, psk)
 					o["arac_sayisi"] += 1
-					o["son_arac"] = String(p.get("name", ""))
+					o["son_arac"] = pan
 	return o
 
 
@@ -1221,6 +1287,7 @@ func proje_klasoru_bul(ad: String, oturumlar: Array, siki := false) -> String:
 
 ## Ayar yapılarında eski şirket adını yeni adla değiştirir (okuyucu içi); kullanıcı katmanı (Isimler) ayrıca taşınır.
 func _yeniden_adlandir(eski: String, yeni: String) -> void:
+	_sirket_kilit.lock()
 	dinamik_adlar[eski] = yeni
 	for k in ad_haritasi.keys():
 		if String(ad_haritasi[k]) == eski:
@@ -1251,6 +1318,7 @@ func _yeniden_adlandir(eski: String, yeni: String) -> void:
 		gruplar[ana] = alt
 	_kilit.clear()
 	Isimler.tasi(eski, yeni)
+	_sirket_kilit.unlock()
 
 
 # ---------------------------------------------------------------- v9.4: Claude uygulaması oturum eşlemesi (SALT OKU)

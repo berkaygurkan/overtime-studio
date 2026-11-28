@@ -133,16 +133,59 @@ static func _tara(dir: String, derinlik: int, out: Array, sayac: Array) -> void:
 
 
 # ---------------------------------------------------------------- görüntü yükleme + 8-bit dönüşüm
+static func _svg_hazirla(b: PackedByteArray) -> PackedByteArray:
+	var txt := b.get_string_from_utf8()
+	var rx := RegEx.new()
+	rx.compile("(?is)<svg\\b([^>]*)>")
+	var m := rx.search(txt)
+	if m == null:
+		return b
+	var attrs := m.get_string(1)
+	var rw := RegEx.new()
+	rw.compile("(?is)\\bwidth\\s*=\\s*[\"']([^\"']+)[\"']")
+	var rh := RegEx.new()
+	rh.compile("(?is)\\bheight\\s*=\\s*[\"']([^\"']+)[\"']")
+	var mw := rw.search(attrs)
+	var mh := rh.search(attrs)
+	var w_ok := mw != null and not mw.get_string(1).contains("%") and mw.get_string(1).to_float() > 0.0
+	var h_ok := mh != null and not mh.get_string(1).contains("%") and mh.get_string(1).to_float() > 0.0
+	if w_ok and h_ok:
+		return b
+	var nw := 128.0
+	var nh := 128.0
+	var rv := RegEx.new()
+	rv.compile("(?is)\\bviewBox\\s*=\\s*[\"']\\s*[0-9.+-]+\\s+[0-9.+-]+\\s+([0-9.+]+)\\s+([0-9.+]+)\\s*[\"']")
+	var mv := rv.search(attrs)
+	if mv != null:
+		var vw := mv.get_string(1).to_float()
+		var vh := mv.get_string(2).to_float()
+		if vw > 0.0 and vh > 0.0:
+			var s := 128.0 / maxf(vw, vh)
+			nw = maxf(1.0, roundf(vw * s))
+			nh = maxf(1.0, roundf(vh * s))
+	var yeni_attrs := attrs
+	if mw != null:
+		yeni_attrs = rw.sub(yeni_attrs, "width=\"%d\"" % int(nw), false)
+	else:
+		yeni_attrs += " width=\"%d\"" % int(nw)
+	if mh != null:
+		yeni_attrs = rh.sub(yeni_attrs, "height=\"%d\"" % int(nh), false)
+	else:
+		yeni_attrs += " height=\"%d\"" % int(nh)
+	var out := txt.substr(0, m.get_start()) + "<svg" + yeni_attrs + ">" + txt.substr(m.get_end())
+	return out.to_utf8_buffer()
+
+
 static func goruntu_yukle(yol: String) -> Image:
 	var img: Image = null
 	var uz := yol.get_extension().to_lower()
 	if uz == "svg":
 		img = Image.new()
-		var b := FileAccess.get_file_as_bytes(yol)
-		var hata: int = img.load_svg_from_buffer(b, 4.0)
-		if hata == OK and maxi(img.get_width(), img.get_height()) > 1024:
-			hata = img.load_svg_from_buffer(b, 1.0)
-		if hata != OK:
+		var b := _svg_hazirla(FileAccess.get_file_as_bytes(yol))
+		var hata: int = img.load_svg_from_buffer(b, 1.0)
+		if hata == OK and maxi(img.get_width(), img.get_height()) > 0 and maxi(img.get_width(), img.get_height()) < 64:
+			hata = img.load_svg_from_buffer(b, 4.0)
+		if hata != OK or img.is_empty() or maxi(img.get_width(), img.get_height()) > 8192:
 			return null
 	else:
 		img = Image.load_from_file(yol)
@@ -419,6 +462,8 @@ static func rozet(ad: String, renk: Color) -> Image:
 	var lum := 0.299 * dolgu.r + 0.587 * dolgu.g + 0.114 * dolgu.b
 	var yazi := Color("fdfdfd") if lum < 0.55 else Color("1b1e28")
 	var m := bas_harfler(ad)
+	if m == "" or m == "?" or not FONT.has(m[0]):
+		m = "O"
 	if m.length() >= 2 and m.replace("O", "") == "":   # v9.5: "OO" sıfır sıfır gibi okunuyordu: tek geniş yuvarlak "O" halkası
 		_halka_o(img, yazi)
 		return img
@@ -428,6 +473,8 @@ static func rozet(ad: String, renk: Color) -> Image:
 	var x0 := (BOYUT - toplam) / 2
 	var y0 := (BOYUT - 7 * olcek) / 2
 	for i in m.length():
+		if not FONT.has(m[i]):
+			continue
 		var g: Array = FONT[m[i]]
 		for r in 7:
 			for c in 5:

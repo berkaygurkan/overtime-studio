@@ -1,7 +1,7 @@
 # Overtime macOS sürümü (v9.7): denetim, riskler, deneme listesi
 
-Durum (2026-11-26): `build/Overtime_mac_v9_7/Overtime.app.zip` Windows'tan export edildi (universal: Intel + Apple Silicon,
-Godot yerleşik **ad-hoc** imza). **Gerçek Mac'te hiç denenmedi.** Aşağıdaki deneme listesi ilk Mac kullanıcısı için.
+Durum (2026-11-27): macOS 26.5.2 / Apple M1 Pro üzerinde Godot 4.7.2 ile kaynak çalıştırma, headless testler ve universal `.app` exportu doğrulandı.
+Windows'tan export edilen önceki v9.7 paketi gerçek Mac'te denenmemişti; bu forkta yerel Mac exportu kullanılıyor. Aşağıdaki liste ilk Mac kullanıcısı için.
 
 ## 1. Kod denetimi: Windows'a özgü yollar
 
@@ -80,7 +80,15 @@ Hazırlık: Claude masaüstü uygulamasında en az bir Claude Code oturumu açı
 
 Sonuçları şu biçimde geri yolla: `madde no · tamam/sorun · not` + ekran görüntüleri. Sorunlu maddeler için bkz. Riskler.
 
-## 4. Export
+## 4. Kaynaktan çalıştırma ve doğrulama
+
+- `./baslat.command`: Godot'u bulur, ilk açılışta import eder ve projeyi çalıştırır.
+- `./test-headless.sh`: platformdan bağımsız test paketini çalıştırır.
+- `./build-macos.sh`: universal release export eder, imzayı ve mimariyi doğrular.
+
+Godot yolu otomatik bulunamazsa `OFIS_GODOT=/tam/yol/Godot ./baslat.command` kullan.
+
+## 5. Export
 
 - Preset "macOS" (`export_presets.cfg` preset.2): dağıtım filtreleri (kişisel `ayarlar_kisisel.json`, `tests/*` hariç), universal,
   `codesign/codesign=1` (Godot yerleşik ad-hoc; Windows'ta çalışır), notarization kapalı, `application/additional_plist_content` = LSUIElement,

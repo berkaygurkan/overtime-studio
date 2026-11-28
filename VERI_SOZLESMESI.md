@@ -1,5 +1,21 @@
 # Veri sözleşmesi — okuyucu → görünüm
 
+## v11 — çok sağlayıcılı oturumlar
+
+`scripts/coklu_okuyucu.gd`, sağlayıcı adaptörlerinin çıktısını mevcut kat modelinde birleştirir. Müdürde ek alanlar:
+
+- `provider`: `claude | codex | opencode | antigravity`
+- `native_id`: sağlayıcının oturum kimliği
+- `id`: global kimlik. Claude eski kimliğini korur; diğerleri `provider:native_id` kullanır.
+- `esleme_anahtari`: kalıcı kat eşlemesi. Claude ilk 8 karakteri korur; diğerleri tam global kimlik.
+- `durum_guveni`: `kesin | tahmini`. Antigravity metadata durumu `tahmini`dir.
+- `destek`: Antigravity için `temel`; tam oturum/işçi izleme olmadığını belirtir.
+- `hedef`: `{acilabilir, cevap_verilebilir, strateji, url|komut, args, otomatik_yapistir}`.
+  Komutlar yalnız uygulamanın sahibi olduğu stratejilerle çalışır; oturum içeriğinden komut okunmaz.
+
+İşçi `id` değerleri sağlayıcı ve ebeveyn oturumla birlikte benzersizdir. Puantaj, adaptörlerin ürettiği normalize zaman kayıtlarını da kullanır; Antigravity metadata tek zaman damgası olduğu için süre üretmez.
+Codex, OpenCode ve Antigravity canlı oturumlar/Puantaj kayıtları için son 30 günü tarar; Claude mevcut 48 saat/alt proje 30 gün pencerelerini korur.
+
 `scripts/okuyucu.gd` (class_name `Okuyucu`) her ~2 sn `tara() -> Dictionary` döndürür. Görünüm yalnız bu sözlüğü okur;
 `~/.claude` dosyalarına doğrudan dokunmaz. Örnek: `tests/fixtures/ornek_model.json`.
 

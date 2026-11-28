@@ -4,8 +4,8 @@ extends SceneTree
 ## Ortam OFIS_KOK ile transcript kökü verilebilir. Logo önbelleği %TEMP%/overtime_logo_tablo altına yazılır (proje klasörüne yazılmaz).
 
 func _init() -> void:
-	Logo.onbellek_dizin = OS.get_environment("TEMP").replace("\\", "/") + "/overtime_logo_tablo"
-	var o := Okuyucu.new()
+	Logo.onbellek_dizin = PlatformYol.gecici() + "/overtime_logo_tablo"
+	var o := CokluOkuyucu.new()
 	var adlar_once: Dictionary = {}
 	for k in o.ad_haritasi:
 		adlar_once[String(k)] = String(o.ad_haritasi[k])
@@ -30,4 +30,5 @@ func _init() -> void:
 		var r := Logo.sirket_logo(ad2, String(f.get("klasor", "")), Yazi.sirket_renk(ad2))
 		print("%-18s | %-6s | %s" % [ad2, r["tur"], r["kaynak"]])
 	print("logo süresi ms: ", Time.get_ticks_msec() - t0)
+	o.kapat()
 	quit(0)

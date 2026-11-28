@@ -4,10 +4,10 @@
 
 # Overtime
 
-**A tiny 8-bit office building for your Claude Code sessions.**
+**A tiny 8-bit office building for your coding-agent sessions.**
 
-Every project is a floor. Every Claude session is a manager at their desk. Every subagent is a worker typing away.
-When Claude needs you, the floor glows amber and a small card slides in. Click it and you're back in that session.
+Every project is a floor. Every session is a manager at their desk. Every subagent is a worker typing away.
+When an agent needs you, the floor glows amber and a small card slides in. Click it and you're back in that session.
 
 [Download for Windows](../../releases/latest) · [Run from source](#run-from-source-windows--macos) · [Developer guide](docs/DEVELOPER.md) · [Türkçe](#türkçe)
 
@@ -19,7 +19,7 @@ When Claude needs you, the floor glows amber and a small card slides in. Click i
 
 ## Why
 
-Running several Claude Code sessions at once is great, until you realize one of them has been waiting for your answer for 40 minutes.
+Running several coding-agent sessions at once is great, until you realize one of them has been waiting for your answer for 40 minutes.
 Overtime sits quietly in the corner of your desktop and answers three questions at a glance:
 
 - **Who is waiting for me, and for how long?** Amber floors, an hourglass with the waiting time, a strip and a notification card.
@@ -32,9 +32,10 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 |---|---|
 | **Plaza** | An always-on-top isometric building. Closed façade by default, or a cut-away view to see every desk. Day and night, quiet to hectic. |
 | **Office** | Click a floor to step inside: managers, workers, speech bubbles with the tool they're using, a project-themed desk model. |
-| **Details** | Click a manager: plan progress, Claude's last message, workers and their tasks, **Reply to Claude** and **Open session** buttons. |
+| **Details** | Click a manager: plan progress, the agent's last message, workers and their tasks, **Reply** and **Open session** buttons. |
 | **Three modes** | *Plaza* (the building), *Strip* (a slim two-line ticker at the top of the screen), *Notifications only* (just the cards and a soft sound). |
-| **Game & movie aware** | When a full-screen game or video is in front, Overtime switches itself to notifications only and never steals focus. |
+| **Providers** | Claude Code, Codex CLI and OpenCode sessions with subagents; Antigravity CLI conversation listing (basic monitoring). |
+| **Game & movie aware** | Windows-only native full-screen detection; macOS relies on Spaces behavior. |
 | **Timesheet** | Today / this week / this month: your active time vs. the team's (parallel) time, Employee of the Month, CSV export. |
 | **Make it yours** | Right-click to rename floors, group sub-projects, move a session to another floor, pick colors, logos and desk models. |
 | **English & Türkçe** | English by default; switch from the tray icon or right-click menu (*Language / Dil*). |
@@ -50,9 +51,9 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 
 ## Privacy and safety
 
-- **Read-only.** Overtime only reads Claude Code's local session logs in `~/.claude/projects/` and the Claude desktop app's session index (for *Open session*). It never writes to them.
-- **No network, no tokens.** Nothing leaves your machine. It doesn't call any API.
-- **Never presses Enter for you.** *Reply to Claude* copies your text, opens the session and (on Windows) pastes it. Sending is always your click.
+- **Read-only.** Overtime reads local session data for Claude Code (`~/.claude/projects`), Codex (`~/.codex/sessions`), OpenCode (`~/.local/share/opencode/opencode.db`) and Antigravity CLI metadata/conversation databases. It never writes to provider data.
+- **No network, no tokens.** Nothing leaves your machine. It doesn't call any model API.
+- **Never presses Enter for you.** *Reply* copies your text and opens the session. Sending is always your click.
 - **Doesn't steal focus.** Windows are non-activating; background updates never bring Overtime to the front.
 - Your settings live in one file: `%APPDATA%\Godot\app_userdata\Overtime\ofis_ayarlar.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Overtime/`).
 
@@ -70,11 +71,33 @@ The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` h
 2. `git clone https://github.com/muratcanpayir/overtime-studio.git`
 3. Open Godot → **Import** → select `project.godot` → **Run** (F5).
    Or from a terminal: `godot --path overtime-studio` (first time: `godot --headless --path overtime-studio --import`).
+   On macOS you can also run `./baslat.command`, `./test-headless.sh` and `./build-macos.sh`.
 4. To build your own executable: **Project → Export** → preset **"Windows Dagitim"** or **"macOS"** (install export templates via *Editor → Manage Export Templates* first).
 
-> **macOS status:** the code handles macOS paths and the build is prepared, but it **hasn't been tested on a real Mac yet**.
-> The three Windows helpers are simply disabled there. An unsigned `.app` may be blocked on first launch: right-click → **Open**,
-> or run `xattr -dr com.apple.quarantine Overtime.app`. Test checklist: [TASARIM_MAC.md](TASARIM_MAC.md) (Turkish).
+> **macOS status:** source and universal `.app` exports were smoke-tested on macOS 26.5.2 / Apple M1 Pro with Godot 4.7.2.
+> The three Windows helpers are disabled there. Builds are ad-hoc signed and not notarized; an unsigned `.app` may be blocked on first launch:
+> right-click → **Open**, or run `xattr -dr com.apple.quarantine Overtime.app`. Test checklist: [TASARIM_MAC.md](TASARIM_MAC.md) (Turkish).
+
+## Session providers
+
+Providers are enabled by default and can be configured in `ayarlar.json` (or your user settings):
+
+```json
+"oturum_kaynaklari": {
+  "claude": {"etkin": true},
+  "codex": {"etkin": true, "kok": "", "komut": ""},
+  "opencode": {"etkin": true, "db": "", "komut": ""},
+  "antigravity": {"etkin": true, "metadata": "", "komut": ""}
+}
+```
+
+- Claude Code reads `~/.claude/projects` and keeps the existing desktop deep-link integration.
+- Codex reads current `rollout-*.jsonl` files under `~/.codex/sessions` (`CODEX_HOME` respected); compressed archives are not scanned. If the CLI is missing but the ChatGPT/Codex desktop app is installed, sessions open through `codex://threads/<id>`.
+- OpenCode reads its V2 SQLite database read-only. The default path respects `XDG_DATA_HOME` and `OPENCODE_DB`; `OFIS_OPENCODE_DB` or `db` overrides it. If the Godot build lacks the built-in SQLite3 module, Overtime uses `sqlite3 -readonly` (available at `/usr/bin/sqlite3` on macOS).
+- Antigravity reads `~/.gemini/antigravity-cli/cache/conversation_metadata.json`. Status is inferred and marked **basic monitoring**.
+- New-provider live sessions and timesheet records cover the most recent 30 days; Claude keeps its existing windows.
+- `OFIS_SAGLAYICILAR=claude,codex,opencode,antigravity` limits enabled providers for one run.
+- CLI open actions use `codex resume`, `opencode --session` or `agy --conversation`; set `komut` if the executable is not auto-detected.
 
 ## Using it
 
@@ -82,7 +105,7 @@ The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` h
 |---|---|
 | Step into a project | Click its floor |
 | See a session's plan, last message and workers | Click the manager |
-| Answer Claude | *Reply to Claude* in details, or click the notification card |
+| Answer an agent | *Reply* in details, or click the notification card |
 | Rename a floor, change its color, logo or desk model | Right-click the floor → *Rename floor* / *Edit office* |
 | Fix a session that landed on the wrong floor | Right-click the manager → *Move to floor* |
 | Group a sub-project under its main project | Right-click the floor → *Move under* |
@@ -95,9 +118,9 @@ The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` h
 ## FAQ
 
 **Does it work with the Claude Code CLI, or only the desktop app?**
-Both. Overtime reads the session logs that Claude Code writes locally. *Open session* and *Reply to Claude* need the Claude desktop app.
+Both. Overtime reads Claude Code's local logs. Claude *Open session* and automatic paste need the desktop app; other providers use their CLI resume commands.
 
-**Does it cost tokens or slow Claude down?**
+**Does it cost tokens or slow my agents down?**
 No. It only reads files that already exist on disk. Typical usage: ~3 % of one CPU core in plaza mode, under 1 % in notifications-only mode.
 
 **Why are the "team hours" higher than 24 h some days?**
@@ -109,16 +132,16 @@ The [developer guide](docs/DEVELOPER.md) explains the architecture in English.
 
 ## Project status
 
-Overtime is a personal project shared as-is. Windows is the main platform; macOS builds are untested.
+Overtime is a personal project shared as-is. Windows remains the main platform; macOS source/export smoke tests pass on Apple Silicon, but native helper features are still Windows-only.
 This repository is read-only for the public. Feel free to fork it for your own use.
 There is **no license** yet, which means all rights are reserved: you can read the code and run it for yourself, but please ask before redistributing.
-The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`).
+The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`). Engine/font notices are in `THIRD_PARTY_NOTICES.txt`.
 
 ---
 
 ## Türkçe
 
-**Overtime**, Claude Code oturumlarını küçük bir 8-bit ofis binası olarak gösterir: her proje bir kat, her oturum bir müdür, her subagent bir işçi.
+**Overtime**, Claude Code, Codex, OpenCode ve Antigravity oturumlarını küçük bir 8-bit ofis binası olarak gösterir: her proje bir kat, her oturum bir müdür, her subagent bir işçi.
 Claude seni beklerse kat kehribar yanar, köşede bir kart çıkar; karta tıklayınca o oturuma dönersin.
 Arayüz varsayılan olarak İngilizce, tepsi simgesinden ya da sağ tık menüsünden **Language / Dil → Türkçe** seçilebilir.
 Kurulum: [Releases](../../releases/latest) sayfasından zip'i indir, çıkar, `Overtime.exe`'yi aç. Salt okunurdur, internete bağlanmaz, token harcamaz.

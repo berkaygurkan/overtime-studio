@@ -93,6 +93,12 @@ const SAC := [Color("22201f"), Color("4a2e1f"), Color("7a5033"), Color("d8b45c")
 const MODEL_RENK := {
 	"opus": Color("f2c14e"), "sonnet": Color("d8dde6"), "haiku": Color("c9833f"), "fable": Color("a86cdc"),
 }
+const PROVIDER_STIL := {
+	"claude": {"renk": Color("e26a3b"), "ikincil": Color("b8441e"), "etiket": "Claude", "kisa": "C", "aksesuar": "yaka"},
+	"antigravity": {"renk": Color("4b8bf5"), "ikincil": Color("2a5cc4"), "etiket": "Gemini", "kisa": "G", "aksesuar": "vizor"},
+	"codex": {"renk": Color("22b573"), "ikincil": Color("157a4c"), "etiket": "Codex", "kisa": "X", "aksesuar": "sapka"},
+	"opencode": {"renk": Color("9b5de5"), "ikincil": Color("6932b0"), "etiket": "OpenCode", "kisa": "O", "aksesuar": "kulaklik"},
+}
 const SIRKET_PALET := [
 	Color("e2573f"), Color("3a8ae0"), Color("2aa57c"), Color("8656d2"),
 	Color("e6a620"), Color("e0509f"), Color("1fa7b8"), Color("5d6f8c"),
@@ -215,6 +221,7 @@ const IKON := {
 	"globe": [".bbbbb.", "bbbwbbb", "bwbwbwb", "wwwwwww", "bwbwbwb", "bbbwbbb", ".bbbbb."],
 	"pen": ["......o", ".....oo", "....oo.", "...oo..", "..oo...", ".kk....", "k......"],
 	"cube": ["...q...", "..qqq..", ".qqqqq.", "pppqPPP", "pppPPPP", "pppPPPP", ".ppPPP."],
+	"skill": ["...yy..", "..yy...", ".yyyyy.", "...yy..", "..yy...", ".y.....", "......."],
 }
 const IKON_PAL := {
 	"k": Color("1b1d2b"), "d": Color("2a2f45"), "g": Color("5be07a"), "b": Color("3b82d9"), "w": Color("ffffff"),
@@ -222,14 +229,17 @@ const IKON_PAL := {
 }
 
 static func arac_ikonu(arac: String) -> String:
-	if arac == "Bash":
+	var a := OturumAdaptor.arac_norm(arac)
+	if a == "Bash":
 		return "term"
-	if arac in ["Edit", "Write", "NotebookEdit", "MultiEdit"]:
+	if a in ["Edit", "Write", "NotebookEdit", "MultiEdit"]:
 		return "pen"
-	if arac in ["WebSearch", "WebFetch"]:
+	if a in ["WebSearch", "WebFetch"]:
 		return "globe"
-	if arac in ["Grep", "Glob", "Read"]:
+	if a in ["Grep", "Glob", "Read"]:
 		return "lens"
+	if a == "Skill":
+		return "skill"
 	return "cube"
 
 static func _balon_tex(tip: String) -> Texture2D:
@@ -369,14 +379,18 @@ static func _kol(ust: Node3D, sd: float, kum: Color, ten: Color, forearm_skin: b
 
 ## rol: mudur kidemli uygulayici asset-ustasi test-kosucu tarayici serbest.
 ## poz: otur_yaz ayakta ayakta_izle ayakta_kupa yaslan kanepe_kupa uyukla. model: opus sonnet haiku fable ("" = gri).
-static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> Node3D:
+## provider: claude antigravity codex opencode ("" = yalnız rol kıyafeti).
+static func kisi(rol: String, tohum: int, poz: String, model: String = "", provider: String = "") -> Node3D:
 	var rd: Dictionary = ROL.get(rol, ROL["serbest"])
+	var ps: Dictionary = PROVIDER_STIL.get(provider, {})
 	var rng := _rng(tohum)
 	var ten: Color = TEN[rng.randi() % TEN.size()]
 	var sac: Color = rd.get("sac", SAC[rng.randi() % SAC.size()])
 	var stil := rng.randi() % 5
 	var gomlek: Color = rd.get("gomlek", rd["ust"])
 	var ust_renk: Color = rd["ust"]
+	if not ps.is_empty():
+		ust_renk = ust_renk.lerp(ps["renk"], 0.42)
 	var parca := {"hip": [], "knee": [], "sh": [], "el": [], "el_hand": []}
 	var root := Node3D.new()
 	root.name = "Kisi"
@@ -424,11 +438,16 @@ static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> No
 		p(ust, "b", Vector3(0.20, 0.10, 0.02), Vector3(0, 0.10, -0.215), Color("5e3825"))
 		p(ust, "b", Vector3(0.03, 0.28, 0.02), Vector3(-0.09, 0.15, 0.105), Color("5e3825"))
 		p(ust, "b", Vector3(0.03, 0.28, 0.02), Vector3(0.09, 0.15, 0.105), Color("5e3825"))
-	# yaka kartı (model rozeti)
-	var kart: Color = MODEL_RENK.get(model, Color("9aa0ad"))
-	p(ust, "b", Vector3(0.03, 0.14, 0.012), Vector3(0.065, 0.235, 0.108), kart.darkened(0.35), {"rot": Vector3(0, 0, 8)})
-	p(ust, "b", Vector3(0.095, 0.125, 0.014), Vector3(0.08, 0.115, 0.112), Color("f4f6fa"))
-	p(ust, "b", Vector3(0.075, 0.075, 0.016), Vector3(0.08, 0.098, 0.113), kart, {"glow": 0.35})
+	# yaka kartı (sağlayıcı çerçeveli model rozeti) + omuz/yaka sağlayıcı şeridi
+	var pr_renk: Color = ps.get("renk", Color("9aa0ad"))
+	var kart: Color = MODEL_RENK.get(model, pr_renk if not ps.is_empty() else Color("9aa0ad"))
+	var cerceve: Color = pr_renk if not ps.is_empty() else Color("f4f6fa")
+	p(ust, "b", Vector3(0.03, 0.14, 0.012), Vector3(0.065, 0.235, 0.108), cerceve.darkened(0.35), {"rot": Vector3(0, 0, 8)})
+	p(ust, "b", Vector3(0.095, 0.125, 0.014), Vector3(0.08, 0.115, 0.112), cerceve, {"glow": 0.25 if not ps.is_empty() else 0.0})
+	p(ust, "b", Vector3(0.072, 0.072, 0.016), Vector3(0.08, 0.098, 0.113), kart, {"glow": 0.4})
+	if not ps.is_empty():
+		p(ust, "b", Vector3(0.312, 0.038, 0.214), Vector3(0, 0.285, 0), ps["ikincil"])
+		p(ust, "b", Vector3(0.316, 0.024, 0.216), Vector3(0, 0.03, 0), pr_renk)
 	# kollar
 	var kol_kum: Color = ust_renk
 	if rd.has("yelek"):
@@ -476,6 +495,25 @@ static func kisi(rol: String, tohum: int, poz: String, model: String = "") -> No
 			p(bas, "b", Vector3(0.115, 0.085, 0.012), Vector3(sd * 0.085, 0.215, 0.222), Color("20242c"))
 			p(bas, "b", Vector3(0.085, 0.055, 0.014), Vector3(sd * 0.085, 0.215, 0.223), Color("b9e0f0"), {"glow": 0.4})
 		p(bas, "b", Vector3(0.04, 0.012, 0.012), Vector3(0, 0.225, 0.222), Color("20242c"))
+	if not ps.is_empty():
+		var pr_ak: Color = ps["renk"]
+		var pr_ik: Color = ps["ikincil"]
+		match String(ps.get("aksesuar", "")):
+			"vizor":   # Antigravity / Gemini: parlayan mavi vizör + kulaklık düğmesi
+				p(bas, "b", Vector3(0.36, 0.055, 0.03), Vector3(0, fr_y + 0.02, 0.232), Color(pr_ak.r, pr_ak.g, pr_ak.b, 0.85), {"glow": 0.55})
+				p(bas, "b", Vector3(0.04, 0.07, 0.07), Vector3(0.24, fr_y, 0.02), pr_ak, {"glow": 0.4})
+			"sapka":   # Codex: zümrüt yeşili şapka (bere yoksa)
+				if not rd.has("bere"):
+					p(bas, "s", Vector3(0.255, 0, 0), Vector3(0, fr_y + 0.10, -0.02), pr_ik, {"sc": Vector3(1.0, 0.68, 1.0)})
+					p(bas, "b", Vector3(0.34, 0.035, 0.16), Vector3(0, fr_y + 0.12, 0.21), pr_ak)
+			"kulaklik":   # OpenCode: mor stüdyo kulaklığı
+				p(bas, "b", Vector3(0.50, 0.045, 0.06), Vector3(0, fr_y + 0.245, -0.02), pr_ik)
+				for sd in [-1.0, 1.0]:
+					p(bas, "b", Vector3(0.04, 0.18, 0.05), Vector3(sd * 0.245, fr_y + 0.14, -0.02), pr_ik)
+					p(bas, "c", Vector3(0.075, 0.055, 0), Vector3(sd * 0.255, fr_y + 0.01, 0.0), pr_ak, {"rot": Vector3(0, 0, 90), "glow": 0.3})
+			"yaka":   # Claude Code: sıcak mercan fular/yaka rozeti ve kol bandı
+				p(ust, "b", Vector3(0.16, 0.045, 0.14), Vector3(0, 0.295, 0.02), pr_ak, {"glow": 0.2})
+				p(ust, "b", Vector3(0.055, 0.16, 0.014), Vector3(-0.075, 0.175, 0.106), pr_ak, {"glow": 0.25})
 
 	root.set_meta("p", {"ust": ust, "bas": bas, "hip": parca["hip"], "knee": parca["knee"], "sh": parca["sh"], "el": parca["el"], "hand": parca["el_hand"], "bacak_y": 0.30})
 	root.set_meta("poz", poz)
@@ -597,12 +635,15 @@ static func _monitor(par: Node3D, pos: Vector3, rot_y: float, w: float = 0.36, h
 	return sc
 
 ## Masa + sandalye + rolüne göre ekipman. Kullanıcı -Z'de (z=-0.36) oturur. meta "ekranlar": MeshInstance3D listesi.
-static func masa_takimi(rol: String = "uygulayici", genis: float = 1.05) -> Node3D:
+static func masa_takimi(rol: String = "uygulayici", genis: float = 1.05, provider: String = "") -> Node3D:
 	var n := Node3D.new()
 	n.name = "Masa"
 	var ekranlar: Array = []
 	var h := 0.32
 	p(n, "b", Vector3(genis, 0.03, 0.52), Vector3(0, h - 0.015, 0), BEYAZ)
+	if PROVIDER_STIL.has(provider):
+		var prc: Color = PROVIDER_STIL[provider]["renk"]
+		p(n, "b", Vector3(genis * 0.42, 0.022, 0.018), Vector3(0, h - 0.015, 0.264), prc, {"glow": 0.65})
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			p(n, "b", Vector3(0.03, h - 0.03, 0.03), Vector3(sx * (genis / 2.0 - 0.05), (h - 0.03) / 2.0, sz * 0.2), METAL)

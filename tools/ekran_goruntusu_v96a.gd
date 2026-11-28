@@ -162,7 +162,7 @@ func _bolum_hosgeldin() -> void:
 	_kontrol("kart açıkken otomatik lejant açılmadı", not app._lejant_acik)
 	await _topla([app._ust])
 	_kontrol("başlık 'Overtime'a hoş geldin' çizildi", _yazi_icerir("Overtime'a hoş geldin"))
-	_kontrol("satır: Her Claude Code projen bir kat", _yazi_icerir("Her Claude Code projen bir kat"))
+	_kontrol("satır: Her kodlama oturumun bir kat", _yazi_icerir("Her kodlama oturumun bir kat"))
 	_kontrol("satır: Biri seni beklerse kehribar yanar", _yazi_icerir("Biri seni beklerse kehribar yanar"))
 	_kontrol("satır: şerit/bildirim dönüşü (tepsi simgesi) çizildi", _yazi_icerir("tepsi simgesi") or _yazi_icerir("Şerit"))
 	_kontrol("satır: Sağ tık = düzenle", _yazi_icerir("Sağ tık = düzenle"))
@@ -573,7 +573,7 @@ func _bolum_bos_durum() -> void:
 	app._veri_uygula(bos.duplicate(true))
 	await _kare(3)
 	await _topla([app._plaza._ovr, app._ust])
-	_kontrol("boş durum: dost metin (Henüz Claude Code oturumu yok)", _yazi_icerir(Dil.t("Henüz Claude Code oturumu yok")))
+	_kontrol("boş durum: dost metin (Henüz kodlama oturumu yok)", _yazi_icerir(Dil.t("Henüz kodlama oturumu yok")))
 	_kontrol("boş durum: açıklama (Bir oturum açınca katın burada belirir)", _yazi_icerir(Dil.t("Bir oturum açınca katın burada belirir.")))
 	_kaydet_img("bos_durum")
 	var hata := {"now": Time.get_unix_time_from_system(), "floors": [], "error": "klasör yok: C:/yok/projects"}
@@ -581,7 +581,7 @@ func _bolum_bos_durum() -> void:
 	app._veri_uygula(hata.duplicate(true))
 	await _kare(3)
 	await _topla([app._plaza._ovr, app._ust])
-	_kontrol("klasör yok hatasında da aynı dost metin", _yazi_icerir(Dil.t("Henüz Claude Code oturumu yok")))
+	_kontrol("klasör yok hatasında da aynı dost metin", _yazi_icerir(Dil.t("Henüz kodlama oturumu yok")))
 	_kontrol("klasör yok teknik hatası ekranda görünmez", not _yazi_icerir("klasör yok"))
 	_kaydet_img("bos_durum_klasor_yok")
 	var kotu_px := 0

@@ -27,5 +27,11 @@
       "uygulayici": "Max"
     }
   },
-  "katla_gun": 7.0
+  "katla_gun": 7.0,
+  "oturum_kaynaklari": {
+    "claude": {"etkin": true},
+    "codex": {"etkin": true, "kok": "", "komut": ""},
+    "opencode": {"etkin": true, "db": "", "komut": ""},
+    "antigravity": {"etkin": true, "metadata": "", "komut": ""}
+  }
 }

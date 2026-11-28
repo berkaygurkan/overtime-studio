@@ -19,8 +19,8 @@ const YAZI_X := 276.0                    ## sağ metin başlangıcı
 const SATIR1_SN := 12.0
 const SATIR2_SN := 6.0
 const OLAY_SN := 8.0
-const WIPE_SN := 0.5
-const KAYMA_SN := 0.3
+const WIPE_SN := 0.24
+const KAYMA_SN := 0.16
 const KOSE := 12.0
 const MARQ_HIZ := 30.0                   ## px/sn
 const MARQ_BEKLE := 1.5
@@ -120,8 +120,8 @@ func _ready() -> void:
 	add_child(_anim)
 	_anim.start()
 	_marq = Timer.new()
-	_marq.wait_time = 0.07
-	_marq.timeout.connect(func(): if _marq_gerek and _a_s1 != null: _a_s1.queue_redraw())
+	_marq.wait_time = 0.016
+	_marq.timeout.connect(_kare_tik)
 	add_child(_marq)
 	_marq.start()
 	_fl_tm = Timer.new()
@@ -221,12 +221,29 @@ func pencere_kur(cx: int, y: int, ofset: Vector2i) -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, not test)
 	DisplayServer.window_set_mouse_passthrough(PackedVector2Array())   # tutamak penceresinin tamamı tıklanır
 	var ur := DisplayServer.screen_get_usable_rect()
+	var safe := DisplayServer.get_display_safe_area() if PlatformYol.mac() else ur
+	var top_y := maxi(ur.position.y, safe.position.y)
 	if _cx < 0 or not ur.grow(100).has_point(Vector2i(_cx, _y)):
 		_cx = ur.position.x + ur.size.x / 2
-		_y = ur.position.y + 3
+		_y = top_y + 4
+	else:
+		_y = clampi(_y, top_y + 2, maxi(top_y + 2, ur.end.y - yuk - 2))
 	_boyut_uygula()
+	modulate.a = 0.0
 	pencere.show()
 	_boyut_uygula()   # gösterildikten sonra konum/boyut yeniden uygulanır (gizli pencerede konum yok sayılıyordu)
+	_anim_acilis()
+	if app != null and app.has_method("_mac_pencere_temizle"):
+		app._mac_pencere_temizle.call_deferred()
+
+func _anim_acilis() -> void:
+	if not is_inside_tree():
+		modulate.a = 1.0
+		return
+	_hizli(true)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): _hizli(false))
 
 func _boyut_uygula() -> void:
 	custom_minimum_size = Vector2(genislik, yuk)
@@ -308,7 +325,7 @@ static func arac_fiil(t: String, tip := "") -> String:
 		if "browser" in t.to_lower() or "chrome" in t:
 			return Dil.t("tarayıcıda geziyor")
 		return Dil.t("bir araç kullanıyor")
-	match t:
+	match OturumAdaptor.arac_norm(t):
 		"Bash", "PowerShell":
 			return Dil.t("test koşuyor") if tip == "test-kosucu" else Dil.t("komut çalıştırıyor")
 		"Read", "Grep", "Glob":
@@ -317,6 +334,8 @@ static func arac_fiil(t: String, tip := "") -> String:
 			return Dil.t("web'de arıyor")
 		"Edit", "Write", "NotebookEdit":
 			return Dil.t("kod yazıyor")
+		"Skill":
+			return Dil.t("skill kullanıyor")
 		"Agent", "Task":
 			return Dil.t("işleri dağıtıyor")
 	return Dil.t("çalışıyor")
@@ -508,9 +527,35 @@ func _odak_ata(yeni: Dictionary) -> void:
 	_t1 = 0.0
 	_t2 = 0.0
 
+var _hizli_yerel := 0
+var _puls_kare := 0
+
+func _exit_tree() -> void:
+	while _hizli_yerel > 0:
+		_hizli(false)
+
 func _hizli(a: bool) -> void:
+	if a:
+		_hizli_yerel += 1
+	elif _hizli_yerel > 0:
+		_hizli_yerel -= 1
+	else:
+		return
 	if app != null and app.has_method("hizli"):
 		app.hizli(a)
+
+func _kare_tik() -> void:
+	if _marq_gerek and _a_s1 != null:
+		_a_s1.queue_redraw()
+	if konfeti_aktif():
+		queue_redraw()
+	elif _konfeti_bas > 0:
+		_konfeti_bas = 0
+		queue_redraw()
+	elif nabiz_aktif() or (_tam_mod() and (bekleyen > 0 or Time.get_ticks_msec() < _parla_bitis)):
+		_puls_kare = (_puls_kare + 1) % 2
+		if _puls_kare == 0:
+			queue_redraw()
 
 func _tween_wipe() -> void:
 	if not is_inside_tree():
@@ -518,7 +563,7 @@ func _tween_wipe() -> void:
 		return
 	_hizli(true)
 	var tw := create_tween()
-	tw.tween_method(func(v: float): _wipe = v; _yenile(), 0.0, 1.0, WIPE_SN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(v: float): _wipe = v; _yenile(), 0.0, 1.0, WIPE_SN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func(): _renk_eski = _renk_yeni; _hizli(false))
 
 func _tween_kayma() -> void:
@@ -752,6 +797,8 @@ func plaza_dugme_tikla() -> void:
 		app.mod_uygula.call_deferred("plaza")
 
 func tutamac_bas(ekran: Vector2i) -> void:
+	if not _bas_basili:
+		_hizli(true)
 	_bas_basili = true
 	_bas_ekran = ekran
 	_bas_pencere = DisplayServer.window_get_position() if DisplayServer.get_name() != "headless" else Vector2i.ZERO
@@ -760,6 +807,12 @@ func tutamac_surukle(ekran: Vector2i) -> void:
 	if not _bas_basili or DisplayServer.get_name() == "headless" or pencere == null:
 		return
 	var yeni := _bas_pencere + (ekran - _bas_ekran)
+	if PlatformYol.mac():
+		var ur := DisplayServer.screen_get_usable_rect()
+		var safe := DisplayServer.get_display_safe_area()
+		var top_y := maxi(ur.position.y, safe.position.y)
+		yeni.x = clampi(yeni.x, ur.position.x, maxi(ur.position.x, ur.end.x - ALAN_W))
+		yeni.y = clampi(yeni.y, top_y, maxi(top_y, ur.end.y - yuk))
 	app.get_window().position = yeni
 	pencere.position = yeni
 
@@ -767,6 +820,7 @@ func tutamac_birak() -> void:
 	if not _bas_basili:
 		return
 	_bas_basili = false
+	_hizli(false)
 	if DisplayServer.get_name() == "headless" or pencere == null:
 		return
 	var p := pencere.position - _ofset
