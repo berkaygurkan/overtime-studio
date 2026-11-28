@@ -21,11 +21,6 @@ if [[ -z "$GODOT" ]]; then
     if [[ -x "$app_dir/Contents/MacOS/Godot" ]]; then GODOT="$app_dir/Contents/MacOS/Godot"; break; fi
   done
 fi
-if [[ -z "$GODOT" ]]; then
-  for candidate in /private/var/folders/*/*/T/opencode/godot-*/Godot.app/Contents/MacOS/Godot(N); do
-    if [[ -x "$candidate" ]]; then GODOT="$candidate"; break; fi
-  done
-fi
 if [[ -z "$GODOT" || ! -x "$GODOT" ]]; then
   echo "Godot 4.7.2 bulunamadı. OFIS_GODOT değişkenini ayarla." >&2
   exit 1
@@ -46,7 +41,7 @@ export OFIS_KISISEL=0 OFIS_TEST=1
 "$GODOT" --headless --path "$DIR" --script res://tools/test_olaylar.gd
 OFIS_ORNEK=1 "$GODOT" --headless --path "$DIR" --script res://tools/test_oyun_profili.gd
 
-for test in tests/test_ilk_acilis.gd tests/test_saglik.gd tests/test_saglik_fikstur.gd tests/test_suruyor.gd tests/test_tanilama.gd tests/test_ada_olay.gd; do
+for test in tests/test_ilk_acilis.gd tests/test_saglik.gd tests/test_saglik_fikstur.gd tests/test_suruyor.gd tests/test_tanilama.gd tests/test_saat_bellek.gd tests/test_ada_olay.gd; do
   if [[ -f "$DIR/$test" ]]; then
     "$GODOT" --headless --path "$DIR" --script "res://$test"
   fi

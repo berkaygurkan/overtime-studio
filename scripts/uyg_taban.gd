@@ -71,7 +71,6 @@ var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız ken
 var gozcu_yolu := ""
 var _kucultuldu := false                  ## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme durumu
 var _mac_pencere: Object = null
-var _ada_tm: Timer = null
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
 var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (varsayılan: testte eski kart davranışı; v8b testi açar)
 var test_hatirlatma := false             ## v10.7 test: hatırlatma testte yalnız açıkça istenince (başka bölümlerin sayaçları bozulmasın)
@@ -578,190 +577,17 @@ func _olay_dagit(e: Dictionary) -> void:
 			_bildirim.sadece_ses(e)
 		else:
 			_bildirim.olay(e)
-	_ada_olay(e)
+	if PlatformYol.mac():
+		_ada_olay(e)
 	if _serit != null:
 		_serit.olay(e)
 
-# ---------------------------------------------------------------- macOS dinamik ada (bildirim/küçültme)
-func _ada_ozet() -> Dictionary:
-	var calisan := 0
-	var bekleyen := 0
-	for f in _veri.get("floors", []):
-		for m in f.get("managers", []):
-			var st := String(m.get("state", ""))
-			if st == "waiting":
-				bekleyen += 1
-			elif st == "working":
-				calisan += 1
-			for w in m.get("workers", []):
-				var wst := String(w.get("state", ""))
-				if wst == "waiting":
-					bekleyen += 1
-				elif wst == "working":
-					calisan += 1
-	var metin := Dil.t("Küçültüldü") if _kucultuldu else Dil.t("Bildirim modu")
-	var bekl := bekleyen > 0
-	if bekleyen > 0:
-		metin = Dil.t("%d bekliyor") % bekleyen
-	elif calisan > 0:
-		metin = Dil.t("%d çalışıyor") % calisan
-	return {"metin": metin, "ac_metin": Dil.t("Plazayı aç"), "bekliyor": bekl}
-
-var _ada_hizli_aktif := false
-var _ada_hizli_gen := 0
-var _ada_kuyruk: Array = []
-var _ada_uyari_aktif := false
-var _ada_uyari_mid := ""
-var _ada_uyari_anahtar := ""
-
-func _ada_hizli_ac(sure: float) -> void:
-	if not is_inside_tree():
-		return
-	if not _ada_hizli_aktif:
-		_ada_hizli_aktif = true
-		call("hizli", true)
-	_ada_hizli_gen += 1
-	var gen := _ada_hizli_gen
-	get_tree().create_timer(sure).timeout.connect(func() -> void:
-		if gen == _ada_hizli_gen and _ada_hizli_aktif:
-			_ada_hizli_aktif = false
-			call("hizli", false)
-	)
-
+## Alt sınıflar (uyg_gezinme.gd) macOS Dinamik Ada bildirimleri için üzerine yazar; üst katmana çağrı yapılmaz.
 func _ada_gosterilebilir() -> bool:
-	var oyun_tam := oyun_profili != null and oyun_profili.etkin
-	return (_kucultuldu or mod == "bildirim") and not oyun_tam
+	return false
 
-## Dinamik ada için kısa başlık/alt satır üretir (saf: testler doğrudan çağırır).
-static func ada_uyari_bicimle(e: Dictionary) -> Dictionary:
-	var tur := String(e.get("tur", "bekliyor"))
-	var kat := String(e.get("kat", ""))
-	var ad := String(e.get("ad", ""))
-	var mid := String(e.get("mid", ""))
-	var tip := String(e.get("tip", ""))
-	var onek := ("%s · " % kat) if kat != "" else ""
-	var kim := ad if ad != "" else Dil.t("Müdür")
-	var baslik := ""
-	var alt := ""
-	match tur:
-		"bitti":
-			baslik = onek + Dil.t("%s tamamlandı") % kim
-			var rec := Yazi.ilk_cumle(Yazi.duz(String(e.get("recap", ""))))
-			var yed := Yazi.duz(String(e.get("guncel_is", "")))
-			alt = Yazi.kisalt_sozcuk(rec if rec != "" else yed, 54)
-		"bekliyor", "izin":
-			baslik = onek + Dil.t("%s bekliyor") % kim
-			var soru := Yazi.duz(String(e.get("soru", "")))
-			var yed2 := Yazi.duz(String(e.get("guncel_is", "")))
-			alt = Yazi.kisalt_sozcuk(soru if soru != "" else (yed2 if yed2 != "" else Yazi.duz(String(e.get("metin", "")))), 54)
-		"isci_bitti":
-			var u_ad := ad if ad != "" else Sprites.unvan(tip)
-			baslik = Dil.t("%s işini bitirdi") % u_ad
-			var sure_m := Detay.fmt_dur(float(e.get("sure", 0.0)))
-			alt = (onek + sure_m) if kat != "" else sure_m
-		"takildi":
-			var u_ad2 := ad if ad != "" else Sprites.unvan(tip)
-			baslik = Dil.t("%s takıldı") % u_ad2
-			var yanit_m := Dil.t("%s yanıt yok") % Detay.fmt_dur(float(e.get("sure", 0.0)))
-			alt = (onek + yanit_m) if kat != "" else yanit_m
-		"gun_sonu":
-			baslik = Dil.t("Günün özeti")
-			alt = Yazi.duz(String(e.get("metin", "")).trim_prefix(Olaylar.gun_sonu_onek()))
-		"rekor":
-			baslik = Dil.t("Yeni rekor!")
-			alt = Yazi.duz(String(e.get("metin", "")))
-		_:
-			baslik = onek + kim
-			alt = Yazi.kisalt_sozcuk(Yazi.duz(String(e.get("metin", ""))), 54)
-	return {
-		"tur": tur, "baslik": baslik, "alt": alt, "mid": mid,
-		"ac_metin": Dil.t("Aç") if mid != "" else Dil.t("Plazayı aç"),
-	}
-
-func _ada_uyari_temizle() -> void:
-	_ada_kuyruk.clear()
-	_ada_uyari_aktif = false
-	_ada_uyari_mid = ""
-	_ada_uyari_anahtar = ""
-
-func _ada_olay(e: Dictionary) -> void:
-	var tur := String(e.get("tur", ""))
-	if not bool(bildir.get(tur, false)):
-		return
-	if not _ada_gosterilebilir():
-		return
-	var u := ada_uyari_bicimle(e)
-	var anahtar := "%s|%s|%s" % [tur, String(u["mid"]), String(u["baslik"])]
-	if _ada_uyari_aktif and _ada_uyari_anahtar == anahtar:
-		return
-	for k in _ada_kuyruk:
-		if String(k.get("_anahtar", "")) == anahtar:
-			return
-	u["_anahtar"] = anahtar
-	_ada_kuyruk.append(u)
-	while _ada_kuyruk.size() > 6:
-		_ada_kuyruk.pop_front()
-	if not _ada_uyari_aktif:
-		_ada_sonraki_uyari()
-
-func _ada_sonraki_uyari() -> void:
-	if _ada_kuyruk.is_empty() or not _ada_gosterilebilir():
-		_ada_uyari_aktif = false
-		_ada_uyari_mid = ""
-		_ada_uyari_anahtar = ""
-		_ada_esitle(false)
-		return
-	var u: Dictionary = _ada_kuyruk.pop_front()
-	_ada_uyari_aktif = true
-	_ada_uyari_mid = String(u.get("mid", ""))
-	_ada_uyari_anahtar = String(u.get("_anahtar", ""))
-	var sure := 2.4 if not _ada_kuyruk.is_empty() else 3.8
-	_ada_hizli_ac(sure + 0.6)
-	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
-		return
-	var mp := _mac_pencere_nesnesi()
-	if mp == null:
-		return
-	mp.call("ada_uyari_goster", String(u["baslik"]), String(u["alt"]), String(u["tur"]), String(u["ac_metin"]), sure)
-	if _ada_tm != null and _ada_tm.is_stopped():
-		_ada_tm.start()
-
-func _ada_esitle(animasyon := false) -> void:
-	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
-		if not _ada_gosterilebilir():
-			_ada_uyari_temizle()
-		return
-	var mp := _mac_pencere_nesnesi()
-	if mp == null:
-		return
-	if _ada_gosterilebilir():
-		if animasyon:
-			_ada_hizli_ac(1.75)
-		var oz := _ada_ozet()
-		mp.call("ada_goster", String(oz["metin"]), String(oz["ac_metin"]), bool(oz["bekliyor"]), animasyon)
-		if _ada_tm != null and _ada_tm.is_stopped():
-			_ada_tm.start()
-	else:
-		_ada_uyari_temizle()
-		mp.call("ada_gizle")
-		if _ada_tm != null and not _ada_tm.is_stopped():
-			_ada_tm.stop()
-
-func _ada_yokla() -> void:
-	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
-		return
-	var mp := _mac_pencere_nesnesi()
-	if mp == null:
-		return
-	if bool(mp.call("ada_tiklandi_mi")):
-		var hedef_mid := _ada_uyari_mid if _ada_uyari_aktif else ""
-		_ada_uyari_temizle()
-		call_deferred("plazaya_don")
-		if hedef_mid != "" and not _mudur_bul(hedef_mid).is_empty():
-			call_deferred("detay_ac", hedef_mid)
-		return
-	if _ada_uyari_aktif and bool(mp.call("ada_uyari_bitti_mi")):
-		_ada_sonraki_uyari()
+func _ada_olay(_e: Dictionary) -> void:
+	pass
 
 ## v10.7: bekleyen müdür hâlâ bekliyorsa (OlayGorsel kaydı duruyorsa) HATIRLATMA_SN anlarında olay bir kez daha dağıtılır:
 ## ses + (plaza ekrandaysa balon, değilse köşe kartı) + şerit flaşı + ofiste el sallama. Odak/bayrak değişikliği yok (_olay_dagit yolu). Veri turunda çağrılır.

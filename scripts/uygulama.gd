@@ -100,9 +100,21 @@ func plazaya_don() -> void:
 		else:
 			_one_getir()
 
-func hizli(a: bool) -> void:
-	_hizli_say = maxi(0, _hizli_say + (1 if a else -1))
-	_uyku_ayarla()
+func _ada_yokla() -> void:
+	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
+		return
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	if bool(mp.call("ada_tiklandi_mi")):
+		var hedef_mid := _ada_uyari_mid if _ada_uyari_aktif else ""
+		_ada_uyari_temizle()
+		plazaya_don.call_deferred()
+		if hedef_mid != "" and not _mudur_bul(hedef_mid).is_empty():
+			detay_ac.call_deferred(hedef_mid)
+		return
+	if _ada_uyari_aktif and bool(mp.call("ada_uyari_bitti_mi")):
+		_ada_sonraki_uyari()
 
 func serit_konum_kaydet(cx: int, y: int) -> void:
 	serit_cx = cx

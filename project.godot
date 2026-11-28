@@ -10,7 +10,7 @@ config/windows_native_icon="res://brand/overtime.ico"
 run/main_scene="res://scenes/uygulama.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/low_processor_mode=true
-run/low_processor_mode_sleep_usec=16000
+run/low_processor_mode_sleep_usec=33000
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.08, 0.07, 0.12, 1)
 
