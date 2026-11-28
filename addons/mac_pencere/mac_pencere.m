@@ -308,6 +308,7 @@ static _Atomic int g_ada_uyari_bitti = 0;
 @property (nonatomic, assign) BOOL hovered;
 @property (nonatomic, assign) BOOL peeking;
 @property (nonatomic, assign) BOOL retracting;
+@property (nonatomic, assign) BOOL standbyEnabled;
 @property (nonatomic, assign) BOOL alertActive;
 @property (nonatomic, copy) NSString *alertTitle;
 @property (nonatomic, copy) NSString *alertDetail;
@@ -337,6 +338,8 @@ static _Atomic int g_ada_uyari_bitti = 0;
 @property (nonatomic, retain) CALayer *actionPillLayer;
 @property (nonatomic, retain) CATextLayer *actionLabel;
 @property (nonatomic, retain) CATextLayer *compactIconLabel;
+@property (nonatomic, retain) CATextLayer *wingCountLabel;
+@property (nonatomic, assign) NSTimer *hoverWatchTimer;
 - (void)guncelleDurum:(NSString *)metin ac:(NSString *)ac bekl:(BOOL)bekl anim:(BOOL)anim;
 - (void)gosterUyari:(NSString *)baslik alt:(NSString *)alt tur:(NSString *)tur ac:(NSString *)ac sure:(NSTimeInterval)sure;
 - (void)gizleAnim;
@@ -357,6 +360,7 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self stopAnim];
 	if (self.peekTimer) { [self.peekTimer invalidate]; self.peekTimer = nil; }
 	if (self.alertTimer) { [self.alertTimer invalidate]; self.alertTimer = nil; }
+	if (self.hoverWatchTimer) { [self.hoverWatchTimer invalidate]; self.hoverWatchTimer = nil; }
 	if (self.trackArea) { [self removeTrackingArea:self.trackArea]; [self.trackArea release]; self.trackArea = nil; }
 	[_bridgeLayer release];
 	[_pillLayer release];
@@ -372,6 +376,7 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[_actionPillLayer release];
 	[_actionLabel release];
 	[_compactIconLabel release];
+	[_wingCountLabel release];
 	[_durumMetin release];
 	[_acMetin release];
 	[_alertTitle release];
@@ -392,16 +397,9 @@ static _Atomic int g_ada_uyari_bitti = 0;
 
 - (void)setupLayers {
 	CALayer *root = [CALayer layer];
-	root.masksToBounds = NO;
+	root.masksToBounds = YES;
 	[self setLayer:root];
 	[self setWantsLayer:YES];
-
-	CALayer *bridge = [CALayer layer];
-	bridge.backgroundColor = [[NSColor blackColor] CGColor];
-	bridge.anchorPoint = CGPointMake(0.5, 1.0);
-	bridge.opacity = 0.0;
-	[root addSublayer:bridge];
-	self.bridgeLayer = bridge;
 
 	CALayer *pill = [CALayer layer];
 	pill.anchorPoint = CGPointMake(0.5, 1.0);
@@ -409,12 +407,19 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	if (@available(macOS 10.13, *)) {
 		pill.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
 	}
-	pill.backgroundColor = [[NSColor colorWithCalibratedRed:0.03 green:0.035 blue:0.045 alpha:0.97] CGColor];
+	pill.backgroundColor = [[NSColor blackColor] CGColor];
 	pill.borderWidth = 1.0;
-	pill.borderColor = [[NSColor colorWithCalibratedWhite:1.0 alpha:0.18] CGColor];
+	pill.borderColor = [[NSColor colorWithCalibratedWhite:1.0 alpha:0.16] CGColor];
 	pill.opacity = 0.0;
 	[root addSublayer:pill];
 	self.pillLayer = pill;
+
+	CALayer *bridge = [CALayer layer];
+	bridge.backgroundColor = [[NSColor blackColor] CGColor];
+	bridge.anchorPoint = CGPointMake(0.5, 1.0);
+	bridge.opacity = 0.0;
+	[root addSublayer:bridge];
+	self.bridgeLayer = bridge;
 
 	CALayer *halo = [CALayer layer];
 	halo.bounds = CGRectMake(0, 0, 12.0, 12.0);
@@ -515,12 +520,24 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	ico.font = (CFTypeRef)btnFont;
 	ico.fontSize = btnFont.pointSize;
 	ico.string = @"⌂";
-	ico.foregroundColor = [[NSColor colorWithCalibratedRed:1.0 green:0.84 blue:0.35 alpha:0.85] CGColor];
+	ico.foregroundColor = [[NSColor colorWithCalibratedRed:1.0 green:0.84 blue:0.35 alpha:0.90] CGColor];
 	ico.alignmentMode = kCAAlignmentCenter;
 	ico.wrapped = NO;
-	ico.bounds = CGRectMake(0, 0, 14.0, 15.0);
+	ico.bounds = CGRectMake(0, 0, 16.0, 16.0);
 	[pill addSublayer:ico];
 	self.compactIconLabel = ico;
+
+	CATextLayer *wingCnt = [CATextLayer layer];
+	NSFont *wingFont = [NSFont monospacedDigitSystemFontOfSize:11.0 weight:NSFontWeightSemibold];
+	wingCnt.font = (CFTypeRef)wingFont;
+	wingCnt.fontSize = wingFont.pointSize;
+	wingCnt.foregroundColor = [[NSColor colorWithCalibratedWhite:1.0 alpha:0.92] CGColor];
+	wingCnt.alignmentMode = kCAAlignmentLeft;
+	wingCnt.wrapped = NO;
+	wingCnt.bounds = CGRectMake(0, 0, 20.0, 15.0);
+	wingCnt.opacity = 0.0;
+	[pill addSublayer:wingCnt];
+	self.wingCountLabel = wingCnt;
 
 	[self syncScales];
 }
@@ -536,6 +553,7 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	if (self.alertDetailLabel) self.alertDetailLabel.contentsScale = s;
 	if (self.actionLabel) self.actionLabel.contentsScale = s;
 	if (self.compactIconLabel) self.compactIconLabel.contentsScale = s;
+	if (self.wingCountLabel) self.wingCountLabel.contentsScale = s;
 }
 
 - (void)viewDidMoveToWindow {
@@ -548,13 +566,16 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self applyLayoutAnimated:NO];
 }
 
-- (CGFloat)collapsedW { return fmax(self.notchW + 24.0, 212.0); }
-- (CGFloat)expandedW  { return fmax(self.notchW + 96.0, 282.0); }
-- (CGFloat)alertW     { return fmax(self.notchW + 178.0, 368.0); }
+- (CGFloat)collapsedW { return self.hasNotch ? fmax(self.notchW, 178.0) : 210.0; }
+- (CGFloat)expandedW  { return self.hasNotch ? fmax(self.notchW + 96.0, 290.0) : 296.0; }
+- (CGFloat)alertW     { return self.hasNotch ? fmax(self.notchW + 178.0, 372.0) : 372.0; }
 
 - (NSColor *)colorForAlertKind:(NSString *)tur {
+	if ([tur isEqualToString:@"bilgi"]) {
+		return [NSColor colorWithCalibratedRed:0.15 green:0.78 blue:0.95 alpha:1.0];
+	}
 	if ([tur isEqualToString:@"bitti"]) {
-		return [NSColor colorWithCalibratedRed:0.30 green:0.76 blue:0.54 alpha:1.0];
+		return [NSColor colorWithCalibratedRed:0.24 green:0.82 blue:0.56 alpha:1.0];
 	}
 	if ([tur isEqualToString:@"isci_bitti"]) {
 		return [NSColor colorWithCalibratedRed:0.56 green:0.90 blue:0.69 alpha:1.0];
@@ -563,12 +584,13 @@ static _Atomic int g_ada_uyari_bitti = 0;
 		return [NSColor colorWithCalibratedRed:1.00 green:0.55 blue:0.26 alpha:1.0];
 	}
 	if ([tur isEqualToString:@"gun_sonu"] || [tur isEqualToString:@"rekor"]) {
-		return [NSColor colorWithCalibratedRed:0.65 green:0.55 blue:0.98 alpha:1.0];
+		return [NSColor colorWithCalibratedRed:0.68 green:0.54 blue:0.98 alpha:1.0];
 	}
-	return [NSColor colorWithCalibratedRed:0.96 green:0.72 blue:0.24 alpha:1.0];
+	return [NSColor colorWithCalibratedRed:0.96 green:0.74 blue:0.24 alpha:1.0];
 }
 
 - (NSString *)glyphForAlertKind:(NSString *)tur {
+	if ([tur isEqualToString:@"bilgi"]) return @"●";
 	if ([tur isEqualToString:@"bitti"] || [tur isEqualToString:@"isci_bitti"]) return @"✓";
 	if ([tur isEqualToString:@"gun_sonu"] || [tur isEqualToString:@"rekor"]) return @"★";
 	return @"!";
@@ -576,11 +598,11 @@ static _Atomic int g_ada_uyari_bitti = 0;
 
 - (CASpringAnimation *)makeSpringRetracting:(BOOL)retract {
 	CASpringAnimation *sp = [CASpringAnimation animation];
-	sp.mass = retract ? 0.70 : 0.80;
-	sp.stiffness = retract ? 620.0 : 520.0;
-	sp.damping = retract ? 36.0 : 30.0;
+	sp.mass = retract ? 0.62 : 0.72;
+	sp.stiffness = retract ? 540.0 : 420.0;
+	sp.damping = retract ? 32.0 : 21.0;
 	sp.initialVelocity = 0.0;
-	sp.duration = fmax(retract ? 0.18 : 0.24, sp.settlingDuration);
+	sp.duration = fmax(retract ? 0.22 : 0.34, sp.settlingDuration);
 	return sp;
 }
 
@@ -609,7 +631,7 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	NSRect b = self.bounds;
 	CGFloat midX = b.size.width * 0.5;
 	CGFloat seamY = b.size.height - (self.hasNotch ? self.notchH : 0.0);
-	CGFloat startW = fmax(self.notchW, 180.0);
+	CGFloat startW = fmax(self.notchW, 178.0);
 
 	[CATransaction begin];
 	[CATransaction setDisableActions:YES];
@@ -625,14 +647,15 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self.progressFillLayer removeAllAnimations];
 	[self.actionPillLayer removeAllAnimations];
 	[self.compactIconLabel removeAllAnimations];
+	[self.wingCountLabel removeAllAnimations];
 
 	self.pillLayer.position = CGPointMake(midX, seamY);
 	self.pillLayer.bounds = CGRectMake(0, 0, startW, 0.0);
 	self.pillLayer.cornerRadius = 0.0;
 	self.pillLayer.opacity = 0.0;
 
-	self.bridgeLayer.position = CGPointMake(midX, seamY + 7.0);
-	self.bridgeLayer.bounds = CGRectMake(0, 0, self.notchW, 8.0);
+	self.bridgeLayer.position = CGPointMake(midX, seamY + 5.0);
+	self.bridgeLayer.bounds = CGRectMake(0, 0, startW - 2.0, 7.0);
 	self.bridgeLayer.opacity = 0.0;
 	[CATransaction commit];
 	[CATransaction flush];
@@ -701,14 +724,33 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self startProgressAnimationDuration:rem fromFraction:frac];
 }
 
+- (void)updateDotPulse:(BOOL)active hovered:(BOOL)hov {
+	if (!self.dotHaloLayer) return;
+	if (!active) {
+		[self.dotHaloLayer removeAnimationForKey:@"haloPulse"];
+		return;
+	}
+	if (![self.dotHaloLayer animationForKey:@"haloPulse"]) {
+		CABasicAnimation *sc = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+		sc.fromValue = @(1.0);
+		sc.toValue = @(hov ? 1.75 : 1.45);
+		sc.duration = hov ? 0.65 : 1.15;
+		sc.autoreverses = YES;
+		sc.repeatCount = HUGE_VALF;
+		sc.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+		[self.dotHaloLayer addAnimation:sc forKey:@"haloPulse"];
+	}
+}
+
 - (void)applyLayoutAnimated:(BOOL)anim {
 	if (!self.pillLayer) return;
 	[self syncScales];
 
 	BOOL alertMode = (!self.retracting && self.alertActive);
 	BOOL expanded = (!self.retracting && !alertMode && (self.hovered || self.peeking));
-	CGFloat lipH = self.retracting ? 0.0 : (alertMode ? 48.0 : (expanded ? 34.0 : 22.0));
-	CGFloat lipW = self.retracting ? fmax(self.notchW, 180.0) : (alertMode ? [self alertW] : (expanded ? [self expandedW] : [self collapsedW]));
+
+	CGFloat lipH = self.retracting ? 0.0 : (alertMode ? 54.0 : (expanded ? 36.0 : 22.0));
+	CGFloat lipW = self.retracting ? fmax(self.notchW, 178.0) : (alertMode ? [self alertW] : (expanded ? [self expandedW] : [self collapsedW]));
 	self.targetLipH = lipH;
 	self.targetLipW = lipW;
 
@@ -716,7 +758,14 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	CGFloat midX = b.size.width * 0.5;
 	CGFloat seamY = b.size.height - (self.hasNotch ? self.notchH : 0.0);
 	CGFloat w = fmin(lipW, fmax(160.0, b.size.width - 4.0));
-	CGFloat rBot = self.retracting ? 0.0 : (alertMode ? 15.0 : fmin(13.0, lipH * 0.52));
+	CGFloat rBot = self.retracting ? 4.0 : (alertMode ? 20.0 : (expanded ? 14.0 : 12.0));
+
+	if (@available(macOS 10.13, *)) {
+		BOOL widerThanNotch = (self.hasNotch && w > self.notchW + 2.0);
+		self.pillLayer.maskedCorners = widerThanNotch
+			? (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner)
+			: (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner);
+	}
 
 	NSUInteger gen = ++self.animGen;
 	BOOL retractNow = self.retracting;
@@ -726,31 +775,33 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[CATransaction begin];
 	[CATransaction setDisableActions:YES];
 	if (retractNow) {
-		[CATransaction setCompletionBlock:^{
-			if (self.retracting && self.animGen == gen && self.window) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.26 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+			if (self.retracting && self.animGen == gen && !self.standbyEnabled && self.window) {
 				[self.window orderOut:nil];
 			}
-		}];
+		});
 	}
 
 	NSColor *alertCol = [self colorForAlertKind:(self.alertKind ?: @"bekliyor")];
 	NSColor *rim = alertMode
-		? [alertCol colorWithAlphaComponent:(self.hovered ? 0.92 : 0.65)]
+		? [alertCol colorWithAlphaComponent:(self.hovered ? 0.95 : 0.78)]
 		: (self.hovered
 			? [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.88]
 			: (self.bekliyor
 				? [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.55]
-				: [NSColor colorWithCalibratedWhite:1.0 alpha:0.18]));
+				: [NSColor colorWithCalibratedWhite:1.0 alpha:0.16]));
 	self.pillLayer.borderColor = [rim CGColor];
+	self.pillLayer.borderWidth = alertMode ? 1.25 : 1.0;
 
 	NSColor *dotCol = self.bekliyor
 		? [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:1.0]
 		: [NSColor colorWithCalibratedRed:0.27 green:0.78 blue:0.47 alpha:1.0];
-	self.dotHaloLayer.backgroundColor = [[dotCol colorWithAlphaComponent:0.28] CGColor];
+	self.dotHaloLayer.backgroundColor = [[dotCol colorWithAlphaComponent:0.32] CGColor];
 	self.dotLayer.backgroundColor = [dotCol CGColor];
 
-	self.bridgeLayer.position = CGPointMake(midX, seamY + 7.0);
-	self.bridgeLayer.bounds = CGRectMake(0, 0, self.notchW, 8.0);
+	CGFloat bridgeW = fmin(w, self.notchW) - 2.0;
+	self.bridgeLayer.position = CGPointMake(midX, seamY + 5.0);
+	self.bridgeLayer.bounds = CGRectMake(0, 0, fmax(bridgeW, 10.0), 6.5);
 	CGFloat bridgeOp = (self.hasNotch && !retractNow) ? 1.0 : 0.0;
 	[self animLayer:self.bridgeLayer keyPath:@"opacity" toValue:@(bridgeOp) template:sp animated:anim];
 
@@ -759,9 +810,15 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self animLayer:self.pillLayer keyPath:@"cornerRadius" toValue:@(rBot) template:sp animated:anim];
 	[self animLayer:self.pillLayer keyPath:@"opacity" toValue:@(retractNow ? 0.0 : 1.0) template:sp animated:anim];
 
+	CGFloat contentScale = retractNow ? 0.84 : 1.0;
+	[self animLayer:self.badgeLayer keyPath:@"transform.scale" toValue:@(contentScale) template:sp animated:anim];
+	[self animLayer:self.alertTitleLabel keyPath:@"transform.scale" toValue:@(contentScale) template:sp animated:anim];
+	[self animLayer:self.alertDetailLabel keyPath:@"transform.scale" toValue:@(contentScale) template:sp animated:anim];
+	[self animLayer:self.actionPillLayer keyPath:@"transform.scale" toValue:@(contentScale) template:sp animated:anim];
+
 	CGFloat contentH = fmax(lipH, 16.0);
 	CGFloat midY = contentH * 0.5;
-	CGFloat dotX = 15.0;
+	CGFloat dotX = 14.0;
 	CGFloat steadyOp = (!retractNow && !alertMode) ? 1.0 : 0.0;
 	CGFloat alertOp = (!retractNow && alertMode) ? 1.0 : 0.0;
 
@@ -769,19 +826,21 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self animLayer:self.dotHaloLayer keyPath:@"opacity" toValue:@(steadyOp) template:sp animated:anim];
 	[self animLayer:self.dotLayer keyPath:@"position" toValue:[NSValue valueWithPoint:NSMakePoint(dotX, midY)] template:sp animated:anim];
 	[self animLayer:self.dotLayer keyPath:@"opacity" toValue:@(steadyOp) template:sp animated:anim];
+	[self updateDotPulse:(!retractNow && !alertMode) hovered:self.hovered];
+	self.wingCountLabel.opacity = 0.0;
 
 	NSString *acText = self.acMetin ?: @"Plazayı aç";
 	NSString *btnText = [NSString stringWithFormat:@"⌂ %@", acText];
 	NSFont *btnFont = [NSFont systemFontOfSize:11.0 weight:NSFontWeightSemibold];
 	NSSize bsz = [btnText sizeWithAttributes:@{NSFontAttributeName: btnFont}];
 	CGFloat pw = ceil(bsz.width) + 14.0;
-	CGFloat ph = fmin(20.0, fmax(16.0, contentH - 8.0));
+	CGFloat ph = fmin(22.0, fmax(16.0, contentH - 10.0));
 
 	NSColor *pillBg = alertMode
 		? [alertCol colorWithAlphaComponent:(self.hovered ? 0.28 : 0.16)]
 		: (self.hovered
-			? [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.24]
-			: [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.13]);
+			? [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.26]
+			: [NSColor colorWithCalibratedRed:1.0 green:0.82 blue:0.29 alpha:0.14]);
 	NSColor *btnTextCol = alertMode ? alertCol : [NSColor colorWithCalibratedRed:1.0 green:0.84 blue:0.35 alpha:1.0];
 	self.actionPillLayer.backgroundColor = [pillBg CGColor];
 	self.actionPillLayer.cornerRadius = ph * 0.5;
@@ -798,15 +857,17 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self animLayer:self.actionPillLayer keyPath:@"opacity" toValue:@(showActionPill ? 1.0 : 0.0) template:sp animated:anim];
 
 	[self animLayer:self.compactIconLabel keyPath:@"position" toValue:[NSValue valueWithPoint:NSMakePoint(w - 13.0, midY)] template:sp animated:anim];
-	[self animLayer:self.compactIconLabel keyPath:@"opacity" toValue:@((!retractNow && !expanded && !alertMode) ? 0.85 : 0.0) template:sp animated:anim];
+	[self animLayer:self.compactIconLabel keyPath:@"opacity" toValue:@((!retractNow && !expanded && !alertMode) ? 0.90 : 0.0) template:sp animated:anim];
 
 	NSString *txt = (self.durumMetin && self.durumMetin.length > 0)
 		? [NSString stringWithFormat:@"Overtime · %@", self.durumMetin]
 		: @"Overtime";
-	NSFont *statusFont = [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium];
+	NSFont *statusFont = [NSFont systemFontOfSize:11.0 weight:NSFontWeightMedium];
+	self.statusLabel.font = (CFTypeRef)statusFont;
+	self.statusLabel.fontSize = statusFont.pointSize;
 	NSSize tsz = [txt sizeWithAttributes:@{NSFontAttributeName: statusFont}];
 	CGFloat rightReserve = expanded ? (18.0 + pw) : 24.0;
-	CGFloat textX = dotX + 10.0;
+	CGFloat textX = dotX + 9.0;
 	CGFloat maxTextW = fmax(20.0, w - rightReserve - textX - 4.0);
 	CGFloat statusH = ceil(tsz.height);
 	self.statusLabel.string = txt;
@@ -819,13 +880,13 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	self.badgeLayer.borderColor = [[alertCol colorWithAlphaComponent:0.75] CGColor];
 	self.badgeGlyph.foregroundColor = [alertCol CGColor];
 	self.badgeGlyph.string = [self glyphForAlertKind:(self.alertKind ?: @"bekliyor")];
-	CGFloat badgeX = 22.0;
+	CGFloat badgeX = 24.0;
 	CGFloat badgeY = midY + 2.0;
 	[self animLayer:self.badgeLayer keyPath:@"position" toValue:[NSValue valueWithPoint:NSMakePoint(badgeX, badgeY)] template:sp animated:anim];
 	[self animLayer:self.badgeLayer keyPath:@"opacity" toValue:@(alertOp) template:sp animated:anim];
 
-	CGFloat alertTextX = 40.0;
-	CGFloat alertRightReserve = 18.0 + pw;
+	CGFloat alertTextX = 42.0;
+	CGFloat alertRightReserve = 20.0 + pw;
 	CGFloat alertTextW = fmax(40.0, w - alertRightReserve - alertTextX - 4.0);
 
 	NSString *aTitleStr = (self.alertTitle && self.alertTitle.length > 0) ? self.alertTitle : @"Overtime";
@@ -866,8 +927,15 @@ static _Atomic int g_ada_uyari_bitti = 0;
 		[self.alertTimer invalidate];
 		self.alertTimer = nil;
 	}
+	if (self.hoverWatchTimer) {
+		[self.hoverWatchTimer invalidate];
+		self.hoverWatchTimer = nil;
+	}
 	if (self.progressFillLayer) {
 		[self.progressFillLayer removeAllAnimations];
+	}
+	if (self.dotHaloLayer) {
+		[self.dotHaloLayer removeAllAnimations];
 	}
 	if (self.pillLayer) {
 		[self.pillLayer removeAllAnimations];
@@ -892,7 +960,10 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	(void)t;
 	self.peekTimer = nil;
 	self.peeking = NO;
-	if (!self.retracting && !self.alertActive) {
+	if (!self.retracting && !self.alertActive && !self.hovered) {
+		if (self.standbyEnabled) {
+			self.retracting = YES;
+		}
 		[self applyLayoutAnimated:YES];
 	}
 }
@@ -904,12 +975,15 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	self.alertRemaining = 0.0;
 	atomic_store(&g_ada_uyari_bitti, 1);
 	if (!self.retracting) {
+		if (self.standbyEnabled && !self.hovered) {
+			self.retracting = YES;
+		}
 		[self applyLayoutAnimated:YES];
 	}
 }
 
 - (void)guncelleDurum:(NSString *)metin ac:(NSString *)ac bekl:(BOOL)bekl anim:(BOOL)anim {
-	BOOL wasHidden = (!self.window || ![self.window isVisible] || self.retracting || self.targetLipH < 1.0);
+	BOOL wasHidden = (!self.window || ![self.window isVisible]);
 	NSString *nextMetin = metin ?: @"";
 	NSString *nextAc = ac ?: @"Plazayı aç";
 	BOOL textChanged = ![nextMetin isEqualToString:(self.durumMetin ?: @"")] || ![nextAc isEqualToString:(self.acMetin ?: @"")] || (self.bekliyor != bekl);
@@ -917,27 +991,40 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	self.durumMetin = nextMetin;
 	self.acMetin = nextAc;
 	self.bekliyor = bekl;
-	self.retracting = NO;
+	self.standbyEnabled = YES;
+	[self startHoverWatch];
 
 	if (self.alertActive) {
 		return;
 	}
 
-	if (wasHidden) {
-		[self snapHiddenBehindNotch];
-		if (self.window) {
-			[self.window orderFrontRegardless];
+	if (self.hovered) {
+		self.retracting = NO;
+		if (textChanged || anim) {
+			[self applyLayoutAnimated:anim];
+		}
+		return;
+	}
+
+	if (anim) {
+		self.retracting = NO;
+		if (wasHidden || self.targetLipH < 1.0) {
+			[self snapHiddenBehindNotch];
+			if (self.window) {
+				[self.window orderFrontRegardless];
+			}
 		}
 		[self schedulePeekEnd];
 		[self applyLayoutAnimated:YES];
 		return;
 	}
 
-	if (anim) {
-		[self schedulePeekEnd];
-		[self applyLayoutAnimated:YES];
-	} else if (textChanged) {
-		[self applyLayoutAnimated:NO];
+	self.retracting = YES;
+	if (wasHidden) {
+		[self snapHiddenBehindNotch];
+		if (self.window) {
+			[self.window orderFrontRegardless];
+		}
 	}
 }
 
@@ -951,6 +1038,8 @@ static _Atomic int g_ada_uyari_bitti = 0;
 		[self.alertTimer invalidate];
 		self.alertTimer = nil;
 	}
+	self.standbyEnabled = YES;
+	[self startHoverWatch];
 	self.peeking = NO;
 	self.retracting = NO;
 	self.alertActive = YES;
@@ -973,6 +1062,14 @@ static _Atomic int g_ada_uyari_bitti = 0;
 		}
 	}
 	[self applyLayoutAnimated:YES];
+	if (self.badgeLayer) {
+		CAKeyframeAnimation *pop = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale"];
+		pop.values = @[@(0.55), @(1.18), @(0.95), @(1.0)];
+		pop.keyTimes = @[@(0.0), @(0.45), @(0.75), @(1.0)];
+		pop.duration = 0.44;
+		pop.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+		[self.badgeLayer addAnimation:pop forKey:@"badgePop"];
+	}
 	if (self.hovered) {
 		CGFloat trackW = [self currentAlertTrackWidth];
 		[CATransaction begin];
@@ -1001,10 +1098,13 @@ static _Atomic int g_ada_uyari_bitti = 0;
 		[self.alertTimer invalidate];
 		self.alertTimer = nil;
 	}
+	if (!self.standbyEnabled) {
+		[self stopHoverWatch];
+	}
 	self.peeking = NO;
 	self.alertActive = NO;
 	self.hovered = NO;
-	if (self.retracting) return;
+	if (self.retracting || !self.window || ![self.window isVisible]) return;
 	self.retracting = YES;
 	[self applyLayoutAnimated:YES];
 }
@@ -1021,19 +1121,77 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	[self addTrackingArea:self.trackArea];
 }
 
+- (void)startHoverWatch {
+	if (self.hoverWatchTimer) return;
+	self.hoverWatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.12
+	                                                        target:self
+	                                                      selector:@selector(checkHoverBounds:)
+	                                                      userInfo:nil
+	                                                       repeats:YES];
+	[[NSRunLoop mainRunLoop] addTimer:self.hoverWatchTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)stopHoverWatch {
+	if (self.hoverWatchTimer) {
+		[self.hoverWatchTimer invalidate];
+		self.hoverWatchTimer = nil;
+	}
+}
+
+- (void)checkHoverBounds:(NSTimer *)t {
+	(void)t;
+	if (!self.window || ![self.window isVisible] || (!self.standbyEnabled && !self.hovered && !self.alertActive)) {
+		[self stopHoverWatch];
+		return;
+	}
+	NSPoint screenPt = [NSEvent mouseLocation];
+	NSPoint winPt = [self.window convertPointFromScreen:screenPt];
+	NSPoint localPt = [self convertPoint:winPt fromView:nil];
+	BOOL inside = [self pointInPill:localPt];
+	if (inside && !self.hovered) {
+		if (!self.alertActive && !self.standbyEnabled) return;
+		self.hovered = YES;
+		self.retracting = NO;
+		[[NSCursor pointingHandCursor] set];
+		if (self.alertActive) [self pauseAlertCountdownIfHovered];
+		[self applyLayoutAnimated:YES];
+	} else if (!inside && self.hovered) {
+		self.hovered = NO;
+		[[NSCursor arrowCursor] set];
+		if (self.alertActive) {
+			[self resumeAlertCountdown];
+			if (!self.retracting) [self applyLayoutAnimated:YES];
+		} else if (self.standbyEnabled) {
+			self.retracting = YES;
+			[self applyLayoutAnimated:YES];
+		} else {
+			[self stopHoverWatch];
+			if (!self.retracting) [self applyLayoutAnimated:YES];
+		}
+	}
+}
+
 - (BOOL)pointInPill:(NSPoint)pt {
-	if (self.retracting || self.targetLipH < 2.0) return NO;
+	NSRect b = self.bounds;
+	CGFloat midX = b.size.width * 0.5;
+	if (self.retracting || self.targetLipH < 2.0) {
+		if (!self.standbyEnabled) return NO;
+		if (self.hasNotch) {
+			CGFloat nw = fmax(self.notchW, 160.0);
+			return (pt.x >= midX - nw * 0.5 && pt.x <= midX + nw * 0.5 &&
+			        pt.y >= b.size.height - self.notchH - 2.0 && pt.y <= b.size.height);
+		}
+		return (pt.x >= midX - 64.0 && pt.x <= midX + 64.0 &&
+		        pt.y >= b.size.height - 8.0 && pt.y <= b.size.height);
+	}
 	CALayer *src = self.pillLayer ? ([self.pillLayer presentationLayer] ?: self.pillLayer) : nil;
 	NSRect pf = src ? NSRectFromCGRect(src.frame) : NSZeroRect;
 	if (pf.size.height < 2.0) {
-		NSRect b = self.bounds;
 		CGFloat seamY = b.size.height - (self.hasNotch ? self.notchH : 0.0);
-		CGFloat midX = b.size.width * 0.5;
 		pf = NSMakeRect(midX - self.targetLipW * 0.5, seamY - self.targetLipH, self.targetLipW, self.targetLipH);
 	}
-	CGFloat topY = NSMaxY(pf) + (self.hasNotch ? self.notchH : 0.0);
-	return (pt.x >= NSMinX(pf) - 4.0 && pt.x <= NSMaxX(pf) + 4.0 &&
-	        pt.y >= NSMinY(pf) - 4.0 && pt.y <= topY);
+	return (pt.x >= NSMinX(pf) - 8.0 && pt.x <= NSMaxX(pf) + 8.0 &&
+	        pt.y >= NSMinY(pf) - 6.0 && pt.y <= b.size.height);
 }
 
 - (NSView *)hitTest:(NSPoint)point {
@@ -1043,13 +1201,15 @@ static _Atomic int g_ada_uyari_bitti = 0;
 
 - (void)mouseEntered:(NSEvent *)event {
 	NSPoint pt = [self convertPoint:[event locationInWindow] fromView:nil];
-	BOOL wasH = self.hovered;
-	self.hovered = [self pointInPill:pt];
-	if (self.hovered && !wasH) {
+	if (![self pointInPill:pt]) return;
+	if (!self.hovered) {
+		self.hovered = YES;
+		self.retracting = NO;
 		[[NSCursor pointingHandCursor] set];
+		[self startHoverWatch];
 		if (self.alertActive) [self pauseAlertCountdownIfHovered];
+		[self applyLayoutAnimated:YES];
 	}
-	if (!self.retracting) [self applyLayoutAnimated:YES];
 }
 
 - (void)mouseMoved:(NSEvent *)event {
@@ -1058,13 +1218,24 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	if (nowH != self.hovered) {
 		self.hovered = nowH;
 		if (nowH) {
+			self.retracting = NO;
 			[[NSCursor pointingHandCursor] set];
+			[self startHoverWatch];
 			if (self.alertActive) [self pauseAlertCountdownIfHovered];
+			[self applyLayoutAnimated:YES];
 		} else {
 			[[NSCursor arrowCursor] set];
-			if (self.alertActive) [self resumeAlertCountdown];
+			if (self.alertActive) {
+				[self resumeAlertCountdown];
+				if (!self.retracting) [self applyLayoutAnimated:YES];
+			} else if (self.standbyEnabled) {
+				self.retracting = YES;
+				[self applyLayoutAnimated:YES];
+			} else {
+				[self stopHoverWatch];
+				if (!self.retracting) [self applyLayoutAnimated:YES];
+			}
 		}
-		if (!self.retracting) [self applyLayoutAnimated:YES];
 	}
 }
 
@@ -1073,13 +1244,23 @@ static _Atomic int g_ada_uyari_bitti = 0;
 	if (self.hovered) {
 		self.hovered = NO;
 		[[NSCursor arrowCursor] set];
-		if (self.alertActive) [self resumeAlertCountdown];
-		if (!self.retracting) [self applyLayoutAnimated:YES];
+		if (self.alertActive) {
+			[self resumeAlertCountdown];
+			if (!self.retracting) [self applyLayoutAnimated:YES];
+		} else if (self.standbyEnabled) {
+			self.retracting = YES;
+			[self applyLayoutAnimated:YES];
+		} else {
+			[self stopHoverWatch];
+			if (!self.retracting) [self applyLayoutAnimated:YES];
+		}
 	}
 }
 
 - (void)mouseDown:(NSEvent *)event {
 	(void)event;
+	self.standbyEnabled = NO;
+	[self stopHoverWatch];
 	atomic_store(&g_ada_tiklandi, 1);
 	[self gizleAnim];
 }
@@ -1110,8 +1291,8 @@ static void ada_konumla(void) {
 			centerX = (NSMaxX(tl) + NSMinX(tr)) * 0.5;
 		}
 	}
-	CGFloat winW = fmax(notchW + 200.0, 392.0);
-	CGFloat winH = notchH + 62.0;
+	CGFloat winW = fmax(notchW + 220.0, 408.0);
+	CGFloat winH = notchH + 72.0;
 	NSRect wr = NSMakeRect(round(centerX - winW * 0.5), NSMaxY(f) - winH, winW, winH);
 	g_ada_view.hasNotch = hasNotch;
 	g_ada_view.notchH = notchH;
@@ -1182,8 +1363,13 @@ static void ada_uyari_goster_impl(NSString *baslik, NSString *alt, NSString *tur
 static void ada_gizle_impl(void) {
 	dispatch_block_t blk = ^{
 		@autoreleasepool {
-			if (g_ada_win && [g_ada_win isVisible] && g_ada_view) {
-				[g_ada_view gizleAnim];
+			if (g_ada_view) {
+				g_ada_view.standbyEnabled = NO;
+				if (g_ada_win && [g_ada_win isVisible]) {
+					[g_ada_view gizleAnim];
+				} else {
+					[g_ada_view stopHoverWatch];
+				}
 			}
 			atomic_store(&g_ada_uyari_bitti, 0);
 		}

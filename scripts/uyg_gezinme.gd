@@ -636,9 +636,11 @@ func _ada_ozet() -> Dictionary:
 					bekleyen += 1
 				elif wst == "working":
 					calisan += 1
-	var metin := Dil.t("Küçültüldü") if _kucultuldu else Dil.t("Bildirim modu")
+	var metin := Dil.t("Ofis sakin")
 	var bekl := bekleyen > 0
-	if bekleyen > 0:
+	if bekleyen > 0 and calisan > 0:
+		metin = Dil.t("%d bekliyor · %d çalışıyor") % [bekleyen, calisan]
+	elif bekleyen > 0:
 		metin = Dil.t("%d bekliyor") % bekleyen
 	elif calisan > 0:
 		metin = Dil.t("%d çalışıyor") % calisan
@@ -770,18 +772,27 @@ func _ada_esitle(animasyon := false) -> void:
 	var mp := _mac_pencere_nesnesi()
 	if mp == null:
 		return
-	if _ada_gosterilebilir():
-		if animasyon:
-			_ada_hizli_ac(1.75)
-		var oz := _ada_ozet()
-		mp.call("ada_goster", String(oz["metin"]), String(oz["ac_metin"]), bool(oz["bekliyor"]), animasyon)
-		if _ada_tm != null and _ada_tm.is_stopped():
-			_ada_tm.start()
-	else:
+	if not _ada_gosterilebilir():
 		_ada_uyari_temizle()
 		mp.call("ada_gizle")
 		if _ada_tm != null and not _ada_tm.is_stopped():
 			_ada_tm.stop()
+		return
+	var oz := _ada_ozet()
+	# Dinamik ada bekleme hâlinde notch içinde görünmez bekler; fare notch'a gelince özetle çıkar, güncellemede ayrıca bildirim açılır.
+	mp.call("ada_goster", String(oz["metin"]), String(oz["ac_metin"]), bool(oz["bekliyor"]), false)
+	if _ada_tm != null and _ada_tm.is_stopped():
+		_ada_tm.start()
+	if _ada_uyari_aktif:
+		return
+	if animasyon:
+		var tur := "bekliyor" if bool(oz["bekliyor"]) else "bilgi"
+		var sure := 2.2
+		_ada_uyari_aktif = true
+		_ada_uyari_mid = ""
+		_ada_uyari_anahtar = ""
+		_ada_hizli_ac(sure + 0.6)
+		mp.call("ada_uyari_goster", "Overtime · " + String(oz["metin"]), Dil.t("Yeni güncellemeler burada görünecek"), tur, String(oz["ac_metin"]), sure)
 
 func kat_ac(key: String) -> void:
 	if _floor_bul(key).is_empty():
