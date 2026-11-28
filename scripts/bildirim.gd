@@ -185,6 +185,8 @@ func _konumla(w: Window, dw: Window, x: int, hy: int, of: Vector2i) -> void:
 ## Görünen kartı hemen kapat, sırayı temizle (mod değişiminde).
 func temizle() -> void:
 	kuyruk.clear()
+	if not PlatformYol.mac():
+		return
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
 		if app != null:

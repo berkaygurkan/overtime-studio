@@ -244,7 +244,12 @@ static void pencere_temizle_impl(GDExtensionBool tum_masaustuler) {
 	}
 }
 
+// YALNIZ kullanici plazayi acikca sectiginde (_one_getir) cagrilir; veri turu/olaylardan asla cagrilmaz.
 static void one_getir_impl(void) {
+	const char *ot = getenv("OFIS_TEST");
+	if (ot != NULL && strcmp(ot, "1") == 0) {
+		return;
+	}
 	dispatch_block_t blk = ^{
 		if (NSApp == nil) {
 			return;

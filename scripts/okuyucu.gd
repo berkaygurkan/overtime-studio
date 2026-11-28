@@ -22,7 +22,7 @@ const ISCI_ARKA_ESKI := 4 * 3600.0     # v9c: işçinin bildirimi gelmemiş arka
 const ALT_PENCERE := 30 * 86400.0      # v9b: alt proje (Uğrak) klasörlerinde bu kadar eski oturumlar okunur (katlama için)
 const ILK_BAYT := 128 * 1024           # v9b: ilk insan isteği için baştan okunan en çok bayt
 const GIZLI_AD := "Diğer"              # v9b: gizli klasör oturumlarının Puantaj şirket adı   # dil: yok
-const ESLEME_SURUM := 4               # v9b: şirket eşleme mantığı değişince artar (Puantaj imzasına girer)
+const ESLEME_SURUM := 5               # v9b: şirket eşleme mantığı değişince artar (Puantaj imzasına girer)
 # v10.4 D2: okuyucu sağlığı (tara()["saglik"]). Eşikler: uyari = kanarya düştü VEYA (satir >= SAGLIK_MIN ve oran aşıldı)
 const SAGLIK_KANARYA_MIN := 50          # bu kadar satır incelenmeden kanarya düşmez
 const SAGLIK_MIN := 200                 # oran eşikleri bu kadar satırdan sonra geçerli

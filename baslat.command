@@ -21,11 +21,6 @@ if [[ -z "$GODOT" ]]; then
     if [[ -x "$app_dir/Contents/MacOS/Godot" ]]; then GODOT="$app_dir/Contents/MacOS/Godot"; break; fi
   done
 fi
-if [[ -z "$GODOT" ]]; then
-  for candidate in /private/var/folders/*/*/T/opencode/godot-*/Godot.app/Contents/MacOS/Godot(N); do
-    if [[ -x "$candidate" ]]; then GODOT="$candidate"; break; fi
-  done
-fi
 if [[ -z "$GODOT" || ! -x "$GODOT" ]]; then
   echo "Godot 4.7.2 (standard, .NET değil) bulunamadı."
   echo "İndir: https://godotengine.org/download/archive/"

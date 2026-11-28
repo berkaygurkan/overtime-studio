@@ -70,6 +70,7 @@ func _init() -> void:
 	Dil.ayarla("tr")
 
 	# 3. Kuyruk akışı (headless sahne)
+	PlatformYol.sahte_os = "macOS"
 	var sahne := load("res://scenes/uygulama.tscn") as PackedScene
 	var app := sahne.instantiate()
 	app.test = true
@@ -81,6 +82,13 @@ func _init() -> void:
 	app._ada_olay({"tur": "bitti", "kat": "A", "ad": "Vera", "mid": "m1", "recap": "Hazır."})
 	dogru("plazada uyarı kuyruğa girmez", not app._ada_uyari_aktif and app._ada_kuyruk.is_empty())
 
+	# Windows'ta dinamik ada bildirim modunda da devre dışıdır
+	PlatformYol.sahte_os = "Windows"
+	app.mod_uygula("bildirim", false, true)
+	app._ada_olay({"tur": "bitti", "kat": "A", "ad": "Vera", "mid": "m1", "recap": "Windows."})
+	dogru("Windows'ta _ada_olay erken döner", not app._ada_uyari_aktif and app._ada_kuyruk.is_empty())
+
+	PlatformYol.sahte_os = "macOS"
 	# Bildirim modunda ilk olay hemen aktif olur, sonraki kuyruğa girer
 	app.mod_uygula("bildirim", false, true)
 	app._ada_olay({"tur": "bitti", "kat": "A", "ad": "Vera", "mid": "m1", "recap": "Birinci."})
@@ -108,6 +116,7 @@ func _init() -> void:
 	app.mod_uygula("plaza")
 	dogru("plazaya dönünce kuyruk ve aktif durum temiz", not app._ada_uyari_aktif and app._ada_kuyruk.is_empty() and app._ada_uyari_mid == "")
 
+	PlatformYol.sahte_os = ""
 	app.queue_free()
 	if hata == 0:
 		print("SONUC: TAMAM")
