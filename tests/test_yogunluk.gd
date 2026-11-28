@@ -98,7 +98,7 @@ func _init() -> void:
 	var d4 := [{"s": "working", "w": _isc(["a", "b", "c"])}]   # eşzamanlı 4
 	var ol := r.besle(_v(1130.0, [{"ad": "A", "m": d4}]), 130.0)
 	esit("rekor: 4 > 3 ve >=120 sn -> olay", ol.size(), 1)
-	esit("rekor: olay türü/sayı/metin", [ol[0]["tur"], ol[0]["sayi"], ol[0]["metin"]] if ol.size() > 0 else [], ["rekor", 4, "Yeni rekor: 4 iş aynı anda!"])
+	esit("rekor: olay türü/sayı/metin", [ol[0]["tur"], ol[0]["sayi"], ol[0]["metin"]] if ol.size() > 0 else [], ["rekor", 4, Dil.t("Yeni rekor: %d iş aynı anda!") % 4])
 	esit("rekor: aynı sayı tekrar olay yok", r.besle(_v(1140.0, [{"ad": "A", "m": d4}]), 140.0).size(), 0)
 	var d5 := [{"s": "working", "w": _isc(["a", "b", "c", "d"])}]
 	esit("rekor: 5 > 4 olay", r.besle(_v(1150.0, [{"ad": "A", "m": d5}]), 150.0).size(), 1)

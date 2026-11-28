@@ -211,10 +211,10 @@ func _init() -> void:
 	esit("kariyer Max sn/ort/araç", [km["sn_toplam"], km["ort_gorev_sn"], km["arac_cagrisi"]], [1080, 540, 3])
 	esit("kariyer Max şirket", km["sirketler"], [{"sirket": "Alfa", "sn": 600}, {"sirket": "delta", "sn": 480}])
 	esit("kariyer Max son görev", km["son_gorevler"], [{"baslik": "Build thing", "sn": 600, "sirket": "Alfa"}, {"baslik": "Rewoke job", "sn": 480, "sirket": "delta"}])
-	esit("kariyer Max araç/unvan", [km["sevdigi_arac"], km["unvan"]], ["Edit", "Kod cerrahı"])
+	esit("kariyer Max araç/unvan", [km["sevdigi_arac"], km["unvan"]], ["Edit", Dil.t("Kod cerrahı")])
 	var kp := p.kariyer("Pip")
 	esit("kariyer Pip (bitmemiş işçi görev sayılmaz)", [kp["gorev"]["toplam"], kp["sn_toplam"], kp["arac_cagrisi"], kp["son_gorevler"].size()], [0, 600, 4, 0])
-	esit("kariyer Pip unvan", kp["unvan"], "Okuma kurdu")
+	esit("kariyer Pip unvan", kp["unvan"], Dil.t("Okuma kurdu"))
 	var kmu := p.kariyer(ma)
 	esit("kariyer müdür", [kmu["tur"], kmu["gorev"]["toplam"], kmu["arac_cagrisi"]], ["mudur", 5, 5])
 	esit("kariyer müdür son görevler", [kmu["son_gorevler"][0]["baslik"], kmu["son_gorevler"][1]["baslik"]], ["Big job", "Build thing"])
@@ -225,13 +225,14 @@ func _init() -> void:
 	esit("csv_kaydet", p.csv_kaydet(csv_yol), true)
 	var satirlar := FileAccess.get_file_as_string(csv_yol).strip_edges().split("\n")
 	esit("csv satır sayısı", satirlar.size(), 4)
-	esit("csv D0 satırı", satirlar[1], "23.11.2026;6;110;104;105;0;1;0;3;13:00–14:00;2")
-	esit("csv D1 satırı", satirlar[2], "24.11.2026;9;36;27;22;11;1;3;2;21:00–22:00;2")
-	esit("csv D2 satırı", satirlar[3], "25.11.2026;7;46;39;35;46;1;2;2;00:00–01:00;3")
+	esit("csv D0 satırı", satirlar[1], "23.11.2026;6;110;104;105;0;1;0;3;13:00–14:00;2;0;0")
+	esit("csv D1 satırı", satirlar[2], "24.11.2026;9;36;27;22;11;1;3;2;21:00–22:00;2;0;0")
+	esit("csv D2 satırı", satirlar[3], "25.11.2026;7;46;39;35;46;1;2;2;00:00–01:00;3;0;0")
 	var bas := FileAccess.get_file_as_bytes(csv_yol).slice(0, 3)
 	esit("csv UTF-8 BOM (Excel Türkçe karakter)", bas == PackedByteArray([0xEF, 0xBB, 0xBF]), true)
-	esit("csv başlık Türkçe + noktalı virgül", satirlar[0].contains("Tarih;Sen (dk);Ekip (dk)"), true)
+	esit("csv başlık Türkçe + noktalı virgül", satirlar[0] == Puantaj.csv_baslik() and satirlar[0].split(";").size() == 13 and (Dil.en_mi() or satirlar[0].contains("Tarih;Sen (dk);Ekip (dk)")), true)
 	# v10: İngilizce CSV başlığı; sütun değerleri ve biçim dilden bağımsız
+	var dil0 := Dil.kod
 	Dil.kod = "en"
 	Dil.yenile()
 	var csv_yol_en := "user://puantaj_test/cikti/puantaj_en.csv"
@@ -240,7 +241,7 @@ func _init() -> void:
 	esit("csv başlık İngilizce", satirlar_en[0].contains("Date;You (min);Team (min);Overtime (min)"), true)
 	esit("csv başlık İngilizce: sütun sayısı aynı", satirlar_en[0].split(";").size(), satirlar[0].split(";").size())
 	esit("csv en: D1 satırı değişmedi", satirlar_en[2], satirlar[2])
-	Dil.kod = "tr"
+	Dil.kod = dil0
 	Dil.yenile()
 
 	# ---- artımlı okuma
@@ -296,7 +297,7 @@ func _init() -> void:
 	p.simdi_sn = float(Time.get_unix_time_from_datetime_string(D2 + "T23:30:00"))
 	var gs := Olaylar.gun_sonu_kontrol(p, {"floors": []})
 	esit("gün sonu: 23:30'da bir olay", gs.size(), 1)
-	esit("gün sonu: metin", gs[0]["metin"] if gs.size() > 0 else "", "Günün özeti: sen ≈0,1 sa, ekip ≈0,8 sa · 3 görev · en çalışkan: Ada")
+	esit("gün sonu: metin", gs[0]["metin"] if gs.size() > 0 else "", Dil.t("Günün özeti: ") + Dil.t("sen ≈%s sa, ekip ≈%s sa · %d görev") % ["0.1" if Dil.en_mi() else "0,1", "0.8" if Dil.en_mi() else "0,8", 3] + " · " + Dil.t("en çalışkan: %s") % "Ada")
 	esit("gün sonu: ikinci çağrıda yok (bildirildi)", Olaylar.gun_sonu_kontrol(p, {"floors": []}).size(), 0)
 	esit("gün sonu: işaretlendi", p.bildirildi_mi(D2), true)
 	p.gun_sonu_acik = false
@@ -347,7 +348,7 @@ func _init() -> void:
 		["andor_a", "C:\\\\Users\\\\pc\\\\atlas", "selam dostum turizm sitesi"],
 		["baska_b", "C:\\\\Users\\\\pc\\\\atlas", "baska-site örnek sayfaları ekle"],
 		["bilardo_c", "C:\\\\Users\\\\pc\\\\OneDrive\\\\Desktop\\\\game", "yahoo da bilardo gibi oyunlar vardı"],
-		["front_d", "C:\\\\Users\\\\pc\\\\magic\\\\magic-sell\\\\frontend", "usage sayfası"],
+		["front_d", "C:\\\\Users\\\\pc\\\\shop\\\\market-suite\\\\frontend", "usage sayfası"],
 		["scratch_e", "C:\\\\Users\\\\pc\\\\scratch-2026-11-18-e1b523", "rapor analizi"],
 	]
 	for o in oturumlar:
@@ -366,8 +367,8 @@ func _init() -> void:
 	var adlar_v: Array = sc.values()
 	adlar_v.sort()
 	if "res://ayarlar_kisisel.json" in AyarKaynak.dosyalar():
-		esit("puantaj v9b: şirketler (atlas klasörü -> Serbest Masa, baska-site içeriği -> Başka, ilk istek bilardo -> Chalk & Felt, frontend -> MagicSell)",
-			adlar_v, ["Başka", "Chalk & Felt", "Diğer", "MagicSell", "Serbest Masa"])
+		esit("puantaj v9b: şirketler (atlas klasörü -> Serbest Masa, baska-site içeriği -> Başka, ilk istek bilardo -> Chalk & Felt, frontend -> MarketSuite)",
+			adlar_v, ["Başka", "Chalk & Felt", "Diğer", "MarketSuite", "Serbest Masa"])
 	else:
 		print("  ATLANDI: puantaj v9b: şirketler (kişisel eşleme yok)")
 	# Okuyucu (katlar) ile Puantaj aynı şirketi vermeli; gizli klasör Puantaj'da "Diğer", katlarda yok
@@ -393,5 +394,98 @@ func _init() -> void:
 	esit("koşu sonunda ayar dosyası hâlâ aynı", FileAccess.get_file_as_bytes(AYAR) == ayar_once, true)
 	esit("koşu sonunda havuz ataması yok", Isimler.havuz_atama.size(), 0)
 	_sil("user://puantaj_test")
+	_token_testleri()
 	print("SONUC: ", "TAMAM" if hata == 0 else "%d HATA" % hata)
 	quit(1 if hata else 0)
+
+
+# ---------------------------------------------------------------- v10.3 token defteri
+func _tsat(sid: String, ts: String, rid: String, model: String, v: Array) -> String:
+	return ("{\"parentUuid\":\"x\",\"isSidechain\":false,\"message\":{\"model\":\"%s\",\"id\":\"msg_%s\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"t\"}]," +
+		"\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":%d,\"cache_creation_input_tokens\":%d,\"cache_read_input_tokens\":%d,\"output_tokens\":%d,\"iterations\":[{\"input_tokens\":999}]}}," +
+		"\"requestId\":\"%s\",\"type\":\"assistant\",\"uuid\":\"u\",\"timestamp\":\"%s\",\"cwd\":\"C:\\Test\\alfa\",\"sessionId\":\"%s\"}\n") % [model, rid, v[0], v[1], v[2], v[3], rid, ts, sid]
+
+
+func _yaz_dosya(yol: String, metin: String) -> void:
+	DirAccess.make_dir_recursive_absolute(yol.get_base_dir())
+	var f := FileAccess.open(yol, FileAccess.WRITE)
+	f.store_string(metin)
+	f.close()
+
+
+func _token_testleri() -> void:
+	print("== v10.3 token defteri")
+	const K := "user://puantaj_test/tok_kok"
+	const V := "user://puantaj_test/tok_veri"
+	_sil("user://puantaj_test")
+	var ana := K + "/proj/S1.jsonl"
+	_yaz_dosya(ana,
+		_tsat("S1", D1 + "T10:00:00.000Z", "r1", "claude-opus-5-5", [10, 100, 1000, 5]) +
+		_tsat("S1", D1 + "T10:00:01.000Z", "r1", "claude-opus-5-5", [10, 100, 1000, 5]) +    # bölünmüş istek: bir kez
+		_tsat("S1", D1 + "T10:05:00.000Z", "r2", "<synthetic>", [7, 7, 7, 7]) +             # sentetik: atla
+		_tsat("S1", D1 + "T10:06:00.000Z", "r3", "claude-opus-5-5", [0, 0, 0, 0]) +          # dört alan 0: atla
+		_tsat("S0", D1 + "T11:00:00.000Z", "rk", "claude-opus-5-5", [1000, 0, 0, 0]) +       # fork kopyası (başka oturumun satırı): atla
+		_tsat("S1", D1 + "T23:59:00.000Z", "r4", "claude-opus-5-5", [1, 0, 0, 9]) +
+		_tsat("S1", D2 + "T00:01:00.000Z", "r5", "claude-sonnet-5-5", [2, 20, 200, 3]))     # gün sınırı: D2
+	var sd := K + "/proj/S1/subagents"
+	_yaz_dosya(sd + "/agent-w1.jsonl",
+		_tsat("S1", D1 + "T12:00:00.000Z", "w1", "claude-sonnet-5-5", [3, 30, 300, 7]) +
+		_tsat("S1", D1 + "T12:00:01.000Z", "w1", "claude-sonnet-5-5", [3, 30, 300, 7]))
+	_yaz_dosya(sd + "/agent-w1.meta.json", "{\"agentType\":\"uygulayici\",\"finished\":true}")
+	var p := _yeni(K, V)
+	p.tara_senkron()
+	var g1: Dictionary = p.token_gun(D1)
+	esit("token D1 toplam {token,cr,istek}", [g1["toplam"]["token"], g1["toplam"]["cr"], g1["toplam"]["istek"]], [165, 1300, 3])
+	esit("token D1 in/cc/out", [g1["toplam"]["in"], g1["toplam"]["cc"], g1["toplam"]["out"]], [14, 130, 21])
+	esit("token D1 yönetici/işçi", [g1["yonetici"]["token"], g1["isci"]["token"], g1["yonetici"]["cr"], g1["isci"]["cr"]], [125, 40, 1000, 300])
+	esit("token D1 model", [g1["model"]["opus"]["token"], g1["model"]["sonnet"]["token"], g1["model"].has("diger")], [125, 40, false])
+	esit("token D1 oturum S1", g1["oturum"].get("S1", {}), {"token": 165, "cr": 1300, "isci_token": 40, "yonetici_token": 125, "model": "opus", "sirket": g1["oturum"]["S1"]["sirket"], "teslim": 1})
+	esit("token D1 şirket tek satır = toplam", g1["sirket"].values().map(func(x): return x["token"]), [165])
+	esit("token_oturum kısayolu", p.token_oturum("S1", D1)["isci_token"], 40)
+	esit("token_oturum yok -> sıfır", p.token_oturum("YOK", D1)["token"], 0)
+	var g2: Dictionary = p.token_gun(D2)
+	esit("token D2 (gün sınırı 00:01)", [g2["toplam"]["token"], g2["toplam"]["cr"], g2["toplam"]["istek"], g2["oturum"]["S1"]["model"]], [25, 200, 1, "sonnet"])
+	esit("token_bugun = D2 (sahte şimdi)", p.token_bugun()["toplam"]["token"], 25)
+	esit("token_aralik D1..D2", p.token_aralik(D1, D2)["toplam"]["token"], 190)
+	esit("token_hafta (Pzt 23.11–25.11)", p.token_hafta()["toplam"]["token"], 190)
+	# artımlı: son isteğin bölünmüş devamı + yeni istek
+	_ekle(ana, _tsat("S1", D2 + "T00:01:02.000Z", "r5", "claude-sonnet-5-5", [2, 20, 200, 3]) + _tsat("S1", D2 + "T01:00:00.000Z", "r6", "claude-haiku-4-5", [4, 0, 0, 6]))
+	p.tara_senkron()
+	esit("artımlı: yalnız yeni bayt okundu", p.okunan_dosya, 1)
+	esit("artımlı: bölünmüş devam çift sayılmaz, yeni istek eklenir", [p.token_gun(D2)["toplam"]["token"], p.token_gun(D2)["toplam"]["istek"], p.token_gun(D2)["model"].has("haiku")], [35, 2, true])
+	esit("artımlı: D1 değişmedi", p.token_gun(D1)["toplam"]["token"], 165)
+	# CSV: sona token + önbellek sütunu
+	var csv := "user://puantaj_test/tok.csv"
+	p.csv_kaydet(csv)
+	var sat := FileAccess.get_file_as_string(csv).strip_edges().split("\n")
+	var bas_son := PackedStringArray(Dil.t(Puantaj.CSV_BASLIK).split(";")).slice(-2)
+	esit("csv başlık sonu Token;Önbellek token", sat[0].ends_with(";" + ";".join(bas_son)), true)
+	esit("csv D1 satırı token sütunları", sat[1].ends_with(";165;1300"), true)
+	esit("csv sütun sayısı başlık = satır", sat[1].split(";").size(), sat[0].split(";").size())
+	p.kapat()
+	# önbellekten yükleme + kaynak silinse de gün dosyası kalır
+	_sil(K)
+	var p2 := _yeni(K, V)
+	p2.tara_senkron()
+	esit("kaynak silindi: gün dosyasından token", [p2.token_gun(D1)["toplam"]["token"], p2.token_gun(D2)["toplam"]["token"]], [165, 35])
+	# eski önbellek biçimi (tok alanı yok) yeniden okunur
+	esit("SURUM 2", Puantaj.SURUM, 2)
+	# Zincir.token_serit / brifing (saf)
+	var kat := {"managers": [
+		{"id": "a", "local_id": "la", "rutbe": "direktor", "state": "idle", "ad": "Direktör"},
+		{"id": "b", "local_id": "lb", "rutbe": "serit", "serit": "Oynanış", "ata": ["la"], "state": "waiting", "ad": "O · Oynanış",
+			"workers": [{"state": "done", "last_active": 100.0, "tur_say": 3}, {"state": "done", "last_active": 5.0, "tur_say": 2}]},
+		{"id": "c", "local_id": "lc", "rutbe": "", "serit": "", "ata": ["la", "lb"], "state": "idle", "workers": [{"state": "working", "last_active": 150.0, "tur_say": 2}]},
+		{"id": "d", "local_id": "ld", "rutbe": "", "serit": "", "ata": [], "state": "waiting", "title": "Tek başına"}]}
+	var to := {"a": {"token": 100, "teslim": 0}, "b": {"token": 200, "teslim": 2}, "c": {"token": 100, "teslim": 1}, "d": {"token": 0}}
+	var ts: Dictionary = Zincir.token_serit(kat, to)
+	esit("token_serit anahtarlar", ts.keys(), ["direktor", "Oynanış", "diger"])
+	esit("token_serit şerit = kendisi + alt halka", [ts["Oynanış"]["token"], ts["direktor"]["token"], ts["diger"]["token"]], [300, 100, 0])
+	esit("token_serit pay", [snappedf(ts["Oynanış"]["pay"], 0.001), snappedf(ts["direktor"]["pay"], 0.001)], [0.75, 0.25])
+	var br: Dictionary = Zincir.brifing(kat, to, 50.0, 200.0)
+	esit("brifing şerit", br["Oynanış"], {"teslim": 3, "tur": 3, "token": 300, "bekleyen": ["O · Oynanış"]})
+	esit("brifing diğer bekleyen başlıkla", br["diger"]["bekleyen"], ["Tek başına"])
+	var ot: Dictionary = Puantaj.ornek_token_gun(6, "tr")["oturum"]
+	esit("ornek_token_gun tr: m1 Fluff Frenzy, m5 yok", [ot.get("m1", {}).get("sirket", ""), ot.has("m5"), int(ot["m1"]["y"]["opus"][1]) > 0], ["Fluff Frenzy", false, true])
+	esit("ornek_token_gun en: m5 Moonlight Games", Puantaj.ornek_token_gun(0, "en")["oturum"].get("m5", {}).get("sirket", ""), "Moonlight Games")
+	_sil("user://puantaj_test")

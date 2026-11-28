@@ -40,7 +40,7 @@ export OFIS_KISISEL=0 OFIS_TEST=1 OFIS_SAGLAYICILAR=claude
 "$GODOT" --headless --path "$DIR" --script res://tools/test_olaylar.gd
 OFIS_ORNEK=1 "$GODOT" --headless --path "$DIR" --script res://tools/test_oyun_profili.gd
 
-for test in tests/test_codex_adaptor.gd tests/test_opencode_adaptor.gd tests/test_antigravity_adaptor.gd tests/test_oturum_adaptor.gd tests/test_coklu_okuyucu.gd tests/test_puantaj_coklu.gd tests/test_oturum_hedef.gd tests/test_ada_olay.gd; do
+for test in tests/test_ilk_acilis.gd tests/test_saglik.gd tests/test_saglik_fikstur.gd tests/test_suruyor.gd tests/test_tanilama.gd tests/test_codex_adaptor.gd tests/test_opencode_adaptor.gd tests/test_antigravity_adaptor.gd tests/test_oturum_adaptor.gd tests/test_coklu_okuyucu.gd tests/test_puantaj_coklu.gd tests/test_oturum_hedef.gd tests/test_ada_olay.gd; do
   if [[ -f "$DIR/$test" ]]; then
     "$GODOT" --headless --path "$DIR" --script "res://$test"
   fi

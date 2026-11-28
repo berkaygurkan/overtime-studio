@@ -23,6 +23,15 @@ const ALT_PENCERE := 30 * 86400.0      # v9b: alt proje (Uğrak) klasörlerinde 
 const ILK_BAYT := 128 * 1024           # v9b: ilk insan isteği için baştan okunan en çok bayt
 const GIZLI_AD := "Diğer"              # v9b: gizli klasör oturumlarının Puantaj şirket adı   # dil: yok
 const ESLEME_SURUM := 4               # v9b: şirket eşleme mantığı değişince artar (Puantaj imzasına girer)
+# v10.4 D2: okuyucu sağlığı (tara()["saglik"]). Eşikler: uyari = kanarya düştü VEYA (satir >= SAGLIK_MIN ve oran aşıldı)
+const SAGLIK_KANARYA_MIN := 50          # bu kadar satır incelenmeden kanarya düşmez
+const SAGLIK_MIN := 200                 # oran eşikleri bu kadar satırdan sonra geçerli
+const SAGLIK_BOZUK_ORAN := 0.02
+const SAGLIK_BILINMEYEN_ORAN := 0.25    # yeni meta türleri sık gelir: bilinmeyen tek başına düşük ağırlık
+const BILINEN_TUR := ["assistant", "user", "api-request", "api-request-blob", "api-request-shape", "custom-title", "last-prompt",   # dil: yok
+	"atis-latch", "agent-name", "attachment", "queue-operation", "mode", "bridge-session", "pr-link", "system", "tools-used",
+	"file-history-snapshot", "file-history-delta", "relocated", "frame-link", "isolation-latch", "cost-state",
+	"artifact-autoreact-ledger", "artifact-comment-monitor"]
 
 var kok: String
 var ad_haritasi: Dictionary = {}       # klasör son adı -> görünen kat adı
@@ -41,6 +50,8 @@ var _bas_onbellek: Dictionary = {}      # yol -> ilk insan isteği (baş değiş
 var _onbellek: Dictionary = {}         # yol -> {mtime, size, veri}
 var baglam_ayar := {"pencere": 1000000, "uyari": 300000, "devir": 400000}   # v10a: bağlam halkası (ayarlar.json "baglam")
 var kat_ad_elle: Dictionary = {}        # v9.6: kullanıcının arayüzden verdiği kat adları {eski ad: yeni ad} (otomatik adı ezer, geri çevrilmez)
+var serit_etiketleri: Dictionary = {}   # v10.2: elle şerit etiketi {local_id: "Etiket"} (kullanıcı katmanı; serit_kaydet)
+var _saglik_top: Dictionary = {}       # v10.4 D2: bu tara() turunda toplanan sağlık sayaçları
 var _ayar_surum := 0                    # v9.6: AyarKaynak.surum değişince tara() ayarları yeniden yükler
 var son_hata := ""                      # Çok sağlayıcılı okuyucu için son tarama hatası (iç kullanım)
 
@@ -56,6 +67,7 @@ func yeniden_yukle() -> void:
 	ad_sabit = []
 	gizli_klasorler = []
 	kat_ad_elle = {}
+	serit_etiketleri = {}
 	_kilit = {}
 	_ayarlari_yukle()
 	_sirket_kilit.unlock()
@@ -74,7 +86,7 @@ func _ayarlari_yukle() -> void:
 	for yol in AyarKaynak.dosyalar():
 		if not FileAccess.file_exists(yol):
 			continue
-		var d = JSON.parse_string(FileAccess.get_file_as_string(yol))
+		var d = _json(FileAccess.get_file_as_string(yol))
 		if d is Dictionary and d.get("kat_adlari") is Dictionary:
 			ad_haritasi.merge(d["kat_adlari"], true)
 		if d is Dictionary and d.get("sirketler") is Dictionary:
@@ -107,6 +119,13 @@ func _ayarlari_yukle() -> void:
 			for k in ["pencere", "uyari", "devir"]:
 				if d["baglam"].get(k) != null and int(d["baglam"][k]) > 0:
 					baglam_ayar[k] = int(d["baglam"][k])
+		if d is Dictionary and d.get("serit_etiketleri") is Dictionary:   # v10.2: {local_id: "Etiket"} (boş = kayıt yok)
+			for k in d["serit_etiketleri"]:
+				var e := String(d["serit_etiketleri"][k]).strip_edges()
+				if e == "":
+					serit_etiketleri.erase(String(k))
+				else:
+					serit_etiketleri[String(k)] = e
 		if d is Dictionary and d.get("oturum_sirket") is Dictionary:
 			for k in d["oturum_sirket"]:
 				oturum_sirket[String(k)] = String(d["oturum_sirket"][k])
@@ -115,10 +134,12 @@ func _ayarlari_yukle() -> void:
 func tara(simdi: float = -1.0) -> Dictionary:
 	if simdi < 0.0:
 		simdi = Time.get_unix_time_from_system()
-	var d := {"now": simdi, "floors": katlari_kur(ham_oturumlar(simdi), simdi)}
+	var oturumlar := ham_oturumlar(simdi)
 	if son_hata != "":
-		d["error"] = son_hata
-	return d
+		return {"now": simdi, "floors": [], "error": son_hata}
+	var katlar := katlari_kur(oturumlar, simdi)
+	zincir_uygula(katlar)
+	return {"now": simdi, "floors": katlar, "saglik": saglik_sonuc(_saglik_top)}
 
 
 ## Claude oturumlarını katlara çevirmeden döndürür. Çok sağlayıcılı okuyucu bunları
@@ -135,6 +156,7 @@ func ham_oturumlar(simdi: float = -1.0) -> Array:
 		_ayar_surum = AyarKaynak.surum
 		yeniden_yukle()
 	local_tara()
+	_saglik_top = {}
 	var oturumlar: Array = []   # {m, proje, pdir}
 	for pdir in da.get_directories():
 		var pyol := kok + "/" + pdir
@@ -153,7 +175,7 @@ func ham_oturumlar(simdi: float = -1.0) -> Array:
 			var m := _mudur_oku(fyol, f.get_basename(), mt, simdi)
 			if m.is_empty():
 				continue
-			oturumlar.append({"m": m, "proje": _proje_yolu(String(m.get("_cwd", "")), pdir), "mt": mt, "ilk": _ilk_istek(fyol)})
+			oturumlar.append({"m": m, "proje": _proje_yolu(_s(m.get("_cwd", "")), pdir), "mt": mt, "ilk": _ilk_istek(fyol)})
 	return oturumlar
 
 
@@ -178,14 +200,21 @@ func _ilk_istek(fyol: String) -> String:
 	var n := f.get_length()
 	var buf := f.get_buffer(mini(n, ILK_BAYT))
 	f.close()
-	var satirlar := buf.get_string_from_utf8().split("\n", false)
-	var say := satirlar.size() if n <= ILK_BAYT else satirlar.size() - 1   # sığmayan son satır yarım
+	# v10.4: sığmayan son satır yarım; UTF-8 çok baytlı karakterin ortasında kesilip "Missing … continuation byte" basmasın diye
+	# son satır sonundan sonrası çözülmez. Sayım eskisiyle aynı (yarım parça boşsa son tam satır da düşer).
+	var kes := buf.size()
+	if n > ILK_BAYT:
+		kes = buf.rfind(10) + 1
+	var satirlar := buf.slice(0, kes).get_string_from_utf8().split("\n", false)
+	var say := satirlar.size()
+	if n > ILK_BAYT and kes == buf.size():
+		say -= 1
 	var sonuc := ""
 	for i in say:
 		var s: String = satirlar[i]
 		if not s.begins_with("{\"parentUuid\"") or s.substr(0, 400).find("\"type\":\"user\"") < 0:
 			continue
-		var r = JSON.parse_string(s)
+		var r = _json(s)
 		if not (r is Dictionary) or r.get("isSidechain", false) or r.get("isMeta", false):
 			continue
 		var msg = r.get("message", {})
@@ -196,11 +225,11 @@ func _ilk_istek(fyol: String) -> String:
 		if ic is String:
 			t = ic
 		elif ic is Array and ic.size() > 0 and ic[0] is Dictionary:
-			if String(ic[0].get("type", "")) == "tool_result":
+			if _s(ic[0].get("type", "")) == "tool_result":
 				continue
-			t = String(ic[0].get("text", ""))
+			t = _s(ic[0].get("text", ""))
 		t = t.strip_edges()
-		if t == "" or t.begins_with("<") or t.begins_with("Caveat:") or t.begins_with("[Request interrupted") or _gorev_mi(r.get("origin", msg.get("origin")), t):
+		if t == "" or t.begins_with("<") or t.begins_with("Caveat:") or t.begins_with("[Request interrupted") or _gorev_mi(r.get("origin", msg.get("origin", r.get("turnOrigin"))), t):
 			continue
 		sonuc = _kisalt(Yazi.duz(t.substr(0, 600)), 400)
 		break
@@ -229,7 +258,7 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 			var ust_metin := String(ust).replace("\\", "/").trim_suffix("/")
 			if ust_metin.to_lower() in genis_kokler or (ust_metin.length() == 2 and ust_metin[1] == ":"):
 				continue   # ev/kök/geçici dizin bir proje değildir; tüm oturumları üstüne toplamaz
-			if ust != o["proje"] and String(o["proje"]).to_lower().begins_with(ust_metin.to_lower() + "/"):
+			if ust != o["proje"] and _s(o["proje"]).to_lower().begins_with(ust_metin.to_lower() + "/"):
 				o["proje"] = ust
 				break
 	# şirket ataması
@@ -239,7 +268,7 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 			alt_ana[String(alt)] = String(ana)
 	var liste: Dictionary = {}     # şirket -> [oturum]
 	for o in oturumlar:
-		if gizli_mi(String(o["proje"])):
+		if gizli_mi(_s(o["proje"])):
 			continue   # v9b: kişisel/geçici klasör: kat olmaz
 		var m: Dictionary = o["m"]
 		var ad := sirket_coz({"id": m.get("id", ""), "baslik": m.get("title", ""), "son_istek": m.get("_son_istek", ""),
@@ -319,16 +348,16 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 	var sonuc: Array = []
 	var yazildi: Dictionary = {}
 	for kat in sirali_katlar:
-		var g := String(kat["grup"])
+		var g := _s(kat["grup"])
 		if g == "":
 			sonuc.append(kat)
 		elif not yazildi.has(g):
 			yazildi[g] = true
 			for k2 in sirali_katlar:
-				if String(k2["name"]) == g and String(k2["grup"]) == g:
+				if _s(k2["name"]) == g and _s(k2["grup"]) == g:
 					sonuc.append(k2)
 			for k2 in sirali_katlar:
-				if String(k2["grup"]) == g and String(k2["name"]) != g:
+				if _s(k2["grup"]) == g and _s(k2["name"]) != g:
 					sonuc.append(k2)
 	return sonuc
 
@@ -338,7 +367,7 @@ func katlari_kur(oturumlar: Array, simdi := -1.0) -> Array:
 func sirket_coz(g: Dictionary) -> String:
 	var ad := sirket_icerik(g)
 	if ad == "":
-		ad = _kat_adi(String(g.get("proje", "")))
+		ad = _kat_adi(_s(g.get("proje", "")))
 	return ad
 
 
@@ -351,22 +380,22 @@ func sirket_icerik(g: Dictionary) -> String:
 
 
 func _sirket_icerik_kilitli(g: Dictionary) -> String:
-	var id := String(g.get("id", ""))
+	var id := _s(g.get("id", ""))
 	if id != "":
 		for onek in oturum_sirket:
 			if id.begins_with(String(onek)):
 				return String(oturum_sirket[onek])
 	# v9b: oturum başına KİLİT: ilk içerik eşleşmesi sonrası guncel_is/son istek yüzünden kat değişmez.
 	# Yeniden çözülür: başlık değişirse ya da eşleme ayarı (imza) değişirse.
-	var baslik := String(g.get("baslik", ""))
+	var baslik := _s(g.get("baslik", ""))
 	var imza := _esleme_imzasi_kilitli()
 	if id != "" and _kilit.has(id):
 		var k: Dictionary = _kilit[id]
 		if k["baslik"] == baslik and k["imza"] == imza:
-			return String(k["ad"])
-	var ad := sirket_bul(baslik, String(g.get("son_istek", "")) + " " + String(g.get("guncel_is", "")))
-	if ad == "" and String(g.get("ilk_istek", "")) != "":
-		ad = sirket_bul("", String(g["ilk_istek"]))
+			return _s(k["ad"])
+	var ad := sirket_bul(baslik, _s(g.get("son_istek", "")) + " " + _s(g.get("guncel_is", "")))
+	if ad == "" and _s(g.get("ilk_istek", "")) != "":
+		ad = sirket_bul("", _s(g["ilk_istek"]))
 	if ad != "" and id != "":
 		_kilit[id] = {"baslik": baslik, "imza": imza, "ad": ad}
 	elif id != "":
@@ -458,7 +487,7 @@ func _proje_yolu(cwd: String, pdir: String) -> String:
 	return p.trim_suffix("/")
 
 
-## cwd/proje yolundan kat adı: yolun parçaları sondan başa ad_haritasi'nda aranır (alt klasör: .../magic-sell/frontend -> MagicSell).
+## cwd/proje yolundan kat adı: yolun parçaları sondan başa ad_haritasi'nda aranır (alt klasör: .../acme-app/frontend -> AcmeApp).
 ## Anahtar "/" içeriyorsa yol sonu eşleşmesi ("oyun/oyun"). Hiçbiri yoksa klasörün son adı.
 func _kat_adi(proje: String) -> String:
 	var yol := proje.replace("\\", "/").trim_suffix("/")
@@ -498,6 +527,7 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 		if ozet.get("plan_eksik", false) and boyut > KUYRUK_BAYT:
 			ozet = _oturum_ozeti(_kuyruk_satirlari(fyol, KUYRUK_BUYUK))
 		_onbellek[fyol] = {"mtime": mt, "size": boyut, "veri": ozet}
+	saglik_ekle(_saglik_top, ozet.get("saglik", {}))   # v10.4 D2: önbellekli dosyanın sayaçları da toplanır
 	if not ozet.get("mesaj_var", false):
 		return {}
 	var isciler := _isciler_oku(fyol.get_basename() + "/subagents", simdi)
@@ -537,13 +567,13 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 			durum = "idle"
 		else:
 			durum = "away"
-	var baslik := String(ozet.get("baslik", ""))
+	var baslik := _s(ozet.get("baslik", ""))
 	if baslik == "":
 		baslik = _baslik_dosyasi(fyol.get_basename() + "/custom-title.json")
 	if baslik == "":
-		baslik = _kisalt(String(ozet.get("son_istek", "")), 48)
+		baslik = _kisalt(_s(ozet.get("son_istek", "")), 48)
 	if baslik == "":
-		baslik = _kisalt(Yazi.duz(String(ozet.get("son_insan", ""))), 48)   # v9.6
+		baslik = _kisalt(Yazi.duz(_s(ozet.get("son_insan", ""))), 48)   # v9.6
 	if baslik == "":
 		baslik = id.substr(0, 8)
 	var plan: Array = ozet.get("plan", [])
@@ -556,21 +586,21 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 			simdiki = p["content"]
 	baslik = Yazi.duz(baslik)
 	# soru ve recap yalnız SON KULLANICI İSTEĞİNDEN SONRA geldilerse geçerlidir (_oturum_ozeti yeni istekte ikisini de sıfırlar)
-	var soru_metni := Yazi.duz(String(ozet.get("soru_metni", "")))
-	var metin_soru := String(ozet.get("son_tur_metin_soru", ""))
+	var soru_metni := Yazi.duz(_s(ozet.get("soru_metni", "")))
+	var metin_soru := _s(ozet.get("son_tur_metin_soru", ""))
 	if soru_metni == "" and metin_soru != "":
 		soru_metni = metin_soru
 	var recap_taze: bool = ozet.get("recap_taze", false)
-	var recap := Yazi.duz(String(ozet.get("recap", ""))) if recap_taze else ""
+	var recap := Yazi.duz(_s(ozet.get("recap", ""))) if recap_taze else ""
 	simdiki = Yazi.duz(simdiki)
-	var surum_kaynak: Array = [String(ozet.get("son_istek", "")), soru_metni, recap]
+	var surum_kaynak: Array = [_s(ozet.get("son_istek", "")), soru_metni, recap]
 	for p0 in plan:
-		surum_kaynak.append(String(p0.get("content", "")))
+		surum_kaynak.append(_s(p0.get("content", "")))
 	var surum := surum_bul(surum_kaynak, baslik)
 	var son_tamam := ""
 	for p1 in plan:
 		if p1["status"] == "completed":
-			son_tamam = Yazi.duz(String(p1["content"]))
+			son_tamam = Yazi.duz(_s(p1["content"]))
 	if durum in ["idle", "away"] and not isciler.is_empty():
 		var taze_isciler: Array = []
 		for w in isciler:
@@ -582,21 +612,23 @@ func _mudur_oku(fyol: String, id: String, mt: float, simdi: float) -> Dictionary
 	return {
 		"id": id, "title": baslik, "state": durum, "last_active": son_aktif,
 		"plan": plan, "plan_done": bitti, "plan_total": plan.size(), "current_step": simdiki,
-		"recap": recap, "last_text": Yazi.duz(String(ozet.get("son_metin", ""))),
+		"recap": recap, "last_text": Yazi.duz(_s(ozet.get("son_metin", ""))),
 		"soru": soru_metni, "secenekler": ozet.get("secenekler", []), "ask_bekliyor": bool(ozet.get("ask_bekliyor", false)), "guncel_is": guncel, "surum": surum, "last_tool": ozet.get("son_arac", ""),
-		"tur_bitti": bool(ozet.get("tur_bitti", false)), "son_tur_kaynak": String(ozet.get("son_tur_kaynak", "insan")),
-		"son_tur_wrapup": bool(ozet.get("son_tur_wrapup", false)), "son_tur_soru": Yazi.duz(String(ozet.get("son_tur_soru", ""))),
+		"tur_bitti": bool(ozet.get("tur_bitti", false)), "son_tur_kaynak": _s(ozet.get("son_tur_kaynak", "insan")),
+		"son_tur_wrapup": bool(ozet.get("son_tur_wrapup", false)), "son_tur_soru": Yazi.duz(_s(ozet.get("son_tur_soru", ""))),
 		"wrapup_kullanir": bool(ozet.get("wrapup_hic", false)), "son_tur_metin_soru": metin_soru,
 		"bekleyen_arac": (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) or arka_bekliyor,
-		"bekleyen_arac_ad": String(ozet.get("bekleyen_arac_ad", "")) if (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) else ("ArkaPlan" if arka_bekliyor else ""),
+		"bekleyen_arac_ad": _s(ozet.get("bekleyen_arac_ad", "")) if (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) else ("ArkaPlan" if arka_bekliyor else ""),
 		"bekleyen_arac_ts": float(ozet.get("bekleyen_arac_ts", 0.0)) if (bool(ozet.get("bekleyen_arac", false)) and yas < BEKLEYEN_ARAC_ESKI) else float(ozet.get("bekleyen_arka_ts", 0.0)),
 		"arka_plan": arka_bekliyor,
+		"arka_ts": float(ozet.get("bekleyen_arka_ts", 0.0)) if arka_bekliyor else 0.0,   # v10.6: sürüyor-N-dk göstergesi için arka plan komutunun başlangıcı
 		"bekleme_bas": son_aktif if durum == "waiting" else 0.0,   # v10a: bekleme yaşı = şimdi - bekleme_bas
 		"baglam": baglam_hesapla(int(ozet.get("baglam_token", 0)), baglam_ayar),
 		"arac_say": int(ozet.get("arac_say", 0)), "arac_ts": ozet.get("arac_ts", []),
-		"son_mesaj": Yazi.kisalt_sozcuk(Yazi.duz_satirli(String(ozet.get("son_tur_metin", ""))), SON_MESAJ_MAX - 1), "local_id": local_id_of(id),
+		"son_mesaj": Yazi.kisalt_sozcuk(Yazi.duz_satirli(_s(ozet.get("son_tur_metin", ""))), SON_MESAJ_MAX - 1), "local_id": local_id_of(id),
+		"model": _s(ozet.get("model", "")),   # v10.1: opus | sonnet | haiku | fable | ""
 		"active_skill": String(ozet.get("active_skill", "")), "skills": (ozet.get("skills", []) as Array).duplicate(),
-		"workers": isciler, "_cwd": ozet.get("cwd", ""), "_son_istek": Yazi.duz(String(ozet.get("son_istek", ""))),
+		"workers": isciler, "_cwd": ozet.get("cwd", ""), "_son_istek": Yazi.duz(_s(ozet.get("son_istek", ""))),
 	}
 
 
@@ -635,8 +667,8 @@ static func guncel_is_sec(soru: String, adim: String, recap: String, son_tamam: 
 static func son_tamam_adim(plan: Array) -> String:
 	var s := ""
 	for p in plan:
-		if String(p.get("status", "")) == "completed":
-			s = String(p.get("content", ""))
+		if _s(p.get("status", "")) == "completed":
+			s = _s(p.get("content", ""))
 	return s
 
 
@@ -646,7 +678,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 		"mesaj_var": false, "tur_bitti": false, "son_ts": 0.0, "baslik": "", "son_istek": "",
 		"plan": [], "recap": "", "son_metin": "", "cwd": "", "soru": false, "soru_metni": "", "secenekler": [], "ask_id": "", "ask_bekliyor": false, "recap_taze": false, "son_arac": "",
 		"son_tur_kaynak": "insan", "son_tur_wrapup": false, "son_tur_soru": "", "wrapup_hic": false, "son_tur_metin": "", "son_tur_metin_soru": "", "bekleyen_arac": false, "bekleyen_arac_ad": "", "bekleyen_arac_ts": 0.0,
-		"arac_say": 0, "arac_ts": [], "baglam_token": 0, "baglam_req": "", "baglam_ts": 0.0, "son_insan": "",
+		"arac_say": 0, "arac_ts": [], "baglam_token": 0, "baglam_req": "", "baglam_ts": 0.0, "son_insan": "", "model": "",
 		"active_skill": "", "skills": [],
 	}
 	var son_bitis := -1.0
@@ -655,23 +687,25 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 	var acik := {}   # tool_use kimliği -> {ad, ts}: sonucu henüz gelmemiş araçlar (uzun komut çalışıyor olabilir)
 	for satir in satirlar:
 		if satir.begins_with("{\"type\":\"custom-title\""):
-			var d = JSON.parse_string(satir)
+			var d = _json(satir)
 			if d is Dictionary:
-				o["baslik"] = String(d.get("customTitle", ""))
+				o["baslik"] = _s(d.get("customTitle", ""))
 			continue
 		if satir.begins_with("{\"type\":\"agent-name\""):
-			var d2 = JSON.parse_string(satir)
+			var d2 = _json(satir)
 			if d2 is Dictionary and o["baslik"] == "":
-				o["baslik"] = String(d2.get("agentName", ""))
+				o["baslik"] = _s(d2.get("agentName", ""))
 			continue
 		if satir.begins_with("{\"type\":\"last-prompt\""):
-			var d3 = JSON.parse_string(satir)
+			var d3 = _json(satir)
 			if d3 is Dictionary and d3.has("lastPrompt"):
-				o["son_istek"] = String(d3["lastPrompt"])
+				o["son_istek"] = _s(d3["lastPrompt"])
 			continue
 		if not satir.begins_with("{\"parentUuid\""):
 			continue
-		var r = JSON.parse_string(satir)
+		if _sonuc_satiri_hizli(satir, o, acik):   # v10.4 (hata 8): araç sonucu satırı ayrıştırılmadan
+			continue
+		var r = _json(satir)
 		if not (r is Dictionary):
 			continue
 		if r.get("isSidechain", false):
@@ -679,8 +713,8 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 		# task-notification (arka plan işçisi bitti): "attachment/queued_command" kaydı olarak gelir. İnsan isteği DEĞİL: ara tur başlatır.
 		var att = r.get("attachment")
 		if att is Dictionary:
-			if String(att.get("type", "")) == "queued_command" and _gorev_mi(att.get("origin", r.get("origin")), String(att.get("prompt", ""))):
-				var ts_a := iso_sn(String(r.get("timestamp", "")))
+			if _s(att.get("type", "")) == "queued_command" and _gorev_mi(att.get("origin", r.get("origin")), str(att.get("prompt", ""))):
+				var ts_a := iso_sn(_s(r.get("timestamp", "")))
 				if ts_a <= 0.0:
 					ts_a = maxf(float(o["son_ts"]), son_bitis) + 0.001
 				son_baslangic = maxf(son_baslangic, ts_a)
@@ -689,14 +723,14 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 				o["son_tur_soru"] = ""
 				o["son_tur_metin"] = ""
 			continue
-		var tip := String(r.get("type", ""))
+		var tip := _s(r.get("type", ""))
 		if tip != "user" and tip != "assistant":
 			continue
 		o["mesaj_var"] = true
-		var ts := iso_sn(String(r.get("timestamp", "")))
+		var ts := iso_sn(_s(r.get("timestamp", "")))
 		o["son_ts"] = maxf(o["son_ts"], ts)
 		if r.has("cwd"):
-			o["cwd"] = String(r["cwd"])
+			o["cwd"] = _s(r["cwd"])
 		var msg = r.get("message", {})
 		if not (msg is Dictionary):
 			continue
@@ -706,8 +740,8 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 					and icerik[0].get("type", "") == "tool_result":
 				for kp in icerik:   # sonucu gelen araç artık beklemiyor
 					if kp is Dictionary and kp.get("type", "") == "tool_result":
-						acik.erase(String(kp.get("tool_use_id", "")))
-						if String(o.get("ask_id", "")) != "" and String(kp.get("tool_use_id", "")) == String(o["ask_id"]):
+						acik.erase(_s(kp.get("tool_use_id", "")))
+						if _s(o.get("ask_id", "")) != "" and _s(kp.get("tool_use_id", "")) == _s(o["ask_id"]):
 							# v9.3: seçenekli soru cevaplandı -> artık bekleyen soru yok
 							o["ask_id"] = ""
 							o["soru"] = false
@@ -718,12 +752,12 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 			if icerik is String:
 				metin_u = icerik
 			elif icerik is Array and icerik.size() > 0 and icerik[0] is Dictionary:
-				metin_u = String(icerik[0].get("text", ""))
+				metin_u = _s(icerik[0].get("text", ""))
 			son_baslangic = ts
 			o["son_tur_wrapup"] = false
 			o["son_tur_soru"] = ""
 			o["son_tur_metin"] = ""
-			if _gorev_mi(r.get("origin", msg.get("origin")), metin_u):
+			if _gorev_mi(r.get("origin", msg.get("origin", r.get("turnOrigin"))), metin_u):
 				o["son_tur_kaynak"] = "gorev"   # işçi bildirimi / alt ajan teslimi: insan isteği değil, ara tur
 				continue
 			o["son_tur_kaynak"] = "insan"
@@ -736,18 +770,21 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 			o["ask_id"] = ""
 			o["recap_taze"] = false
 		else:
+			var mk := model_kisa(_s(msg.get("model", "")))   # v10.1: son asistan mesajının modeli ("<synthetic>" boş döner)
+			if mk != "":
+				o["model"] = mk
 			if icerik is Array:
 				for parca in icerik:
 					if not (parca is Dictionary):
 						continue
-					var pt := String(parca.get("type", ""))
+					var pt := _s(parca.get("type", ""))
 					if pt == "text":
-						var t := String(parca.get("text", "")).strip_edges()
+						var t := _s(parca.get("text", "")).strip_edges()
 						if t != "":
 							o["son_metin"] = _kisalt(t, 240)
 							o["son_tur_metin"] = t
 					elif pt == "tool_use":
-						var an := String(parca.get("name", ""))
+						var an := _s(parca.get("name", ""))
 						var inp = parca.get("input", {})
 						if an == "Skill" and inp is Dictionary:
 							OturumAdaptor.skill_ekle(o, String(inp.get("skill", "")))
@@ -755,7 +792,7 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 							var sk := OturumAdaptor.skill_yoldan(String(inp.get("file_path", inp.get("path", ""))))
 							if sk != "":
 								OturumAdaptor.skill_ekle(o, sk)
-						var kimlik_t := String(parca.get("id", ""))
+						var kimlik_t := _s(parca.get("id", ""))
 						if not (an.ends_with("__update_plan") or an.ends_with("__wrap_up")):
 							if kimlik_t != "":
 								acik[kimlik_t] = {"ad": an, "ts": ts}
@@ -774,25 +811,27 @@ static func _oturum_ozeti(satirlar: PackedStringArray) -> Dictionary:
 			# Aynı requestId birden çok satıra bölünür (aynı usage tekrarlanır): yalnız yeni requestId sayılır; sentetik (0) atlanır.
 			var us = msg.get("usage")
 			if us is Dictionary:
-				var rq := String(r.get("requestId", ""))
+				var rq := _s(r.get("requestId", ""))
 				var bt := int(us.get("input_tokens", 0)) + int(us.get("cache_creation_input_tokens", 0)) + int(us.get("cache_read_input_tokens", 0))
-				if bt > 0 and (rq == "" or rq != String(o["baglam_req"]) or bt != int(o["baglam_token"])):
+				if bt > 0 and (rq == "" or rq != _s(o["baglam_req"]) or bt != int(o["baglam_token"])):
 					o["baglam_token"] = bt
 					o["baglam_req"] = rq
 					o["baglam_ts"] = ts
-			if String(msg.get("stop_reason", "")) == "end_turn":
+			if _s(msg.get("stop_reason", "")) == "end_turn":
 				son_bitis = ts
 	o["plan"] = plan
-	if String(o["son_metin"]).ends_with("?"):
+	o["saglik"] = saglik_say(satirlar)   # v10.4 D2
+	if _s(o["son_metin"]).ends_with("?"):
 		o["soru"] = true
 	o["tur_bitti"] = son_bitis >= 0.0 and son_bitis >= son_baslangic
 	# wrap_up HİÇ kullanmayan oturum: tur "?" ile biten asistan metniyle kapandıysa o soru "bekliyor" sayılır (v7.1)
 	# v9.6: wrap_up kullanan oturumda da İNSAN isteğine wrap_up'sız (düz metin) cevapla kapanan turda soru metni aranır (bildirim açığı)
-	if o["tur_bitti"] and (not o["wrapup_hic"] or (String(o["son_tur_kaynak"]) == "insan" and not o["son_tur_wrapup"])):
-		o["son_tur_metin_soru"] = metin_sorusu(String(o["son_tur_metin"]))
-	o["ask_bekliyor"] = String(o.get("ask_id", "")) != "" and acik.has(String(o["ask_id"]))
+	# v10.5.1: olay tetikli (görev/peer/alt oturum) wrap_up'sız tur da soru metni taşır (Olaylar: 3 dk sessizlikten sonra bekliyor/bitti)
+	if o["tur_bitti"] and (not o["wrapup_hic"] or not o["son_tur_wrapup"]):
+		o["son_tur_metin_soru"] = metin_sorusu(_s(o["son_tur_metin"]))
+	o["ask_bekliyor"] = _s(o.get("ask_id", "")) != "" and acik.has(_s(o["ask_id"]))
 	if o["ask_bekliyor"]:
-		acik.erase(String(o["ask_id"]))   # soru bekleyen araç (uzun komut) sayılmaz
+		acik.erase(_s(o["ask_id"]))   # soru bekleyen araç (uzun komut) sayılmaz
 	o["bekleyen_arac"] = not acik.is_empty()
 	var en_son := 0.0
 	for k in acik:
@@ -819,8 +858,8 @@ static func secenek_etiketleri(actions) -> Array:
 	for a in actions:
 		if not (a is Dictionary):
 			continue
-		var et := String(a.get("label", "")).strip_edges()
-		var ey := String(a.get("action", ""))
+		var et := _s(a.get("label", "")).strip_edges()
+		var ey := _s(a.get("action", ""))
 		if ey != "" and EYLEM_AD.has(ey):
 			et = String(EYLEM_AD[ey])
 		if et != "" and not (et in out):
@@ -835,15 +874,15 @@ static func _ask_uygula(girdi, o: Dictionary) -> void:
 	var q0 = qs[0]
 	if not (q0 is Dictionary):
 		return
-	var metin := String(q0.get("question", ""))
+	var metin := _s(q0.get("question", ""))
 	if qs.size() > 1:
 		metin += " (+%d soru)" % (qs.size() - 1)
 	o["soru_metni"] = metin
 	o["soru"] = true
 	var sec: Array = []
 	for op in q0.get("options", []):
-		if op is Dictionary and String(op.get("label", "")) != "":
-			sec.append(Yazi.duz(String(op["label"])))
+		if op is Dictionary and _s(op.get("label", "")) != "":
+			sec.append(Yazi.duz(_s(op["label"])))
 	o["secenekler"] = sec
 
 
@@ -852,14 +891,14 @@ static func _plan_uygula(plan: Array, ad: String, girdi, o: Dictionary) -> Array
 	if not (girdi is Dictionary):
 		return plan
 	if ad.ends_with("__wrap_up"):
-		o["recap"] = String(girdi.get("recap", ""))
+		o["recap"] = _s(girdi.get("recap", ""))
 		o["recap_taze"] = true
-		o["soru_metni"] = String(girdi.get("ask", ""))
-		o["secenekler"] = secenek_etiketleri(girdi.get("actions", [])) if String(girdi.get("ask", "")) != "" else []
+		o["soru_metni"] = _s(girdi.get("ask", ""))
+		o["secenekler"] = secenek_etiketleri(girdi.get("actions", [])) if _s(girdi.get("ask", "")) != "" else []
 		o["son_tur_wrapup"] = true
 		o["wrapup_hic"] = true
-		o["son_tur_soru"] = String(girdi.get("ask", "")) if String(girdi.get("ask", "")) != "" else ("Karar bekliyor" if girdi.get("blocked", false) else "")
-		if String(girdi.get("ask", "")) != "" or girdi.get("blocked", false):
+		o["son_tur_soru"] = _s(girdi.get("ask", "")) if _s(girdi.get("ask", "")) != "" else ("Karar bekliyor" if girdi.get("blocked", false) else "")
+		if _s(girdi.get("ask", "")) != "" or girdi.get("blocked", false):
 			o["soru"] = true
 		for p in plan:
 			p["status"] = "completed"
@@ -873,7 +912,7 @@ static func _plan_uygula(plan: Array, ad: String, girdi, o: Dictionary) -> Array
 		var yeni: Array = []
 		for it in girdi["items"]:
 			if it is Dictionary:
-				yeni.append({"content": String(it.get("content", "")), "status": String(it.get("status", "pending"))})
+				yeni.append({"content": _s(it.get("content", "")), "status": _s(it.get("status", "pending"))})
 		return yeni
 	if girdi.get("done") is Array:
 		for n in girdi["done"]:
@@ -915,7 +954,7 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 		var mt := float(FileAccess.get_modified_time(jyol))
 		if simdi - mt > ISCI_ARKA_ESKI:   # mtime yalnız ön eleme/önbellek içindir (gerçek zaman damgası ondan eski olamaz); meta okunmadan elenir (hız)
 			continue
-		var meta = JSON.parse_string(FileAccess.get_file_as_string(sdir + "/" + f))
+		var meta = _json(FileAccess.get_file_as_string(sdir + "/" + f))
 		if not (meta is Dictionary):
 			continue
 		var bitti: bool = meta.get("finished", false) == true
@@ -925,7 +964,7 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 		if ob != null and ob["mtime"] == mt and ob["size"] == boyut:
 			ozet = ob["veri"]
 		else:
-			ozet = _isci_ozeti(jyol)
+			ozet = _isci_ozeti(jyol, ob["veri"] if ob != null else {}, false)   # v10.4: tur_say yalnız gösterilen işçilerde (aşağıda)
 			_onbellek[jyol] = {"mtime": mt, "size": boyut, "veri": ozet}
 		# son hareket = son GERÇEK mesaj satırının zaman damgası (meta satırları dosya mtime'ını ilerletir)
 		var ts_son := float(ozet.get("son_ts", 0.0))
@@ -939,9 +978,9 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 		var durum := "done" if bitti else ("working" if (yas < ISCI_UYUKLUYOR or arac_bekliyor or arka_bekliyor) else "stale")
 		sonuc.append({
 			"id": f.trim_prefix("agent-").trim_suffix(".meta.json"),
-			"type": String(meta.get("agentType", "general-purpose")),
-			"desc": String(meta.get("description", "")),
-			"model": model_kisa(String(meta.get("model", ""))),
+			"type": _s(meta.get("agentType", "general-purpose")),
+			"desc": _s(meta.get("description", "")),
+			"model": model_kisa(_s(meta.get("model", ""))),
 			"state": durum,
 			"started": ozet.get("baslangic", mt),
 			"last_active": son,
@@ -950,6 +989,8 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 			"active_skill": String(ozet.get("active_skill", "")),
 			"skills": (ozet.get("skills", []) as Array).duplicate(),
 			"bekleyen": "arka" if arka_bekliyor else ("arac" if arac_bekliyor else ""),
+			"tur_say": 1,   # v10.3: ilk istem + yöneticiden gelen ek talimatlar (v10.4: aşağıda yalnız gösterilenler için sayılır)
+			"_jyol": jyol,
 		})
 	sonuc.sort_custom(func(a, b):
 		var ca := 0 if a["state"] == "working" else 1
@@ -957,34 +998,50 @@ func _isciler_oku(sdir: String, simdi: float) -> Array:
 		if ca != cb:
 			return ca < cb
 		return a["last_active"] > b["last_active"])
-	return sonuc.slice(0, MAX_ISCI)
+	sonuc = sonuc.slice(0, MAX_ISCI)
+	# v10.4 (hata 8): tur_say bütün dosyayı tarar (yüzlerce MB); yalnız gösterilen ≤MAX_ISCI işçide, önbellekteki özete artımlı işlenir
+	for w in sonuc:
+		var jy := _s(w["_jyol"])
+		w.erase("_jyol")
+		var vo: Dictionary = _onbellek[jy]["veri"]
+		_tur_say_isle(jy, vo, vo)
+		w["tur_say"] = 1 + int(vo.get("tur_ek", 0))
+	return sonuc
 
 
-func _isci_ozeti(jyol: String) -> Dictionary:
-	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false, "active_skill": "", "skills": []}
+func _isci_ozeti(jyol: String, eski: Dictionary = {}, tur := true) -> Dictionary:
+	var o := {"baslangic": 0.0, "arac_sayisi": 0, "son_arac": "", "son_ts": 0.0, "bekleyen_arac": false, "bekleyen_arka": false, "tur_ek": 0, "tur_ofset": 0, "active_skill": "", "skills": []}
+	if tur:
+		_tur_say_isle(jyol, eski, o)
+	else:   # v10.4: tur sayımı çağırana kalır (_isciler_oku yalnız gösterilenlerde); artımlı durum taşınır
+		o["tur_ofset"] = int(eski.get("tur_ofset", 0))
+		o["tur_ek"] = int(eski.get("tur_ek", 0))
 	var f := FileAccess.open(jyol, FileAccess.READ)
 	if f == null:
 		return o
 	var ilk := f.get_line()
 	f.close()
-	var d = JSON.parse_string(ilk)
+	var d = _json(ilk)
 	if d is Dictionary:
-		o["baslangic"] = iso_sn(String(d.get("timestamp", "")))
+		o["baslangic"] = iso_sn(_s(d.get("timestamp", "")))
 	var satirlar := _kuyruk_satirlari(jyol, KUYRUK_BAYT)
 	for i in range(satirlar.size() - 1, -1, -1):   # son GERÇEK mesaj satırının zaman damgası
 		if satirlar[i].begins_with("{\"parentUuid\""):
-			var rs = JSON.parse_string(satirlar[i])
-			if rs is Dictionary and String(rs.get("type", "")) in ["user", "assistant"]:
-				o["son_ts"] = iso_sn(String(rs.get("timestamp", "")))
+			var rs = _json(satirlar[i])
+			if rs is Dictionary and _s(rs.get("type", "")) in ["user", "assistant"]:
+				o["son_ts"] = iso_sn(_s(rs.get("timestamp", "")))
 				break
-	_isci_bekleyen(satirlar, o)
-	for satir in satirlar:
+	var cozulen := {}   # v10.4: satır sırası -> ayrıştırılmış sözlük (aynı satır iki kez JSON'a çevrilmez)
+	_isci_bekleyen(satirlar, o, cozulen)
+	for i in satirlar.size():
+		var satir: String = satirlar[i]
 		if satir.find("\"tool_use\"") < 0 or not satir.begins_with("{\"parentUuid\""):
 			continue
-		var r = JSON.parse_string(satir)
-		if not (r is Dictionary) or r.get("type", "") != "assistant":
+		var r = cozulen[i] if cozulen.has(i) else _json(satir)
+		if not (r is Dictionary) or _s(r.get("type", "")) != "assistant":
 			continue
-		var icerik = r.get("message", {}).get("content", [])
+		var mr = r.get("message", {})
+		var icerik = mr.get("content", []) if mr is Dictionary else []
 		if icerik is Array:
 			for p in icerik:
 				if p is Dictionary and p.get("type", "") == "tool_use":
@@ -997,8 +1054,51 @@ func _isci_ozeti(jyol: String) -> Dictionary:
 						if psk != "":
 							OturumAdaptor.skill_ekle(o, psk)
 					o["arac_sayisi"] += 1
-					o["son_arac"] = pan
+					o["son_arac"] = _s(p.get("name", ""))
 	return o
+
+
+## v10.3 E4: işçiye DIŞARIDAN gelen ek talimat sayısı (ilk istem hariç; tur_say = 1 + tur_ek). Artımlı: eski özetin tur_ofset'inden okur.
+## Sayılan: origin.kind == "coordinator" olan user satırı (SendMessage / çalışırken gelen mesaj) ya da attachment.queued_command.
+## Sayılmayan: tool_result, task-notification, peer (alt işçinin hand-back raporu), isMeta sistem satırları, ilk istem.
+const KOORD := "\"origin\":{\"kind\":\"coordinator\""
+
+func _tur_say_isle(jyol: String, eski: Dictionary, o: Dictionary) -> void:
+	var ofs := int(eski.get("tur_ofset", 0))
+	var ek := int(eski.get("tur_ek", 0))
+	var f := FileAccess.open(jyol, FileAccess.READ)
+	if f == null:
+		return
+	var boyut := f.get_length()
+	if boyut < ofs:
+		ofs = 0
+		ek = 0
+	f.seek(ofs)
+	var kalan := PackedByteArray()
+	var pos := ofs
+	while pos < boyut:
+		var buf := f.get_buffer(mini(16 * 1024 * 1024, boyut - pos))
+		if buf.size() == 0:
+			break
+		pos += buf.size()
+		if kalan.size() > 0:
+			buf = kalan + buf
+		var s := 0
+		while true:
+			var e := buf.find(10, s)
+			if e < 0:
+				break
+			if e - s > 24 and buf[s] == 123 and buf[s + 2] == 112:   # {"p...
+				var bas := buf.slice(s, mini(e, s + 700)).get_string_from_ascii()
+				var aday := bas.find("\"type\":\"queued_command\"") >= 0 \
+						or (bas.find("\"type\":\"user\"") >= 0 and bas.find("\"tool_result\"") < 0)
+				if aday and buf.slice(s, e).get_string_from_ascii().find(KOORD) >= 0:
+					ek += 1
+			s = e + 1
+		kalan = buf.slice(s)
+	f.close()
+	o["tur_ofset"] = pos - kalan.size()
+	o["tur_ek"] = ek
 
 
 ## v9.2: ana oturumda başlatılıp <task-notification> bildirimi gelmemiş arka plan görevleri {id: başlangıç ts}.
@@ -1016,14 +1116,14 @@ static func _arka_gorevler(satirlar: PackedStringArray) -> Dictionary:
 			for m in tidrx.search_all(satir):
 				arka.erase(m.get_string(1))
 		if satir.find("__wrap_up\"") >= 0 and satir.begins_with("{\"parentUuid\"") and satir.find("\"isSidechain\":true") < 0:
-			var rw = JSON.parse_string(satir)
-			if rw is Dictionary and String(rw.get("type", "")) == "assistant":
-				son_wrap = maxf(son_wrap, iso_sn(String(rw.get("timestamp", ""))))
+			var rw = _json(satir)
+			if rw is Dictionary and _s(rw.get("type", "")) == "assistant":
+				son_wrap = maxf(son_wrap, iso_sn(_s(rw.get("timestamp", ""))))
 		if not satir.begins_with("{\"parentUuid\"") or satir.find("\"tool_result\"") < 0:
 			continue
 		if satir.find("in background") < 0 and satir.find("to the background") < 0:
 			continue
-		var r = JSON.parse_string(satir)
+		var r = _json(satir)
 		if not (r is Dictionary) or r.get("isSidechain", false):
 			continue
 		var msg = r.get("message", {})
@@ -1031,19 +1131,19 @@ static func _arka_gorevler(satirlar: PackedStringArray) -> Dictionary:
 		if not (icerik is Array):
 			continue
 		for p in icerik:
-			if p is Dictionary and String(p.get("type", "")) == "tool_result":
+			if p is Dictionary and _s(p.get("type", "")) == "tool_result":
 				# Yalnız aracın KENDİ bildirimi: metin bu kalıpla BAŞLAMALI (grep/cat çıktısında alıntılanan başka transcript satırları sayılmaz)
 				var c = p.get("content", "")
 				var metin := ""
 				if c is String:
 					metin = c
 				elif c is Array and c.size() > 0 and c[0] is Dictionary:
-					metin = String(c[0].get("text", ""))
+					metin = _s(c[0].get("text", ""))
 				metin = metin.strip_edges()
 				if metin.begins_with("Command running in background") or metin.begins_with("Command was moved to the background"):
 					var m2 := idrx.search(metin.substr(0, 120))
 					if m2 != null:
-						arka[m2.get_string(1)] = iso_sn(String(r.get("timestamp", "")))
+						arka[m2.get_string(1)] = iso_sn(_s(r.get("timestamp", "")))
 	if son_wrap > 0.0:
 		for k in arka.keys():
 			if float(arka[k]) < son_wrap:
@@ -1054,14 +1154,15 @@ static func _arka_gorevler(satirlar: PackedStringArray) -> Dictionary:
 ## v9c: işçi kuyruğunda (a) sonucu gelmemiş tool_use ("bekleyen_arac") ve (b) başlatılıp bildirimi gelmemiş arka plan görevi ("bekleyen_arka") var mı.
 ## (b): tool_result "...running in background with ID: X" / "...moved to the background (ID: X)"; kapanış = <task-notification><task-id>X</task-id>.
 ## Gerçek vaka: işçi arka plan koşusu başlatıp end_turn yazar, 1-3 saat satır yazmaz; Claude "1 subagent working" der.
-static func _isci_bekleyen(satirlar: PackedStringArray, o: Dictionary) -> void:
+static func _isci_bekleyen(satirlar: PackedStringArray, o: Dictionary, cozulen = null) -> void:
 	var acik := {}
 	var arka := {}
 	var idrx := RegEx.new()
 	idrx.compile("(?:with ID: |\\(ID: )([A-Za-z0-9]+)")
 	var tidrx := RegEx.new()
 	tidrx.compile("<task-id>([A-Za-z0-9]+)</task-id>")
-	for satir in satirlar:
+	for i in satirlar.size():
+		var satir: String = satirlar[i]
 		if not satir.begins_with("{\"parentUuid\""):
 			continue
 		var tid := satir.find("<task-id>") >= 0
@@ -1072,7 +1173,16 @@ static func _isci_bekleyen(satirlar: PackedStringArray, o: Dictionary) -> void:
 		if tid:
 			for m in tidrx.search_all(satir):
 				arka.erase(m.get_string(1))
-		var r = JSON.parse_string(satir)
+		# v10.4 (hata 8): yalnız tool_result taşıyan düz satır (arka plan metni yok) ayrıştırılmaz; kimlikler dize aramasıyla
+		if sonuc and not tid and not tur and satir.find("in background") < 0 and satir.find("to the background") < 0:
+			var ids = _sonuc_kimlikleri(satir)
+			if ids != null:
+				for k in ids:
+					acik.erase(k)
+				continue
+		var r = _json(satir)
+		if cozulen is Dictionary:
+			cozulen[i] = r
 		if not (r is Dictionary):
 			continue
 		var msg = r.get("message", {})
@@ -1082,11 +1192,11 @@ static func _isci_bekleyen(satirlar: PackedStringArray, o: Dictionary) -> void:
 		for p in icerik:
 			if not (p is Dictionary):
 				continue
-			var pt := String(p.get("type", ""))
+			var pt := _s(p.get("type", ""))
 			if pt == "tool_use":
-				acik[String(p.get("id", ""))] = true
+				acik[_s(p.get("id", ""))] = true
 			elif pt == "tool_result":
-				acik.erase(String(p.get("tool_use_id", "")))
+				acik.erase(_s(p.get("tool_use_id", "")))
 				var metin := JSON.stringify(p.get("content", ""))
 				if metin.find("in background") >= 0 or metin.find("to the background") >= 0:
 					var m2 := idrx.search(metin)
@@ -1098,6 +1208,239 @@ static func _isci_bekleyen(satirlar: PackedStringArray, o: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- yardımcılar
+
+## v10.4 D2: kuyruk satırlarının sağlık sayaçları (JSON ayrıştırma YOK; dize araması).
+## satir: incelenen satır. bozuk: '{' ile başlamayan, '}' ile bitmeyen ya da `"type":"` taşımayan satır. Son satır yazılmakta olabilir:
+## bozuksa sayılmaz (canlı yazım). tür: `{"type":"X"` ile başlayan satırda X; parentUuid'li satırda üst düzey tür
+## (`"type":"X","uuid"|"message"|"subtype"` — iç içe parçalar bu anahtarlarla gelmez). surum: görülen en büyük `"version"`.
+## asistan / kullanici: kanarya için beklenen biçimde (assistant + message + usage + timestamp) ve user satırı görüldü mü.
+static var _tur_rx: RegEx = null
+
+static func saglik_say(satirlar: PackedStringArray) -> Dictionary:
+	if _tur_rx == null:
+		var rx := RegEx.new()
+		rx.compile("\"type\":\"([^\"]{1,64})\",\"(?:uuid|message|subtype)\"")
+		_tur_rx = rx
+	var sg := {"satir": 0, "bozuk": 0, "bilinmeyen": 0, "turler": {}, "surum": "", "asistan": false, "kullanici": false}
+	var n := satirlar.size()
+	for i in n:
+		var s: String = satirlar[i]
+		var son := i == n - 1
+		var tur := ""
+		var saglam := s.begins_with("{") and s.ends_with("}")
+		if saglam:
+			if s.begins_with("{\"type\":\""):
+				var j := s.find("\"", 9)
+				tur = s.substr(9, j - 9) if j > 9 else ""
+			else:
+				var m := _tur_rx.search(s) if s.begins_with("{\"parentUuid\"") else null
+				if m != null:
+					tur = m.get_string(1)
+				else:
+					var k := s.find("\"type\":\"")
+					if k >= 0:
+						var j2 := s.find("\"", k + 8)
+						tur = s.substr(k + 8, j2 - k - 8) if j2 > k + 8 else ""
+		if not saglam or tur == "":
+			if not son:
+				sg["satir"] += 1
+				sg["bozuk"] += 1
+			continue
+		sg["satir"] += 1
+		if not (tur in BILINEN_TUR):
+			sg["bilinmeyen"] += 1
+			sg["turler"][tur] = int(sg["turler"].get(tur, 0)) + 1
+		elif tur == "assistant":
+			if not sg["asistan"] and s.find("\"message\"") >= 0 and s.find("\"usage\"") >= 0 and s.find("\"timestamp\"") >= 0:
+				sg["asistan"] = true
+		elif tur == "user":
+			sg["kullanici"] = true
+		var v := s.rfind("\"version\":\"")
+		if v >= 0:
+			var e := s.find("\"", v + 11)
+			var ver := s.substr(v + 11, e - v - 11) if e > v + 11 else ""
+			if ver.length() <= 32 and surum_buyuk(ver, String(sg["surum"])):
+				sg["surum"] = ver
+	return sg
+
+
+## a > b mi (noktalı sayısal sürüm; sayı olmayan parça 0). Boş a hiçbir zaman büyük değil.
+static func surum_buyuk(a: String, b: String) -> bool:
+	if a == "" or not a.substr(0, 1).is_valid_int():
+		return false
+	if b == "":
+		return true
+	var pa := a.split(".")
+	var pb := b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var x := pa[i].to_int() if i < pa.size() else 0
+		var y := pb[i].to_int() if i < pb.size() else 0
+		if x != y:
+			return x > y
+	return false
+
+
+## Dosya sayaçlarını toplama ekler (top: tara() turu boyunca).
+static func saglik_ekle(top: Dictionary, sg: Dictionary) -> void:
+	if sg.is_empty():
+		return
+	for k in ["satir", "bozuk", "bilinmeyen"]:
+		top[k] = int(top.get(k, 0)) + int(sg.get(k, 0))
+	var tt: Dictionary = top.get("turler", {})
+	for t in sg.get("turler", {}):
+		tt[t] = int(tt.get(t, 0)) + int(sg["turler"][t])
+	top["turler"] = tt
+	if surum_buyuk(String(sg.get("surum", "")), String(top.get("surum", ""))):
+		top["surum"] = sg["surum"]
+	top["asistan"] = bool(top.get("asistan", false)) or bool(sg.get("asistan", false))
+	top["kullanici"] = bool(top.get("kullanici", false)) or bool(sg.get("kullanici", false))
+
+
+## Toplamdan tara()["saglik"] sözlüğü: {satir, bozuk, bilinmeyen, bilinmeyen_turler (en sık 5), cc_surum, kanarya, uyari, sebep}.
+## kanarya true = sağlam (yeterli satırda beklenen assistant + user satırı görüldü). sebep önceliği: kanarya > bozuk > bilinmeyen.
+static func saglik_sonuc(top: Dictionary) -> Dictionary:
+	var satir := int(top.get("satir", 0))
+	var bozuk := int(top.get("bozuk", 0))
+	var bil := int(top.get("bilinmeyen", 0))
+	var tt: Dictionary = top.get("turler", {})
+	var sirali := tt.keys()
+	sirali.sort_custom(func(a, b): return int(tt[a]) > int(tt[b]) or (int(tt[a]) == int(tt[b]) and String(a) < String(b)))
+	var ilk5 := {}
+	for t in sirali.slice(0, 5):
+		ilk5[t] = int(tt[t])
+	var kanarya := satir < SAGLIK_KANARYA_MIN or (bool(top.get("asistan", false)) and bool(top.get("kullanici", false)))
+	var sebep := ""
+	if not kanarya:
+		sebep = "kanarya"
+	elif satir >= SAGLIK_MIN and float(bozuk) / float(satir) > SAGLIK_BOZUK_ORAN:
+		sebep = "bozuk"
+	elif satir >= SAGLIK_MIN and float(bil) / float(satir) > SAGLIK_BILINMEYEN_ORAN:
+		sebep = "bilinmeyen"
+	return {"satir": satir, "bozuk": bozuk, "bilinmeyen": bil, "bilinmeyen_turler": ilk5, "cc_surum": String(top.get("surum", "")),
+		"kanarya": kanarya, "uyari": sebep != "", "sebep": sebep}
+
+
+## v10.4: null-güvenli dize (JSON'da `"alan": null` -> ""; String(null) SCRIPT ERROR verir).
+static func _s(v) -> String:
+	if v is String:
+		return v
+	if v == null:
+		return ""
+	return str(v)
+
+
+## v10.4: sessiz JSON ayrıştırma (bozuk satırda "Parse JSON failed" basmaz; hata -> null).
+## Araç çıktısındaki `\u0000` kaçışları (UTF-16 metin) Godot'ta her biri için "Unexpected NUL character" uyarısı basar ve U+FFFD olur;
+## aynı sonuç uyarısız: ayrıştırmadan önce `�` yapılır (çift ters bölüyle kaçışlı "\\u0000" metnine dokunulmaz).
+static func _json(s: String):
+	if s.find("\\u0000") >= 0:
+		s = _nul_temizle(s)
+	var j := JSON.new()
+	if j.parse(s) != OK:
+		return null
+	return j.data
+
+
+static func _nul_temizle(s: String) -> String:
+	var parca := PackedStringArray()
+	var bas := 0
+	var i := s.find("\\u0000")
+	while i >= 0:
+		var k := i - 1
+		while k >= 0 and s.unicode_at(k) == 92:
+			k -= 1
+		if (i - 1 - k) % 2 == 0:   # önündeki ters bölü sayısı çift: gerçek kaçış
+			parca.append(s.substr(bas, i - bas))
+			parca.append("\\ufffd")
+			bas = i + 6
+		i = s.find("\\u0000", i + 6)
+	parca.append(s.substr(bas))
+	return "".join(parca)
+
+
+## v10.4 (hata 8): yalnız tool_result taşıyan satırdaki `{"tool_use_id":"X","type":"tool_result"` kimlikleri (JSON ayrıştırmadan).
+## Biçim beklenenden farklıysa (yarım satır, başka alan sırası, sayı tutmuyor) null -> çağıran tam ayrıştırmaya döner.
+## Arama message bölgesinde yapılır (`"toolUseResult":` sonrası hariç); dize içindeki tırnaklar kaçışlı olduğundan eşleşme yalnız yapısaldır.
+static func _sonuc_kimlikleri(satir: String):
+	if not satir.ends_with("}"):
+		return null
+	var son := satir.find("\"toolUseResult\":")
+	var bolge := satir if son < 0 else satir.substr(0, son)
+	var tip := bolge.count("\"type\":\"tool_result\"")
+	if tip == 0:
+		return null
+	var ids: Array = []
+	var anahtar := "{\"tool_use_id\":\""
+	var i := bolge.find(anahtar)
+	while i >= 0:
+		var a := i + anahtar.length()
+		var b := bolge.find("\"", a)
+		if b < 0 or bolge.substr(b, 22) != "\",\"type\":\"tool_result\"":
+			return null
+		ids.append(bolge.substr(a, b - a))
+		i = bolge.find(anahtar, b)
+	return ids if ids.size() == tip else null
+
+
+## v10.4 (hata 8): müdür kuyruğundaki "yalnız araç sonucu" user satırını JSON ayrıştırmadan işler (bu satırlar dosya içeriği taşır, kuyruğun çoğu).
+## Etkisi _oturum_ozeti'nin tool_result dalıyla aynı: mesaj_var, son_ts, cwd, açık araç / seçenekli soru kapanışı. Emin olamazsa false (tam yol).
+static func _sonuc_satiri_hizli(satir: String, o: Dictionary, acik: Dictionary) -> bool:
+	var bas := satir.substr(0, 700)
+	if bas.find("\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"tool_use_id\":\"") < 0:
+		return false
+	if satir.find("\"attachment\":") >= 0:
+		return false
+	var ids = _sonuc_kimlikleri(satir)
+	if ids == null:
+		return false
+	if bas.find("\"isSidechain\":true") >= 0:
+		return true
+	var ts := _ust_ts(satir)
+	if ts < 0.0:
+		return false
+	var cwd = null
+	var ci := satir.rfind(",\"cwd\":\"")
+	if ci >= 0:
+		var a := ci + 8
+		var b := a
+		var n := satir.length()
+		while b < n:
+			var c := satir.unicode_at(b)
+			if c == 92:
+				b += 2
+				continue
+			if c == 34:
+				break
+			b += 1
+		if b >= n or satir.substr(b, 15) != "\",\"sessionId\":\"":
+			return false
+		cwd = _json("\"" + satir.substr(a, b - a) + "\"")
+		if not (cwd is String):
+			return false
+	o["mesaj_var"] = true
+	o["son_ts"] = maxf(o["son_ts"], ts)
+	if cwd != null:
+		o["cwd"] = cwd
+	for k in ids:
+		acik.erase(k)
+		if _s(o.get("ask_id", "")) != "" and k == _s(o["ask_id"]):
+			o["ask_id"] = ""
+			o["soru"] = false
+			o["soru_metni"] = ""
+			o["secenekler"] = []
+	return true
+
+
+## v10.4: üst düzey zaman damgası (`"uuid":"<36>","timestamp":"…"`), JSON ayrıştırmadan; bulunamazsa -1.
+static func _ust_ts(satir: String) -> float:
+	var i := satir.find("\",\"timestamp\":\"")
+	while i >= 44:
+		if satir.substr(i - 44, 8) == "\"uuid\":\"":
+			var a := i + 15
+			var b := satir.find("\"", a)
+			return iso_sn(satir.substr(a, b - a)) if b > a else -1.0
+		i = satir.find("\",\"timestamp\":\"", i + 1)
+	return -1.0
 
 static func model_kisa(m: String) -> String:
 	m = m.to_lower()
@@ -1119,12 +1462,13 @@ static func iso_sn(s: String) -> float:
 
 
 ## Metin "?" ile bitiyorsa son soru cümlesini döndürür (markdown temizlenmiş, ≤160), yoksa "".
+## v10.5.1: "?" yoksa SON cümlede dar bir örtük soru kalıbı aranır (ORTUK_SORU; "istersen … söyle", "onaylarsan", "let me know" …).
 static func metin_sorusu(t: String) -> String:
 	t = t.strip_edges()
 	while t.ends_with("*") or t.ends_with("`") or t.ends_with("_"):
 		t = t.substr(0, t.length() - 1).strip_edges()
 	if not t.ends_with("?"):
-		return ""
+		return ortuk_soru(t)
 	var satirlar := t.split("
 ", false)
 	var son := Yazi.duz(String(satirlar[satirlar.size() - 1]))
@@ -1137,6 +1481,39 @@ static func metin_sorusu(t: String) -> String:
 	return _kisalt(son, 160)
 
 
+## v10.5.1: "?" ile bitmeyen metnin son cümlesi kullanıcıdan karar/cevap istiyorsa o cümle, yoksa "".
+## Dar liste: yalnız ikinci tekil şahsa yönelen koşul/istek kalıpları; "istersen" tek başına değil, aynı cümlede bir istek fiiliyle.
+const ORTUK_SORU := ["ister misin", "ister misiniz", "onaylarsan", "onaylarsanız", "onay verirsen", "onay verirseniz", "hangisini istersin", "hangisini seçersin",
+	"let me know if", "let me know which", "let me know whether", "should i go ahead", "want me to", "would you like me to", "if you'd like, i can", "if you want, i can", "your call"]
+const ORTUK_ISTERSEN := ["istersen", "istersek", "isterseniz", "dilersen", "dilerseniz", "uygunsa", "uygun görürsen"]
+const ORTUK_ISTEK := ["söyle", "yaz", "de", "ekleyeyim", "yapayım", "başlayayım", "geçeyim", "açayım", "göndereyim", "yayınlayayım", "düzelteyim", "haber ver", "bildir"]
+static func ortuk_soru(t: String) -> String:
+	var satirlar := t.strip_edges().split("
+", false)
+	if satirlar.is_empty():
+		return ""
+	var son := Yazi.duz(String(satirlar[satirlar.size() - 1])).strip_edges()
+	var bas := 0
+	for ayrac in [". ", "! ", "? "]:
+		var i := son.rfind(ayrac, son.length() - 2)
+		if i >= 0:
+			bas = maxi(bas, i + 2)
+	var cumle := son.substr(bas).strip_edges()
+	var k := " " + cumle.replace("İ", "i").to_lower() + " "
+	for kalip in ORTUK_SORU:
+		if k.find(String(kalip)) >= 0:
+			return _kisalt(cumle, 160)
+	var kk := k   # istek fiili tam sözcük olmalı ("yazdım" sayılmaz)
+	for nokta in [".", ",", ";", ":", "!", "(", ")", "\"", "'"]:
+		kk = kk.replace(nokta, " ")
+	for a in ORTUK_ISTERSEN:
+		if k.find(" " + String(a)) >= 0:
+			for f in ORTUK_ISTEK:
+				if kk.find(" " + String(f) + " ") >= 0:
+					return _kisalt(cumle, 160)
+	return ""
+
+
 static func _kisalt(s: String, n: int) -> String:
 	s = s.replace("\n", " ").strip_edges()
 	return s if s.length() <= n else s.substr(0, n - 1) + "…"
@@ -1145,8 +1522,8 @@ static func _kisalt(s: String, n: int) -> String:
 func _baslik_dosyasi(yol: String) -> String:
 	if not FileAccess.file_exists(yol):
 		return ""
-	var d = JSON.parse_string(FileAccess.get_file_as_string(yol))
-	return String(d.get("customTitle", "")) if d is Dictionary else ""
+	var d = _json(FileAccess.get_file_as_string(yol))
+	return _s(d.get("customTitle", "")) if d is Dictionary else ""
 
 
 func _boyut(yol: String) -> int:
@@ -1196,13 +1573,38 @@ static func surum_bul(metinler: Array, baslik: String) -> String:
 
 
 ## Turu insan değil görev/işçi başlattıysa true: origin.kind task-notification ya da peer (alt ajan teslimi) ya da metin <task-notification> ile başlıyor.
+## v10.5.1: origin yoksa satırın turnOrigin dizesi gelir ("host_synthetic" = "başlattığın oturum tur bitirdi" olayı, "task_notification", "peer").
 static func _gorev_mi(origin, metin: String) -> bool:
+	if origin is String:
+		if origin == "host_synthetic" or origin == "task_notification" or origin == "peer":
+			return true
+		if origin == "human":
+			return false
 	if origin is Dictionary:
-		var k := String(origin.get("kind", ""))
+		var k := _s(origin.get("kind", ""))
 		if k == "task-notification" or k == "peer":
 			return true
+		if k == "human":
+			return false
+	var m := _hatirlatma_at(metin)
+	# v10.4.1: alt ajan teslimi / oturumlar arası mesaj bazen origin'siz ve başında <system-reminder> bloklarıyla gelir (gerçek veri)
+	if m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message") 		or m.begins_with("<agent-message") or m.begins_with("<cross-session-message"):
+		return true
+	# v10.5.1: yalnız hatırlatma bloklarından oluşan "The session … you started (local_…) finished a turn" olayı (turnOrigin'siz eski sürüm)
+	return m == "" and metin.find(" you started (local_") >= 0
+
+
+## v10.4.1: metnin başındaki <system-reminder>…</system-reminder> bloklarını atar (en çok 8 blok).
+static func _hatirlatma_at(metin: String) -> String:
 	var m := metin.strip_edges()
-	return m.begins_with("<task-notification>") or m.begins_with("Another Claude session sent a message")
+	for _i in 8:
+		if not m.begins_with("<system-reminder"):
+			break
+		var son := m.find("</system-reminder>")
+		if son < 0:
+			break
+		m = m.substr(son + "</system-reminder>".length()).strip_edges()
+	return m
 
 
 # ---------------------------------------------------------------- v9.2 A1: otomatik proje adı
@@ -1228,7 +1630,7 @@ func _kimlik_uygula(liste: Dictionary, alt_ana: Dictionary) -> void:
 			o["_ad"] = yeni
 	# v9.6: kullanıcının elle verdiği adlar (otomatik adın da üstünde; zincir: eski -> otomatik -> elle)
 	for ad in liste.keys():
-		var el := String(kat_ad_elle.get(String(ad), ""))
+		var el := _s(kat_ad_elle.get(String(ad), ""))
 		if el == "" or el == String(ad) or liste.has(el):
 			continue
 		_yeniden_adlandir(String(ad), el)
@@ -1255,7 +1657,7 @@ func _kimlik_adi(ad: String, oturumlar: Array) -> String:
 	if klasor == "":
 		return ""
 	var bul := ProjeKimlik.ad_oku(klasor)
-	var b := String(bul["ad"])
+	var b := _s(bul["ad"])
 	return b if ProjeKimlik.ad_uygun(b, ad) else ""
 
 
@@ -1268,7 +1670,7 @@ func proje_klasoru_bul(ad: String, oturumlar: Array, siki := false) -> String:
 		return ""
 	var sayim: Dictionary = {}
 	for o in oturumlar:
-		var p := String(o["proje"])
+		var p := _s(o["proje"])
 		sayim[p] = int(sayim.get(p, 0)) + 1
 	var en := ""
 	var en_n := 0
@@ -1328,10 +1730,13 @@ func _yeniden_adlandir(eski: String, yeni: String) -> void:
 const LOCAL_TARAMA_SN := 60.0
 const LOCAL_BAS_BAYT := 8192
 const LOCAL_SON_BAYT := 65536
+const LOCAL_TAM_BAYT := 4 * 1024 * 1024   # v10.2: bundan küçük local_*.json tamamen okunur (gerçek veri: en büyük 318 KB, ort. 300 KB)
 const SON_MESAJ_MAX := 1500
 var claude_data_kok := ""               # boşsa OFIS_CLAUDE_DATA ya da %LOCALAPPDATA%/Claude-Data
 var _local_onb: Dictionary = {}         # dosya yolu -> {mt, local, cli:[...]}
 var _local_harita: Dictionary = {}      # cli kimliği -> local_ kimliği
+var _local_bilgi: Dictionary = {}       # v10.2: local_ kimliği -> {ust, ad_kisa, ust_baslik, baslik, model, cwd}
+var _local_cli: Dictionary = {}         # v10.2: local_ kimliği -> [cli kimlikleri] (ters harita)
 var _local_son_ms := -1000000
 var local_tarama_say := 0               # test: kaç kez gerçekten dizin tarandı
 
@@ -1361,25 +1766,104 @@ func _local_dosya_oku(yol: String, mt: float) -> Dictionary:
 	if f == null:
 		return {}
 	var n := f.get_length()
-	var bas := f.get_buffer(mini(n, LOCAL_BAS_BAYT)).get_string_from_ascii()
+	var buf := PackedByteArray()
+	var bas: String
+	var tail: String
+	if n <= LOCAL_TAM_BAYT:   # v10.2: spawnedFrom dosyanın ortasında olabilir -> tamamı okunur (tam JSON.parse YOK: 63 dosyada 505 ms; bul ~55 ms)
+		buf = f.get_buffer(n)
+		bas = buf.get_string_from_ascii()   # bayt = karakter: konumlar bayt dizisiyle aynı; UTF-8 yalnız alınan dilimde çözülür
+		tail = bas
+	else:
+		bas = f.get_buffer(mini(n, LOCAL_BAS_BAYT)).get_string_from_ascii()
+		f.seek(maxi(LOCAL_BAS_BAYT, n - LOCAL_SON_BAYT))
+		tail = f.get_buffer(mini(n - f.get_position(), LOCAL_SON_BAYT)).get_string_from_ascii()
+	f.close()
 	var loc := _json_deger(bas, "sessionId")
 	var cli: Array = []
 	var c1 := _json_deger(bas, "cliSessionId")
 	if c1 != "":
 		cli.append(c1)
-	var tail := bas
-	if n > LOCAL_BAS_BAYT:
-		f.seek(maxi(LOCAL_BAS_BAYT, n - LOCAL_SON_BAYT))
-		tail = f.get_buffer(mini(n - f.get_position(), LOCAL_SON_BAYT)).get_string_from_ascii()
-	f.close()
 	var c2 := _json_deger(tail, "lastAssistantCliSessionId", true)
 	if c2 == "":
 		c2 = _json_deger(bas, "lastAssistantCliSessionId")
 	if c2 != "" and not (c2 in cli):
 		cli.append(c2)
-	if not loc.begins_with("local_") or cli.is_empty():
+	if not loc.begins_with("local_"):
 		return {}
-	return {"mt": mt, "local": loc, "cli": cli}
+	var d := {"mt": mt, "local": loc, "cli": cli, "ust": "", "ad_kisa": "", "ust_baslik": "", "baslik": "", "model": "", "cwd": ""}
+	if not buf.is_empty():
+		# v10.2: üretim zinciri. spawnedFrom = {sessionId (üst local_), title (üstün başlığı), name (bu oturumun kısa adı), ...}
+		var sf := _json_nesne(bas, buf, "spawnedFrom")
+		var u := _s(sf.get("sessionId", ""))
+		d["ust"] = u if u.begins_with("local_") and u != loc else ""
+		d["ad_kisa"] = _s(sf.get("name", ""))
+		d["ust_baslik"] = _s(sf.get("title", ""))
+		var sf_i := bas.find("\"spawnedFrom\":{")
+		var ts_i := bas.find("\",\"titleSource\"")   # üst düzey title hemen titleSource'tan önce yazılır
+		var tb := bas.rfind("\"title\":\"", ts_i) if ts_i > 0 else bas.find("\"title\":\"")
+		if tb >= 0 and (ts_i > 0 or sf_i < 0 or tb < sf_i):
+			d["baslik"] = _json_dize(bas, buf, tb + 9)
+		var mi := bas.find("\"model\":\"")
+		if mi >= 0 and (sf_i < 0 or mi < sf_i):
+			d["model"] = model_kisa(_json_dize(bas, buf, mi + 9))
+		var ci := bas.find("\"cwd\":\"")
+		if ci >= 0 and (sf_i < 0 or ci < sf_i):
+			d["cwd"] = _json_dize(bas, buf, ci + 7)
+	if cli.is_empty() and _s(d["ust"]) == "":
+		return {}
+	return d
+
+
+## v10.2: i = açılış tırnağından sonraki konum; kaçışsız tırnağa kadarki dize UTF-8 çözülüp JSON kaçışlarından arındırılır.
+static func _json_dize(s: String, buf: PackedByteArray, i: int) -> String:
+	var j := i
+	var n := s.length()
+	while j < n:
+		var c := s.unicode_at(j)
+		if c == 92:   # ters bölü: sonraki karakter kaçışlı
+			j += 2
+			continue
+		if c == 34:
+			break
+		j += 1
+	if j >= n:
+		return ""
+	var ham := buf.slice(i, j).get_string_from_utf8()
+	var v = _json("\"" + ham + "\"")
+	return String(v) if v is String else ham
+
+
+## v10.2: `"anahtar":{...}` nesnesi (dize içindeki parantezler sayılmaz); yalnız o dilim JSON olarak ayrıştırılır. Yoksa {}.
+static func _json_nesne(s: String, buf: PackedByteArray, anahtar: String) -> Dictionary:
+	var k := "\"%s\":{" % anahtar
+	var i := s.find(k)
+	if i < 0:
+		return {}
+	i += k.length() - 1
+	var j := i
+	var n := s.length()
+	var derin := 0
+	var dizede := false
+	while j < n:
+		var c := s.unicode_at(j)
+		if dizede:
+			if c == 92:
+				j += 1
+			elif c == 34:
+				dizede = false
+		elif c == 34:
+			dizede = true
+		elif c == 123:
+			derin += 1
+		elif c == 125:
+			derin -= 1
+			if derin == 0:
+				break
+		j += 1
+	if j >= n:
+		return {}
+	var v = _json(buf.slice(i, j + 1).get_string_from_utf8())
+	return v if v is Dictionary else {}
 
 
 ## Dizini tarar (en sık LOCAL_TARAMA_SN'de bir; zorla = test). Yeni/değişen dosyalar okunur, kalanlar önbellekten gelir.
@@ -1391,6 +1875,8 @@ func local_tara(zorla := false) -> void:
 	var kokd := _claude_data_yolu()
 	if kokd == "" or not DirAccess.dir_exists_absolute(kokd):
 		_local_harita.clear()
+		_local_bilgi.clear()
+		_local_cli.clear()
 		return
 	local_tarama_say += 1
 	var gorulen := {}
@@ -1417,12 +1903,210 @@ func local_tara(zorla := false) -> void:
 		if not gorulen.has(yol):
 			_local_onb.erase(yol)
 	_local_harita.clear()
+	_local_bilgi.clear()
+	_local_cli.clear()
 	for yol in _local_onb:
 		var d: Dictionary = _local_onb[yol]
+		if d.is_empty():
+			continue
+		var lid := _s(d["local"])
+		_local_bilgi[lid] = {"ust": d.get("ust", ""), "ad_kisa": d.get("ad_kisa", ""), "ust_baslik": d.get("ust_baslik", ""),
+			"baslik": d.get("baslik", ""), "model": d.get("model", ""), "cwd": d.get("cwd", "")}
+		if not _local_cli.has(lid):
+			_local_cli[lid] = []
 		for c in d.get("cli", []):
-			_local_harita[String(c)] = String(d["local"])
+			_local_harita[String(c)] = lid
+			_local_cli[lid].append(String(c))
 
 
 ## Transcript (cli) kimliği -> Claude uygulamasındaki `local_<uuid>`; bulunamazsa "".
 func local_id_of(cli_id: String) -> String:
-	return String(_local_harita.get(cli_id, ""))
+	return _s(_local_harita.get(cli_id, ""))
+
+
+# ---------------------------------------------------------------- v10.2: üretim zinciri (kim kimin altında çalışıyor)
+## Müdürlere tek geçişte eklenir (tara() sonunda, katlar kurulduktan sonra; kaynak `_local_bilgi` = local_*.json spawnedFrom):
+##   ust, ust_mid, ust_baslik, kok, derinlik, ata (kok -> üst local_id dizisi, yalnız aynı proje), rutbe, serit, serit_kaynak,
+##   cocuk_say (bu oturumdan başlatılmış local oturum sayısı, pencere dışı dahil), torun_etkin (çıktıdaki bir torun working/delegating/waiting).
+## Görünümler alanları `Zincir` (scripts/zincir.gd) yardımcılarıyla kullanır.
+const ZINCIR_MAX_ADIM := 64
+const SERIT_MAX := 14
+const SERIT_ONEKLER := ["ff", "fluff", "frenzy", "overtime"]   # dil: yok (başlık öneki ayıklama)
+const ETKIN := ["working", "delegating", "waiting"]
+
+
+func zincir_uygula(katlar: Array) -> void:
+	var by_local := {}   # local_id -> {m, kat, yol} (aynı local'e birden çok transcript düşerse en yenisi)
+	var hepsi: Array = []
+	for kat in katlar:
+		for m in kat["managers"]:
+			hepsi.append(m)
+			var l := _s(m.get("local_id", ""))
+			if l != "" and (not by_local.has(l) or float(m["last_active"]) > float(by_local[l]["m"]["last_active"])):
+				by_local[l] = {"m": m, "kat": _s(kat["name"]), "yol": _s(kat["path"])}
+	var cocuk := {}
+	for l in _local_bilgi:
+		var u := _s(_local_bilgi[l].get("ust", ""))
+		if u != "":
+			cocuk[u] = int(cocuk.get(u, 0)) + 1
+	for kat in katlar:
+		for m in kat["managers"]:
+			_zincir_mudur(m, _s(kat["name"]), _s(kat["path"]), by_local)
+			var l2 := _s(m.get("local_id", ""))
+			m["cocuk_say"] = int(cocuk.get(l2, 0)) if l2 != "" else 0
+			m["torun_etkin"] = false
+	for m in hepsi:   # etkin müdürün bütün ataları (proje sınırı yok) "etkin torunlu" olur
+		if not (_s(m["state"]) in ETKIN):
+			continue
+		var u := _s(m.get("ust", ""))
+		var gor := {_s(m.get("local_id", "")): true}
+		var adim := 0
+		while u != "" and not gor.has(u) and adim < ZINCIR_MAX_ADIM:
+			gor[u] = true
+			adim += 1
+			if by_local.has(u):
+				by_local[u]["m"]["torun_etkin"] = true
+			if model_kisa(_s(_local_bilgi.get(u, {}).get("model", ""))) == "fable":
+				break   # v10.2: yayılım direktörde durur; direktörün ataları devir halkasıdır, amiri değil
+			u = _s(_local_bilgi.get(u, {}).get("ust", ""))
+
+
+func _zincir_mudur(m: Dictionary, katad: String, katyol: String, by_local: Dictionary) -> void:
+	var lid := _s(m.get("local_id", ""))
+	var b: Dictionary = _local_bilgi.get(lid, {}) if lid != "" else {}
+	var ust := _s(b.get("ust", ""))
+	m["ust"] = ust
+	m["ust_mid"] = String(by_local[ust]["m"]["id"]) if ust != "" and by_local.has(ust) else ""
+	var ub := ""
+	if ust != "":
+		ub = _s(_local_bilgi.get(ust, {}).get("baslik", ""))
+		if ub == "" and by_local.has(ust):
+			ub = String(by_local[ust]["m"]["title"])
+		if ub == "":
+			ub = _s(b.get("ust_baslik", ""))
+	m["ust_baslik"] = _kisalt(Yazi.duz(ub), 60) if ub != "" else ""
+	# kok: aynı projede kalarak çıkılabilen en üst halka (başka projeye geçince, dosyası olmayan üstte ya da döngüde durur)
+	var benyol := _proje_yolu(_s(b.get("cwd", "")), katyol)
+	var cur := lid
+	var ata: Array = []
+	var gor := {lid: true}
+	while lid != "" and ata.size() < ZINCIR_MAX_ADIM:
+		var u := _s(_local_bilgi.get(cur, {}).get("ust", ""))
+		if u == "" or gor.has(u) or not _local_bilgi.has(u):
+			break
+		var ukat := String(by_local[u]["kat"]) if by_local.has(u) else ""
+		var uyol := _proje_yolu(_s(_local_bilgi[u].get("cwd", "")), String(by_local[u]["yol"]) if by_local.has(u) else "")
+		if not _ayni_proje(katad, benyol, ukat, uyol):
+			break
+		gor[u] = true
+		ata.push_front(u)
+		cur = u
+	m["kok"] = cur
+	m["derinlik"] = ata.size()
+	m["ata"] = ata
+	# rütbe
+	var model := _s(m.get("model", ""))
+	if model == "":
+		model = _s(b.get("model", ""))
+	var rutbe := ""
+	if model == "fable":
+		rutbe = "direktor"
+	elif ust != "" and _zincir_model(ust, by_local) == "fable":
+		rutbe = "serit"
+	elif lid != "" and serit_etiketleri.has(lid):
+		rutbe = "serit"
+	m["rutbe"] = rutbe
+	# şerit etiketi: elle > başlıkta "<X> şeridi"/"<X> lane" > (yalnız şerit rütbesi) başlıktan tahmin
+	var etiket := ""
+	var kaynak := ""
+	if lid != "" and serit_etiketleri.has(lid):
+		etiket = String(serit_etiketleri[lid])
+		kaynak = "kullanici"
+	else:
+		for t in [_s(b.get("baslik", "")), _s(m.get("title", ""))]:
+			etiket = serit_basliktan(t)
+			if etiket != "":
+				kaynak = "baslik"
+				break
+		if etiket == "" and rutbe == "serit":
+			var t2 := _s(b.get("baslik", ""))
+			etiket = serit_tahmin(t2 if t2 != "" else _s(m.get("title", "")), katad)
+			if etiket != "":
+				kaynak = "tahmin"
+	m["serit"] = etiket
+	m["serit_kaynak"] = kaynak
+
+
+func _zincir_model(l: String, by_local: Dictionary) -> String:
+	if by_local.has(l) and String(by_local[l]["m"].get("model", "")) != "":
+		return String(by_local[l]["m"]["model"])
+	return _s(_local_bilgi.get(l, {}).get("model", ""))
+
+
+## İki halka aynı projede mi? İkisi de katta: kat adı. Değilse proje yolu (eşit ya da biri ötekinin alt klasörü) ya da yolun kat adı.
+func _ayni_proje(kat_a: String, yol_a: String, kat_b: String, yol_b: String) -> bool:
+	if kat_a != "" and kat_b != "":
+		return kat_a == kat_b
+	var pa := yol_a.replace("\\", "/").to_lower().trim_suffix("/")
+	var pb := yol_b.replace("\\", "/").to_lower().trim_suffix("/")
+	if pa != "" and pb != "" and (pa == pb or pa.begins_with(pb + "/") or pb.begins_with(pa + "/")):
+		return true
+	if kat_a != "" and yol_b != "" and _kat_adi(yol_b) == kat_a:
+		return true
+	if kat_b != "" and yol_a != "" and _kat_adi(yol_a) == kat_b:
+		return true
+	return false
+
+
+static var _rx_serit: RegEx
+static var _rx_surum: RegEx
+
+
+## Başlıkta "<X> şeridi" / "<X> lane" -> X (ör. "FF Oynanış şeridi: v99 …" -> "Oynanış"); yoksa "".
+static func serit_basliktan(t: String) -> String:
+	if t == "":
+		return ""
+	if _rx_serit == null:
+		_rx_serit = RegEx.create_from_string("([\\p{L}\\p{N}][\\p{L}\\p{N}&+-]*)\\s+(?:şeridi|Şeridi|ŞERİDİ|lane|Lane|LANE)(?![\\p{L}\\p{N}])")   # dil: yok (desen)
+	var e := _rx_serit.search(t)
+	if e == null:
+		return ""
+	return e.get_string(1).substr(0, SERIT_MAX)
+
+
+## Şerit rütbeli müdürün başlığından kısa rol: proje öneki (FF, Fluff Frenzy, Overtime, kat adı) ve sürüm (vNN) atılır,
+## ":" öncesi ilk 2 sözcük, ≤ 14 karakter (2 sözcük sığmazsa ilki).
+static func serit_tahmin(t: String, katad: String) -> String:
+	if _rx_surum == null:
+		_rx_surum = RegEx.create_from_string("(?<![\\p{L}\\p{N}])[vV]\\d+(?:[.,]\\d+)*[a-z]?(?![\\p{L}\\p{N}])")
+	var s := _rx_surum.sub(Yazi.duz(t), "", true)
+	var onek: Array = SERIT_ONEKLER.duplicate()
+	for w in katad.to_lower().split(" ", false):
+		onek.append(w)
+	var degisti := true
+	while degisti:
+		var s2 := s.strip_edges().lstrip(":-—–·|/,.").strip_edges()
+		var ilk := s2.get_slice(" ", 0)
+		if ilk != "" and ilk.to_lower().rstrip(":,") in onek:
+			s2 = s2.substr(ilk.length())
+		degisti = s2 != s
+		s = s2
+	var c := s.find(":")
+	if c >= 0:
+		s = s.substr(0, c)
+	var sz := s.split(" ", false)
+	if sz.is_empty():
+		return ""
+	var noktalama := ",.;:!?—–-·|/()\"'"
+	var iki := " ".join(sz.slice(0, 2)).strip_edges().rstrip(noktalama)
+	if iki.length() <= SERIT_MAX:
+		return iki
+	return String(sz[0]).rstrip(noktalama).substr(0, SERIT_MAX)
+
+
+## Elle şerit etiketi (kullanıcı katmanı `serit_etiketleri`; ayarlar.json'a yazılmaz). Boş etiket = kaydı sil.
+static func serit_kaydet(local_id: String, etiket: String) -> void:
+	if local_id == "":
+		return
+	var e := etiket.strip_edges()
+	AyarKaynak.kullanici_yaz("serit_etiketleri", local_id, null if e == "" else e)

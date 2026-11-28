@@ -10,6 +10,7 @@ const SES_DB := {"dusuk": -20.0, "orta": -10.0, "yuksek": 0.0}
 const SESLER := {
 	"bekliyor": "res://ses/bekliyor.wav", "bitti": "res://ses/bitti.wav",
 	"isci_bitti": "res://ses/isci_bitti.wav", "takildi": "res://ses/takildi.wav",
+	"izin": "res://ses/bekliyor.wav",   # v10.4 E6: hook köprüsü izin istemi bekliyor sesini kullanır
 	"gun_sonu": "res://ses/bitti.wav",   # v8: gün sonu özeti bitti sesini kullanır; rekor sessiz
 }
 
@@ -42,6 +43,8 @@ func olay(e: Dictionary) -> void:
 	var tur := String(e.get("tur", ""))
 	if not bool((app.bildir as Dictionary).get(tur, false)):
 		return
+	if not e.has("direktor") and String(e.get("mid", "")) != "" and app.has_method("direktor_mi"):   # v10.1: direktör müdür olayı: başlıkta ★
+		e["direktor"] = app.direktor_mi(String(e["mid"]))
 	kuyruk.append(e)
 	if pencere == null:
 		_siradaki()
@@ -94,7 +97,7 @@ func _goster(e: Dictionary) -> void:
 	# v9.6.2: müdürün oturumu bulunabiliyorsa kart tıklanabilir (unfocusable/NOACTIVATE aynen kalır)
 	var mid: String = String(e.get("mid", ""))
 	var acik: bool = Kart.tur_acilabilir(String(e.get("tur", ""))) and mid != "" and app.oturum_acilabilir(mid)
-	var kh := Kart.yukseklik(acik)
+	var kh := Kart.yukseklik(acik, e)
 	w.size = Vector2i(Kart.W, kh)
 	w.mouse_passthrough = not acik
 	if acik:

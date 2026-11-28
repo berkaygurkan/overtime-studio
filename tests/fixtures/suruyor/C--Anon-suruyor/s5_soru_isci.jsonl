@@ -1,0 +1,2 @@
+{"parentUuid":null,"isSidechain":false,"type":"user","timestamp":"@T-30@","cwd":"C:/Anon/suruyor","message":{"role":"user","content":"isciyle arastir"}}
+{"parentUuid":null,"isSidechain":false,"type":"assistant","timestamp":"@T-1@","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"tE1","name":"AskUserQuestion","input":{"questions":[{"question":"Hangi yontemle devam edelim?","options":[{"label":"Hizli"},{"label":"Guvenli"}]}]}}]}}

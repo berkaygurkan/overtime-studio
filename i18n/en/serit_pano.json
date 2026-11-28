@@ -77,7 +77,7 @@
   "Godot ustası": "Godot wizard",
   "Konnektör ustası": "Connector wizard",
   "%s ustası": "%s wizard",
-  "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)": "Date;You (min);Team (min);Overtime (min);While you were away (min);Night (min);Worker tasks done;Plan steps done;Turns closed;Busiest hour;Record (concurrent jobs)",
+  "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş);Token;Önbellek token": "Date;You (min);Team (min);Overtime (min);While you were away (min);Night (min);Worker tasks done;Plan steps done;Turns closed;Busiest hour;Record (concurrent jobs);Tokens;Cache tokens",
   "%d bekliyor": "%d waiting",
   "%d bitti": "%d done",
   "haldır huldur: %d iş aynı anda": "hectic: %d jobs at once",
@@ -99,7 +99,10 @@
   "%s çalışıyor · son hareket %s önce": "%s working · last activity %s ago",
   "%s işçileri izliyor · son hareket %s önce": "%s watching workers · last activity %s ago",
   "arka planda komut çalışıyor": "command running in background",
-  "uzun komut çalışıyor": "long command running",
+  "uzun komut · %s": "long command · %s",
+  "arka plan komutu · %s": "background command · %s",
+  "sürüyor · %s": "running · %s",
+  "arkada %s": "still %s",
   "son: %s": "latest: %s",
   "Bağlam %s · yeni oturum öner": "Context %s · start a new session",
   "%s · son hareket %s önce": "%s · last activity %s ago",
@@ -151,5 +154,11 @@
   "en çok %s": "peak %s",
   "Bu ay henüz işçi görevi bitmedi.": "No worker task finished this month yet.",
   "en yoğun saat: %s": "busiest hour: %s",
-  "bugünkü rekor: %d iş aynı anda": "today's record: %d jobs at once"
+  "bugünkü rekor: %d iş aynı anda": "today's record: %d jobs at once",
+ "EKİP DOSYASI": "TEAM FILE",
+ "EKİP AĞACI": "TEAM TREE",
+ "Bu katta görünür oturum yok.": "No visible sessions on this floor.",
+ "+%d daha": "+%d more",
+ "arşiv · %d": "archive · %d",
+ "ARŞİV · %d": "ARCHIVE · %d"
 }

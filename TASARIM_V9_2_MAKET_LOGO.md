@@ -29,7 +29,7 @@
 - Ofis görünümü: arka duvarda, nearest filtreli quad (Sprite3D ya da doku), şirket adı plakasıyla çakışmaz. Plazada logo YOK (yer yok).
 ### A3. Maket altyapısı
 - Tema seçimi: `ayarlar.json` -> `temalar {şirket: tema}`. Yoksa anahtar sözcük tahmini (şirket adı + cwd): oyun/game -> `atari`, web/site -> `monitor`, mobil/app -> `telefon`, yoksa `tahta`.
-  Varsayılan atamalar: Chalk & Felt=`bilardo`, Fluff Frenzy=`pelus`, MagicSell=`tezgah`, Uğrak=`takvim`, Overtime Studio=`plaza`, Makine=`disli`, Başka/Serbest Masa=`monitor`, Ortak Ofis=`tahta`.
+  Varsayılan atamalar: Chalk & Felt=`bilardo`, Fluff Frenzy=`pelus`, MarketSuite=`tezgah`, Uğrak=`takvim`, Overtime Studio=`plaza`, Makine=`disli`, Başka/Serbest Masa=`monitor`, Ortak Ofis=`tahta`.
 - Yerleşim: ofisin boş köşesinde; masaları/kafeteryayı itmez. Maket ayak izi `Maketler.boyut(tema)` ile gelir; sahne bunu ayırır.
 - Davranış: `working` durumundaki işçi (yalnız işçiler, müdür değil) 20–40 sn'de bir, 4–8 sn maketin başına yürür; maketin verdiği çalışma noktasında rolüne uygun durur,
   `Maketler.etkilesim(...)` ile hareket eder, sonra masasına döner. Aynı anda ≤2 kişi. Yoğunluk: `sakin` kimse gitmez; `normal` 1×; `yogun` 1,5×; `haldir` 2× + maket parlar.

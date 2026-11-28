@@ -1,6 +1,8 @@
 # Aynı anda tek Godot test süreci (RAM + ortak %TEMP%\ofis_test_kopyasi). calistir_v3.ps1'i kilitle sarar.
-# Kullanım: .\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v95a.gd [-Zaman 180]
+# Kullanım: .\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_plaza_cila.gd [-Zaman 180]
 param([int]$Ornek = 1, [string]$Betik = "res://tools/ekran_goruntusu_v3.gd", [int]$Zaman = 120)
+. "$PSScriptRoot/test_adlari.ps1"
+$Betik = Cevir-EskiBetikAdi $Betik
 $kilit = Join-Path $env:TEMP "overtime_test.kilit"
 $bas = Get-Date
 while ($true) {

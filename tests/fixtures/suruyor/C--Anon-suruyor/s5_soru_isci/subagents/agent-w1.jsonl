@@ -1,0 +1,2 @@
+{"parentUuid":null,"isSidechain":true,"type":"user","timestamp":"@T-25.3@","message":{"role":"user","content":"arastir"}}
+{"parentUuid":null,"isSidechain":true,"type":"assistant","timestamp":"@T-0.3@","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"w1a","name":"Grep","input":{}}]}}

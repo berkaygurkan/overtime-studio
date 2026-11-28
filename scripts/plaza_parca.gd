@@ -236,6 +236,14 @@ static func cati() -> Node3D:
 	for sx in [-1.0, 1.0]:
 		P.p(n, "b", Vector3(0.13, 0.03, 0.7), Vector3(2.9 + sx * 0.25, 0.3, 0.0), Color("ffd24a"))
 	P.p(n, "b", Vector3(0.5, 0.03, 0.13), Vector3(2.9, 0.3, 0.0), Color("ffd24a"))
+	# v10.1: çatı katı lambası (Stüdyo Direktörü binada çalışırken yanar; sahne_plaza görünürlüğü ayarlar)
+	var dl := P.grup(n, Vector3(3.9, 0.3, 0.95))
+	P.p(dl, "b", Vector3(0.2, 0.05, 0.2), Vector3(0, 0.02, 0), Color("39414f"))
+	P.p(dl, "b", Vector3(0.06, 0.34, 0.06), Vector3(0, 0.17, 0), Color("39414f"))
+	P.p(dl, "s", Vector3(0.14, 0, 0), Vector3(0, 0.42, 0), Color("b48cff"), {"glow": 1.0, "ad": "dir_lamba_ampul"})
+	P.p(dl, "b", Vector3(0.1, 0.03, 0.1), Vector3(0, 0.55, 0), Color("f2c14e"), {"glow": 1.0})
+	dl.visible = false
+	n.set_meta("dir_lamba", dl)
 	# anten
 	P.p(n, "c", Vector3(0.05, 2.2, 0), Vector3(1.3, 1.3, -1.0), Color("c4ccd6"))
 	P.p(n, "b", Vector3(0.55, 0.05, 0.05), Vector3(1.3, 0.95, -1.0), Color("c4ccd6"))
@@ -265,6 +273,7 @@ static func pen_x(i: int) -> float:
 static func pen_renk(d: String, gece: float, idx: int) -> Color:
 	match d:
 		"c": return Color("ffd679") if idx % 2 == 0 else Color("ffcd62")
+		"d": return Color("b48cff")   # v10.1: köşe ofis (Stüdyo Direktörü çalışıyor)
 		"b": return Color("f5a21f")
 		"l": return Color("7b6e58") if gece < 0.5 else Color("5b5144")
 	return Color("3d4c6e") if gece < 0.5 else Color("1a2038")
@@ -293,7 +302,7 @@ static func cephe(renk: Color, pencereler: Array, gece: float) -> Node3D:
 		var d := String(pdv.get("d", "k"))
 		P.p(n, "b", Vector3(PEN_W, ph, 0.04), Vector3(x, oy + pyc, CEPHE_Z), pen_renk(d, gece, i), {"glow": 1.0})
 		P.p(n, "b", Vector3(PEN_W + 0.12, 0.06, 0.1), Vector3(x, oy + PEN_Y0 - 0.03, CEPHE_Z + 0.02), Color("e9edf3"))   # denizlik
-		if d == "c" or d == "b":
+		if d == "c" or d == "b" or d == "d":
 			P.p(n, "b", Vector3(PEN_W - 0.1, 0.07, 0.01), Vector3(x, oy + PEN_Y1 - 0.12, CEPHE_Z + 0.025), Color(1, 1, 1, 0.5), {"glow": 1.0})   # tavan ışığı parıltısı
 		var kisiler: Array = pdv.get("kisiler", [])
 		if not kisiler.is_empty():   # v9d: buzlu cam gölgeleri (pencere başına en çok 2)

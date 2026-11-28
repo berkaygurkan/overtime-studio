@@ -26,7 +26,7 @@
 | tarayici (Haiku) | **Pip** | Stajyer | minik, hızlı |
 | serbest (general-purpose, Explore, Plan, web-fetch…) | **Sam** | Araştırmacı | her işe koşan |
 | Fluff Frenzy müdürü | **Geronimo** | Müdür | kullanıcı seçti |
-| MagicSell müdürü | **Morgan** | Müdür | |
+| MarketSuite müdürü | **Morgan** | Müdür | |
 | Uğrak müdürü | **Ruby** | Müdür | |
 | diğer şirketler (havuz) | **Felix, Juno, Milo, Vera** | Müdür | |
 - Aynı şirkette ikinci ana oturum: "**Geronimo #2**" (uzun "yardımcısı 1" yerine). Rol etiketi: "Müdür (2. masa)".
@@ -87,7 +87,7 @@ Karar: "bu oturum şu an ne yapıyor" metni şu sırayla seçilir; başlık en s
 3. **Hightower** — gökdelen. Daha ciddi.
 - **Kullanıcı "Overtime"ı seçti (2026-11-25).** Uygulamanın adı Overtime: pencere başlığı, exe adı (`Overtime.exe`), tepsi ipucu, çatı neonu "OVERTIME". Plaza'nın adı da "Overtime Plaza". Bu projenin şirketi "Overtime Studio" adıyla plazada kendi katında durur.
 - **Şirket ataması** (TASARIM_V4 §2'nin ilk adımı):
-  - `ayarlar.json` → `sirketler: {"Overtime": ["ofis", "8-bit", "plaza", "overtime"], "Fluff Frenzy": ["fluff", "pelus", "patch", "tess", "v7"], "MagicSell": ["magicsell", "magic-sell"], "Uğrak": ["uğrak", "ugrak", "randevu"]}`.
+  - `ayarlar.json` → `sirketler: {"Overtime": ["ofis", "8-bit", "plaza", "overtime"], "Fluff Frenzy": ["fluff", "pelus", "patch", "tess", "v7"], "MarketSuite": ["marketsuite", "market-suite"], "Uğrak": ["uğrak", "ugrak", "randevu"]}`.
   - Oturum başlığında (küçük harf) anahtar kelime geçerse o şirket olur. Geçmezse klasörden gelen kat geçerli.
   - Kullanıcının elle taşıması (sağ tık → "Şirkete taşı") sonraki turda.
 

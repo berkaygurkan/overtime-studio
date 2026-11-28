@@ -26,6 +26,9 @@ func _init() -> void:
 	_surum_ince()
 	_v10a_baglam_ve_bekleme()
 	_genis_kok_testi()
+	_v101_model()
+	_v102_zincir()
+	_v103_tur_say()
 	_canli_tarama()
 	if atlanan > 0:
 		print("ATLANDI: %d (kişisel eşleme yok)" % atlanan)
@@ -151,7 +154,7 @@ func _v9b_icerik_esleme() -> void:
 	esit_k("snooker başlık -> Chalk & Felt", c.call({"baslik": "Snooker masa profili", "proje": "C:/Users/pc/oyun/bilardo"}), "Chalk & Felt")
 	esit_k("ilk istek sinyali (bilardo doğduğu oturum)", c.call({"baslik": "Çevrimiçi masaüstü oyun fikri", "ilk_istek": "yahoo da tavla, bilardo gibi oyunlar vardı", "proje": "C:/Users/pc/OneDrive/Desktop/game"}), "Chalk & Felt")
 	esit_k("ilk istek: Overtime devir", c.call({"baslik": "Side", "ilk_istek": "[devir] Overtime (C:/Users/pc/oyun/ofis) Godot", "proje": "C:/Users/pc/OneDrive/Desktop/game"}), "Overtime Studio")
-	esit_k("başlık ilk istekten önce", c.call({"baslik": "MagicSell logo", "ilk_istek": "[devir] Overtime", "proje": "C:/x/game"}), "MagicSell")
+	esit_k("başlık ilk istekten önce", c.call({"baslik": "MarketSuite logo", "ilk_istek": "[devir] Overtime", "proje": "C:/x/game"}), "MarketSuite")
 	esit_k("ofis klasörü -> Overtime Studio", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/ofis"}), "Overtime Studio")
 	esit_k("düz 'ofis' sözcüğü Overtime DEĞİL", ok.sirket_icerik({"baslik": "ofis kirası sözleşmesi", "son_istek": "plaza otel"}), "")
 	# anahtar kelime temizliği: v7 / patch / tess artık Fluff Frenzy değil
@@ -164,7 +167,7 @@ func _v9b_icerik_esleme() -> void:
 				hata += 1
 				print("  X kısa/riskli anahtar kelime: ", sirket, " -> ", kw)
 	# cwd yol parçaları
-	esit_k("alt klasör (magic-sell/frontend) -> MagicSell", c.call({"baslik": "Usage görüntüleme", "proje": "C:/Users/pc/magic/magic-sell/frontend"}), "MagicSell")
+	esit_k("alt klasör (market-suite/frontend) -> MarketSuite", c.call({"baslik": "Usage görüntüleme", "proje": "C:/Users/pc/shop/market-suite/frontend"}), "MarketSuite")
 	esit_k("Makine (oyun/oyun)", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/oyun"}), "Makine")
 	esit_k("oyun kapsayıcısı başka klasörü Makine yapmaz", c.call({"baslik": "Selam", "proje": "C:/Users/pc/oyun/yenioyun"}), "yenioyun")
 	esit_k("transcript klasör adı (cwd yok)", ok._kat_adi("C--Users-pc-oyun-pelus"), "Fluff Frenzy")
@@ -204,7 +207,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 	ok.oturum_sirket = {}
 	esit_k("gruplar ayardan", ok.gruplar, {"Başka": ["Uğrak"]})
 	# testin kendi eşlemesi: kişisel ayar olsun olmasın aynı mantık denenir
-	ok.sirketler = {"Fluff Frenzy": ["fluff"], "Başka": ["baska-site"], "Uğrak": ["uğrak", "ugrak"], "MagicSell": ["magicsell", "magic-sell"]}
+	ok.sirketler = {"Fluff Frenzy": ["fluff"], "Başka": ["baska-site"], "Uğrak": ["uğrak", "ugrak"], "MarketSuite": ["marketsuite", "market-suite"]}
 	ok.gruplar = {"Başka": ["Uğrak"]}
 	esit("katla_gun varsayılan 7", ok.katla_gun, 7.0)
 	var simdi := 2000000000.0
@@ -216,7 +219,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 			l.append(_o("b1", "baska-site düzeni", "C:/x/baska-site", simdi - 5000.0, simdi - 5000.0))
 		l.append(_o("u1", "Uğrak panel", "C:/x/ugrak", ugrak_son, ugrak_mt))
 		l.append(_o("u2", "Uğrak rakipler", "C:/x/ugrak", ugrak_son - 1000.0, ugrak_mt))
-		l.append(_o("m1", "MagicSell logo", "C:/x/magic-sell", simdi - 9000.0, simdi - 9000.0))
+		l.append(_o("m1", "MarketSuite logo", "C:/x/market-suite", simdi - 9000.0, simdi - 9000.0))
 		return l
 	# 1) Uğrak etkin: ayrı kat, grup alanları, bitişik sıra (ana önce)
 	var katlar: Array = ok.katlari_kur(yeni.call(simdi - 60.0, simdi - 60.0), simdi)
@@ -229,7 +232,7 @@ func _v9b_gruplar_ve_katlama() -> void:
 	esit("etkin: grup bitişik (Başka hemen altında Uğrak)", adlar.find("Uğrak") - adlar.find("Başka"), 1)
 	esit("etkin: grup en yeni üyenin yerinde (Uğrak 60 sn önce > Fluff Frenzy 100 sn)", adlar[0], "Başka")
 	esit("etkin: oturum sayısı", (_kat(katlar, "Uğrak")["managers"] as Array).size(), 2)
-	esit("etkin: grupsuz katta alt_odalar yok", _kat(katlar, "MagicSell").has("alt_odalar"), false)
+	esit("etkin: grupsuz katta alt_odalar yok", _kat(katlar, "MarketSuite").has("alt_odalar"), false)
 	# 2) 6 gün sessiz: hâlâ ayrı kat (48 saat dışı olsa da katla_gun penceresinde gösterilir)
 	katlar = ok.katlari_kur(yeni.call(simdi - 6.0 * gun, simdi - 6.0 * gun), simdi)
 	esit("6 gün: Uğrak hâlâ ayrı kat (mtime 48 saat dışı, katla_gun içi)", _adlar(katlar).has("Uğrak"), true)
@@ -284,7 +287,7 @@ func _v9b_ad_gecisi() -> void:
 	if FileAccess.file_exists(yol):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(yol))
 	var f0 := FileAccess.open(yol, FileAccess.WRITE)
-	f0.store_string(JSON.stringify({"isimler": {"mudur": {"Merkez": "Selin"}}, "havuz_atama": {"Merkez": "Vera", "MagicSell": "Juno"},
+	f0.store_string(JSON.stringify({"isimler": {"mudur": {"Merkez": "Selin"}}, "havuz_atama": {"Merkez": "Vera", "MarketSuite": "Juno"},
 		"mudur_sira": {"s1": 1, "s2": 2}, "mudur_sira_son": {"s1": 1000.0, "s2": 1000.0}, "bosverilen": {"x": 5.0}}))
 	f0.close()
 	Isimler.gecis_haritasi(yol, {"Merkez": "Ortak Ofis"})   # kişisel "yeniden_adlandir" yokken de çalışsın (idempotent)
@@ -292,7 +295,7 @@ func _v9b_ad_gecisi() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(yol))
 	esit("dosyada Merkez kalmadı (havuz_atama)", d["havuz_atama"].has("Merkez"), false)
 	esit("havuz_atama taşındı", d["havuz_atama"].get("Ortak Ofis", ""), "Vera")
-	esit("başka şirket atamasına dokunulmadı", d["havuz_atama"].get("MagicSell", ""), "Juno")
+	esit("başka şirket atamasına dokunulmadı", d["havuz_atama"].get("MarketSuite", ""), "Juno")
 	esit("kullanıcı müdür adı taşındı", [d["isimler"]["mudur"].has("Merkez"), d["isimler"]["mudur"].get("Ortak Ofis", "")], [false, "Selin"])
 	esit("mudur_sira korunur", d["mudur_sira"], {"s1": 1.0, "s2": 2.0})
 	esit("diğer alanlar korunur", d["bosverilen"], {"x": 5.0})
@@ -458,15 +461,15 @@ func _v7_testleri() -> void:
 	if FileAccess.file_exists(yol):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(yol))
 	var f0 := FileAccess.open(yol, FileAccess.WRITE)
-	f0.store_string(JSON.stringify({"isimler": {"isci": {"uygulayici": "Kodcu Kemal", "tarayici": "Pippo"}, "mudur": {"MagicSell": "Sihirbaz Selim"}}}))
+	f0.store_string(JSON.stringify({"isimler": {"isci": {"uygulayici": "Kodcu Kemal", "tarayici": "Pippo"}, "mudur": {"MarketSuite": "Sihirbaz Selim"}}}))
 	f0.close()
 	Isimler.yukle(yol)
 	esit("isim: eski varsayilan yeniye gecer", Isimler.isci_ad("uygulayici"), "Max")
 	esit("isim: elle degisen korunur", Isimler.isci_ad("tarayici"), "Pippo")
-	esit("isim: eski mudur varsayilani gecer", Isimler.mudur_temel("MagicSell"), "Morgan")
+	esit("isim: eski mudur varsayilani gecer", Isimler.mudur_temel("MarketSuite"), "Morgan")
 	esit("isim: roller", [Isimler.isci_ad("kidemli"), Isimler.isci_ad("asset-ustasi"), Isimler.isci_ad("test-kosucu"), Isimler.isci_ad("bilinmeyen")], ["Ada", "Iris", "Otto", "Sam"])
 	esit("rol etiketleri", [Sprites.unvan("kidemli"), Sprites.unvan("uygulayici"), Sprites.unvan("asset-ustasi"), Sprites.unvan("test-kosucu"), Sprites.unvan("tarayici"), Sprites.unvan("Explore")],
-		["Kıdemli Mühendis", "Geliştirici", "Görsel Sanatçı", "Test Uzmanı", "Stajyer", "Araştırmacı"])
+		Dil.ta(["Kıdemli Mühendis", "Geliştirici", "Görsel Sanatçı", "Test Uzmanı", "Stajyer", "Araştırmacı"]))
 	var v := {"now": 1000.0, "floors": [{"key": "Fluff Frenzy", "name": "Fluff Frenzy", "managers": [
 		{"id": "a", "state": "working", "last_active": 900.0, "workers": [{"type": "uygulayici"}]},
 		{"id": "b", "state": "idle", "last_active": 800.0, "workers": []}]}]}
@@ -475,7 +478,7 @@ func _v7_testleri() -> void:
 	var m_b: Dictionary = v["floors"][0]["managers"][1]
 	esit("isim: ilk Geronimo", m_a["ad"], "Geronimo")
 	esit("isim: ikinci Geronimo #2", m_b["ad"], "Geronimo #2")
-	esit("isim: rol 2. masa", m_b["rol"], "Müdür (2. masa)")
+	esit("isim: rol 2. masa", m_b["rol"], Dil.t("Müdür (%d. masa)") % 2)
 	# v10: İngilizce roller / etiketler (Dil.kod = "en"); sonra Türkçeye dön
 	var dil0 := Dil.kod
 	Dil.kod = "en"
@@ -524,12 +527,12 @@ func _v7_testleri() -> void:
 	for p2 in [eski, yeni]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p2))
 	# araç fiilleri
-	esit("fiil: Bash", Serit.arac_fiil("Bash"), "komut çalıştırıyor")
-	esit("fiil: test-kosucu Bash", Serit.arac_fiil("Bash", "test-kosucu"), "test koşuyor")
-	esit("fiil: dosya", [Serit.arac_fiil("Read"), Serit.arac_fiil("Grep"), Serit.arac_fiil("Glob")], ["dosya okuyor", "dosya okuyor", "dosya okuyor"])
-	esit("fiil: web", [Serit.arac_fiil("WebSearch"), Serit.arac_fiil("WebFetch")], ["web'de arıyor", "web'de arıyor"])
-	esit("fiil: kod", [Serit.arac_fiil("Edit"), Serit.arac_fiil("Write")], ["kod yazıyor", "kod yazıyor"])
-	esit("fiil: blender", Serit.arac_fiil("mcp__blender__execute_blender_code"), "Blender'da çalışıyor")
+	esit("fiil: Bash", Serit.arac_fiil("Bash"), Dil.t("komut çalıştırıyor"))
+	esit("fiil: test-kosucu Bash", Serit.arac_fiil("Bash", "test-kosucu"), Dil.t("test koşuyor"))
+	esit("fiil: dosya", [Serit.arac_fiil("Read"), Serit.arac_fiil("Grep"), Serit.arac_fiil("Glob")], [Dil.t("dosya okuyor"), Dil.t("dosya okuyor"), Dil.t("dosya okuyor")])
+	esit("fiil: web", [Serit.arac_fiil("WebSearch"), Serit.arac_fiil("WebFetch")], [Dil.t("web'de arıyor"), Dil.t("web'de arıyor")])
+	esit("fiil: kod", [Serit.arac_fiil("Edit"), Serit.arac_fiil("Write")], [Dil.t("kod yazıyor"), Dil.t("kod yazıyor")])
+	esit("fiil: blender", Serit.arac_fiil("mcp__blender__execute_blender_code"), Dil.t("Blender'da çalışıyor"))
 	# kaydırıcı
 	var kz := Kaydirici.new()
 	kz.duzen(Rect2(0, 0, 400, 100), Rect2(390, 0, 10, 100), 400.0, 100.0)
@@ -590,7 +593,7 @@ func _guncel_sirasi_ve_bosver() -> void:
 	esit("guncel: soru onde", O.guncel_is_sec("v76'ya geçeyim mi?", "Adım", "v75 bitti. Detay.", "Önceki", "Başlık"), "v76'ya geçeyim mi?")
 	esit("guncel: adim ikinci", O.guncel_is_sec("", "Boss animasyonu", "v75 bitti. Detay.", "Önceki", "Başlık"), "Boss animasyonu")
 	esit("guncel: recap ucuncu", O.guncel_is_sec("", "", "v75 bitti: boss eklendi. Detay.", "Önceki", "Başlık"), "v75 bitti: boss eklendi")
-	esit("guncel: Son: onekli", O.guncel_is_sec("", "", "", "Testi koş", "Başlık"), "Son: Testi koş")
+	esit("guncel: Son: onekli", O.guncel_is_sec("", "", "", "Testi koş", "Başlık"), Dil.t("Son: ") + "Testi koş")
 	esit("guncel: baslik en son", O.guncel_is_sec("", "", "", "", "Chat başlığı"), "Chat başlığı")
 	esit("guncel: markdown temiz", O.guncel_is_sec("**Devam** [edeyim](x) mi?", "", "", "", ""), "Devam edeyim mi?")
 	esit("son tamam adim", O.son_tamam_adim([{"content": "A", "status": "completed"}, {"content": "B", "status": "completed"}, {"content": "C", "status": "pending"}]), "B")
@@ -913,7 +916,7 @@ func _secenek_testleri() -> void:
 	esit("AskUserQuestion cevaplandı: waiting değil", String(r.get("state", "?")) != "waiting", true)
 	esit("seçenek temizliği (Recommended)", Detay.secenek_temiz("Ortak Ofis (Recommended)"), "Ortak Ofis")
 	var kd := Kart.icerik({"tur": "bekliyor", "kat": "Overtime", "ad": "Felix", "soru": "Hangi tur?", "secenekler": ["A (Recommended)", "B"], "zaman": 0.0})
-	esit("kart alt satırı seçenekler", String(kd["alt"]), "A / B · az önce")
+	esit("kart alt satırı seçenekler", String(kd["alt"]), "A / B · " + Dil.t("az önce"))
 	for f in DirAccess.get_files_at(pdir):
 		DirAccess.remove_absolute(pdir + "/" + f)
 	DirAccess.remove_absolute(pdir)
@@ -944,8 +947,8 @@ x"), "Chalk & Felt")
 	esit("CLAUDE.md Overtime (eski adı Ofis)", ProjeKimlik.claude_md_adi("# Overtime (eski adı Ofis) — Claude"), "Overtime")
 	esit("CLAUDE.md kalıpsız başlık ad değil", ProjeKimlik.claude_md_adi("# Fluff Frenzy (Godot 4.7.2) — proje notları
 "), "")
-	esit("package displayName", ProjeKimlik.package_adi("{\"name\":\"magic-sell\",\"displayName\":\"MagicSell Pro\"}"), "MagicSell Pro")
-	esit("package yalnız name -> ad yok", ProjeKimlik.package_adi("{\"name\":\"magic-sell\"}"), "")
+	esit("package displayName", ProjeKimlik.package_adi("{\"name\":\"market-suite\",\"displayName\":\"MarketSuite Pro\"}"), "MarketSuite Pro")
+	esit("package yalnız name -> ad yok", ProjeKimlik.package_adi("{\"name\":\"market-suite\"}"), "")
 	esit("kural: farklı ad -> değiştir", ProjeKimlik.ad_uygun("Chalk & Felt", "Oyun Salonu"), true)
 	esit("kural: Overtime ⊂ Overtime Studio -> değişmez", ProjeKimlik.ad_uygun("Overtime", "Overtime Studio"), false)
 	esit("kural: büyük/küçük harf duyarsız içerme", ProjeKimlik.ad_uygun("FLUFF FRENZY", "Fluff Frenzy"), false)
@@ -1062,7 +1065,7 @@ func _v92_logo_ve_tema() -> void:
 	esit("logo alfa yalnız 0/1", yar, 0)
 	var rz := Logo.rozet("Chalk & Felt", Color("2a7f62"))
 	esit("rozet 32x32", [rz.get_width(), rz.get_height()], [32, 32])
-	esit("baş harfler", [Logo.bas_harfler("Chalk & Felt"), Logo.bas_harfler("Fluff Frenzy"), Logo.bas_harfler("MagicSell"), Logo.bas_harfler("Ortak Ofis"), Logo.bas_harfler("Serbest Masa Ek Ad")], ["C&F", "FF", "MS", "OO", "SME"])
+	esit("baş harfler", [Logo.bas_harfler("Chalk & Felt"), Logo.bas_harfler("Fluff Frenzy"), Logo.bas_harfler("MarketSuite"), Logo.bas_harfler("Ortak Ofis"), Logo.bas_harfler("Serbest Masa Ek Ad")], ["C&F", "FF", "MS", "OO", "SME"])
 	# tema tahmini
 	esit("tema: ayardaki varsayılan", MaketTema.sec("Chalk & Felt", ""), "bilardo")
 	esit("tema tahmin: oyun -> atari", MaketTema.tahmin("Zeta Oyun", "C:/x/zeta"), "atari")
@@ -1165,10 +1168,10 @@ func _v10a_baglam_ve_bekleme() -> void:
 	Bekleme.sahte_sn = 10000.0
 	esit("yaş: bekliyor", Bekleme.yas_sn({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), 840.0)
 	esit("yaş: bekliyor değil", Bekleme.yas_sn({"state": "working", "bekleme_bas": 9000.0}), -1.0)
-	esit("metin 14 dk", Bekleme.bekliyor_metni({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), "Seni bekliyor · 14 dk")
-	esit("metin şimdi", Bekleme.yas_metni(20.0), "şimdi")
-	esit("metin 2 sa 5 dk", Bekleme.yas_metni(7500.0), "2 sa 5 dk")
-	esit("metin gün", Bekleme.yas_metni(3.0 * 86400.0), "3 gün")
+	esit("metin 14 dk", Bekleme.bekliyor_metni({"state": "waiting", "bekleme_bas": 10000.0 - 840.0}), Dil.t("Seni bekliyor · %s") % (Dil.t("%d dk") % 14))
+	esit("metin şimdi", Bekleme.yas_metni(20.0), Dil.t("şimdi"))
+	esit("metin 2 sa 5 dk", Bekleme.yas_metni(7500.0), Dil.t("%d sa %d dk") % [2, 5])
+	esit("metin gün", Bekleme.yas_metni(3.0 * 86400.0), Dil.t("%d gün") % 3)
 	esit("renk taze kehribar", Bekleme.renk(240.0), Bekleme.KEHRIBAR)
 	esit("renk yaşlı", Bekleme.renk(2400.0), Bekleme.KEHRIBAR_YASLI)
 	esit("nabız yaşlı 2x", Bekleme.nabiz_sn(2400.0), 1.0)
@@ -1176,6 +1179,217 @@ func _v10a_baglam_ve_bekleme() -> void:
 	var z := Bekleme.kat_ozet(kat)
 	esit("kat özeti", [z["bekleyen"], z["en_eski_sn"], z["en_eski_ad"], z["arka"]], [2, 1000.0, "Ada", 1])
 	esit("katlar özeti", Bekleme.katlar_ozet([kat, {"managers": [{"state": "waiting", "bekleme_bas": 5000.0}]}])["en_eski_sn"], 5000.0)
-	esit("token metni", [Bekleme.token_metni(312000), Bekleme.token_metni(1000000), Bekleme.token_metni(1200000)], ["≈312k", "≈1M", "≈1,2M"])
-	esit("baglam metni", Bekleme.baglam_metni(O.baglam_hesapla(430000, ay)), "Bağlam ≈430k / 1M · yeni oturum öner")
+	esit("token metni", [Bekleme.token_metni(312000), Bekleme.token_metni(1000000), Bekleme.token_metni(1200000)], ["≈312k", "≈1M", "≈1.2M" if Dil.en_mi() else "≈1,2M"])
+	esit("baglam metni", Bekleme.baglam_metni(O.baglam_hesapla(430000, ay)), Dil.t("Bağlam %s / %s") % ["≈430k", "1M"] + Dil.t(" · yeni oturum öner"))
 	Bekleme.sahte_sn = -1.0
+
+## v10.2: üretim zinciri. Geçici Claude-Data: direktör (fable) -> 3 şerit (elle etiketli, başlıksız, başka projede)
+## -> devir halkaları (eski/boşta, biri etkin torunlu) + döngü + kayıp üst + pencere dışı üst + 2x120 KB dolgu ortasında spawnedFrom.
+func _v102_zincir() -> void:
+	print("== v10.2 üretim zinciri")
+	var eski_kisisel := OS.get_environment("OFIS_KISISEL")
+	var eski_yol := AyarKaynak.kullanici_yolu
+	OS.set_environment("OFIS_KISISEL", "0")
+	AyarKaynak.kullanici_yolu = "user://t_ayar102.json"
+	_yaz(ProjectSettings.globalize_path(AyarKaynak.kullanici_yolu), JSON.stringify({"oturum_sirket": {"z-": "Zorba", "b-": "Başka"}}))
+	var kok := ProjectSettings.globalize_path("user://t_kok102")
+	var cd := ProjectSettings.globalize_path("user://t_claude_data102")
+	var dz := cd + "/hesap/claude-code-sessions/a1/b1"
+	# transcript: tip calisiyor | bekliyor | bosta; dk = son mesajın kaç dakika önce olduğu
+	var tr := func(id: String, cwd: String, dk: float, tip: String, istek: String, model := "claude-opus-5-5") -> void:
+		var pdir := kok + "/" + cwd.get_file()
+		DirAccess.make_dir_recursive_absolute(pdir)
+		var f := FileAccess.open(pdir + "/" + id + ".jsonl", FileAccess.WRITE)
+		f.store_line(_sat({"type": "user", "timestamp": _iso_once(dk + 1.0), "cwd": cwd, "message": {"role": "user", "content": istek}}))
+		if tip == "calisiyor":
+			f.store_line(_sat({"type": "assistant", "timestamp": _iso_once(dk), "message": {"model": model, "stop_reason": "tool_use",
+				"content": [{"type": "tool_use", "id": "tu_" + id, "name": "Bash", "input": {"command": "x"}}]}}))
+		else:
+			f.store_line(_sat({"type": "assistant", "timestamp": _iso_once(dk), "message": {"model": model, "stop_reason": "end_turn",
+				"content": [{"type": "text", "text": "Hangisini seçeyim?" if tip == "bekliyor" else "Tamam, bitti."}]}}))
+		f.close()
+	# local json: ust "" = spawnedFrom yok
+	var lj := func(lid: String, cli: String, cwd: String, baslik: String, ust: String, ust_baslik := "", model := "claude-opus-5-5", dolgu := false) -> void:
+		var s := "{\"sessionId\":\"%s\",\"cliSessionId\":\"%s\",\"cwd\":%s,\"model\":\"%s\"" % [lid, cli, JSON.stringify(cwd), model]
+		if baslik != "":
+			s += ",\"title\":%s,\"titleSource\":\"auto\"" % JSON.stringify(baslik)
+		if dolgu:
+			s += ",\"pad1\":\"" + "p".repeat(120000) + "\""
+		if ust != "":
+			s += ",\"spawnedFrom\":" + JSON.stringify({"sessionId": ust, "taskId": "task_1", "title": ust_baslik, "sideSession": true, "name": "kisa-" + cli})
+			s += ",\"startChain\":{\"firstSessionId\":\"%s\",\"depth\":1}" % ust
+		if dolgu:
+			s += ",\"pad2\":\"" + "p".repeat(120000) + "\""
+		_yaz(dz + "/" + lid + ".json", s + ",\"lastAssistantCliSessionId\":\"%s\"}" % cli)
+	var Z := "C:/x/zorba"
+	tr.call("z-dir", Z, 1.0, "calisiyor", "Direktör işleri", "claude-fable-5-2")
+	lj.call("local_D", "z-dir", Z, "Zorba Direktör", "local_YT", "YouTube tepe", "claude-fable-5-2")
+	lj.call("local_YT", "yt-cli", "C:/x/youtube", "YouTube Playables tepe", "")   # transcript yok, başka proje
+	tr.call("z-oyn", Z, 2.0, "calisiyor", "Oynanış işleri")
+	lj.call("local_S1", "z-oyn", Z, "Zorba Oynanış şeridi: v99 denge", "local_D", "Zorba Direktör")
+	tr.call("z-cik", Z, 10.0, "bekliyor", "Zorba v12: Çıkış hazırlığı yap")
+	lj.call("local_S2", "z-cik", "C:\\x\\zorba", "", "local_D", "Zorba Direktör", "claude-opus-5-5", true)   # başlıksız + dolgu
+	tr.call("b-gor", "C:/x/baska", 30.0, "bosta", "Görsel cila: v3 detay")
+	lj.call("local_S3", "b-gor", "C:/x/baska", "Görsel cila: v3 detay", "local_D", "Zorba Direktör")
+	# devir dalı A (Çıkış altında, hepsi boşta): A1 2 gün, A2 3 saat (çocuklu), A3 26 saat
+	tr.call("z-a1", Z, 2880.0, "bosta", "a1")
+	lj.call("local_A1", "z-a1", Z, "Zorba v98 devir", "local_S2")
+	tr.call("z-a2", Z, 180.0, "bosta", "a2")
+	lj.call("local_A2", "z-a2", Z, "Zorba Ses şeridi: v98", "local_A1")
+	tr.call("z-a3", Z, 1560.0, "bosta", "a3")
+	lj.call("local_A3", "z-a3", Z, "Zorba v99 devir", "local_A2")
+	# dal B (Oynanış altında): B1 eski ama torunu B2 çalışıyor
+	tr.call("z-b1", Z, 2880.0, "bosta", "b1")
+	lj.call("local_B1", "z-b1", Z, "B1", "local_S1")
+	tr.call("z-b2", Z, 1.0, "calisiyor", "b2")
+	lj.call("local_B2", "z-b2", Z, "B2", "local_B1")
+	# döngü + kayıp üst + pencere dışı üst (yalnız local dosyası var)
+	tr.call("z-c1", Z, 60.0, "bosta", "c1")
+	lj.call("local_C1", "z-c1", Z, "C1", "local_C2")
+	tr.call("z-c2", Z, 60.0, "bosta", "c2")
+	lj.call("local_C2", "z-c2", Z, "C2", "local_C1")
+	tr.call("z-k1", Z, 60.0, "bosta", "k1")
+	lj.call("local_K1", "z-k1", Z, "K1", "local_YOK", "Kayıp üst başlığı")
+	tr.call("z-k2", Z, 60.0, "bosta", "k2")
+	lj.call("local_K2", "z-k2", Z, "K2", "local_P0")
+	lj.call("local_P0", "p0-cli", Z + "/alt", "Eski tepe oturumu", "")
+	var ok = O.new(kok)
+	ok.claude_data_kok = cd
+	O.serit_kaydet("local_S1", "  Oyun  ")
+	var d: Dictionary = ok.tara()
+	var mm := {}
+	var katlar := {}
+	for fl in d["floors"]:
+		katlar[String(fl["name"])] = fl
+		for m in fl["managers"]:
+			mm[String(m["id"])] = m
+	esit("zincir: katlar", [katlar.has("Zorba"), katlar.has("Başka"), mm.size()], [true, true, 13])
+	var M := func(id: String) -> Dictionary:
+		return mm.get(id, {})
+	esit("zincir: direktör rütbe + üst başka projede dolu", [M.call("z-dir").get("rutbe"), M.call("z-dir").get("ust"), M.call("z-dir").get("ust_mid")], ["direktor", "local_YT", ""])
+	esit("zincir: direktör kökü kendisi (proje sınırı)", [M.call("z-dir").get("kok"), M.call("z-dir").get("derinlik")], ["local_D", 0])
+	esit("zincir: üst başlık local title'dan", M.call("z-dir").get("ust_baslik"), "YouTube Playables tepe")
+	esit("zincir: S1 elle etiket", [M.call("z-oyn").get("rutbe"), M.call("z-oyn").get("serit"), M.call("z-oyn").get("serit_kaynak")], ["serit", "Oyun", "kullanici"])
+	esit("zincir: S1 ust_mid", M.call("z-oyn").get("ust_mid"), "z-dir")
+	esit("zincir: S2 dolgu ortası spawnedFrom", [M.call("z-cik").get("ust"), M.call("z-cik").get("ust_mid"), M.call("z-cik").get("derinlik")], ["local_D", "z-dir", 1])
+	esit("zincir: S2 başlıksız -> tahmin", [M.call("z-cik").get("rutbe"), M.call("z-cik").get("serit"), M.call("z-cik").get("serit_kaynak")], ["serit", "Çıkış", "tahmin"])
+	esit("zincir: S3 başka projede şerit, kök kendisi", [M.call("b-gor").get("rutbe"), M.call("b-gor").get("ust_mid"), M.call("b-gor").get("kok"), M.call("b-gor").get("derinlik")], ["serit", "z-dir", "local_S3", 0])
+	esit("zincir: S3 tahmin (sürüm atılır)", M.call("b-gor").get("serit"), "Görsel cila")
+	esit("zincir: A3 derinlik/kok", [M.call("z-a3").get("kok"), M.call("z-a3").get("derinlik"), M.call("z-a3").get("ata")], ["local_D", 4, ["local_D", "local_S2", "local_A1", "local_A2"]])
+	esit("zincir: devir halkası rütbesiz", [M.call("z-a1").get("rutbe"), M.call("z-a2").get("rutbe")], ["", ""])
+	esit("zincir: başlıkta 'X şeridi' (rütbesiz de)", [M.call("z-a2").get("serit"), M.call("z-a2").get("serit_kaynak")], ["Ses", "baslik"])
+	esit("zincir: rütbesiz başlıksız şerit yok", [M.call("z-a1").get("serit"), M.call("z-a1").get("serit_kaynak")], ["", ""])
+	esit("zincir: cocuk_say", [M.call("z-dir").get("cocuk_say"), M.call("z-a2").get("cocuk_say"), M.call("z-a3").get("cocuk_say")], [3, 1, 0])
+	esit("zincir: etkin torun", [M.call("z-b1").get("torun_etkin"), M.call("z-oyn").get("torun_etkin"), M.call("z-a1").get("torun_etkin"), M.call("z-dir").get("torun_etkin")], [true, true, false, true])
+	var c1: Dictionary = M.call("z-c1")
+	esit("zincir: döngü korumalı", [c1.get("ust"), c1.get("kok"), c1.get("derinlik")], ["local_C2", "local_C2", 1])
+	esit("zincir: kayıp üst", [M.call("z-k1").get("ust"), M.call("z-k1").get("ust_mid"), M.call("z-k1").get("kok"), M.call("z-k1").get("ust_baslik")], ["local_YOK", "", "local_K1", "Kayıp üst başlığı"])
+	esit("zincir: pencere dışı üst (cwd alt klasör, aynı proje)", [M.call("z-k2").get("ust"), M.call("z-k2").get("ust_mid"), M.call("z-k2").get("kok"), M.call("z-k2").get("derinlik"), M.call("z-k2").get("ust_baslik")], ["local_P0", "", "local_P0", 1, "Eski tepe oturumu"])
+	esit("zincir: iç harita (ad_kisa, cwd kaçışı, Türkçe başlık)", [ok._local_bilgi["local_S2"]["ad_kisa"], ok._local_bilgi["local_S2"]["cwd"], ok._local_bilgi["local_S1"]["baslik"], ok._local_cli["local_S2"]], ["kisa-z-cik", "C:\\x\\zorba", "Zorba Oynanış şeridi: v99 denge", ["z-cik"]])
+	# Zincir yardımcıları
+	var simdi := float(d["now"])
+	var zk: Dictionary = katlar["Zorba"]
+	var cc: Array = Zincir.cocuklar(zk, "local_D")
+	esit("Zincir.cocuklar (son etkinlik azalan, katta olanlar)", cc.map(func(x): return x["id"]), ["z-oyn", "z-cik"])
+	esit("Zincir.yol", Zincir.yol(zk, M.call("z-b2")).map(func(x): return x["id"]), ["z-dir", "z-oyn", "z-b1", "z-b2"])
+	esit("Zincir.yol katta olmayan halka atlanır", Zincir.yol(zk, M.call("z-k2")).map(func(x): return x["id"]), ["z-k2"])
+	esit("Zincir.arsivde_mi dallar", [Zincir.arsivde_mi(M.call("z-a1"), simdi), Zincir.arsivde_mi(M.call("z-a2"), simdi), Zincir.arsivde_mi(M.call("z-a3"), simdi),
+		Zincir.arsivde_mi(M.call("z-b1"), simdi), Zincir.arsivde_mi(M.call("z-c1"), simdi), Zincir.arsivde_mi(M.call("z-cik"), simdi)], [true, true, true, false, false, false])
+	var oz := Zincir.ozet(zk, simdi)
+	esit("Zincir.ozet sayıları", [oz["direktorler"].size(), oz["seritler"].size(), oz["arsiv"].size(), oz["gorunen"].size()], [1, 2, 4, 8])   # v10.7: away müdür arşivde (görünen sayılmaz)
+	# saf dallar
+	var t := 100000.0
+	esit("arsiv: direktör asla", Zincir.arsivde_mi({"state": "away", "rutbe": "direktor", "last_active": 0.0}, t), false)
+	esit("arsiv: şerit 1 günden eski boşta", Zincir.arsivde_mi({"state": "idle", "rutbe": "serit", "last_active": t - 90000.0}, t), true)
+	esit("arsiv: şerit 3 sa çocuklu kalır", Zincir.arsivde_mi({"state": "idle", "rutbe": "serit", "cocuk_say": 2, "last_active": t - 10800.0}, t), false)
+	esit("arsiv: sıradan 3 sa çocuksuz kalır", Zincir.arsivde_mi({"state": "idle", "rutbe": "", "cocuk_say": 0, "last_active": t - 10800.0}, t), false)
+	esit("arsiv: sıradan 1 sa çocuklu kalır", Zincir.arsivde_mi({"state": "idle", "rutbe": "", "cocuk_say": 1, "last_active": t - 3600.0}, t), false)
+	esit("arsiv: etkin torunlu eski kalır", Zincir.arsivde_mi({"state": "away", "rutbe": "", "torun_etkin": true, "last_active": 0.0}, t), false)
+	esit("arsiv: bekleyen eski kalır", Zincir.arsivde_mi({"state": "waiting", "rutbe": "", "last_active": 0.0}, t), false)
+	esit("ozet: çalışan işçi", Zincir.ozet({"managers": [{"workers": [{"state": "working"}, {"state": "done"}]}, {"workers": [{"state": "working"}]}]}, t)["calisan_isci"], 2)
+	esit("serit_basliktan", [O.serit_basliktan("FF Oynanış şeridi: v99 …"), O.serit_basliktan("FF Çıkış şeridi: taşı"), O.serit_basliktan("Gameplay lane: v3"), O.serit_basliktan("şeritler arası")], ["Oynanış", "Çıkış", "Gameplay", ""])
+	esit("serit_tahmin", [O.serit_tahmin("FF v99: Oynanış cila", "Fluff Frenzy"), O.serit_tahmin("Fluff Frenzy — Görsel: v12", "Fluff Frenzy"), O.serit_tahmin("Overtime v10.2 Uzun sözcüklerdenoluşan", "X")], ["Oynanış cila", "Görsel", "Uzun"])
+	# elle etiket silme
+	O.serit_kaydet("local_S1", "")
+	var d2: Dictionary = ok.tara()
+	var s1b := {}
+	for fl in d2["floors"]:
+		for m in fl["managers"]:
+			if m["id"] == "z-oyn":
+				s1b = m
+	esit("zincir: etiket silinince başlıktan", [s1b.get("serit"), s1b.get("serit_kaynak"), s1b.get("rutbe")], ["Oynanış", "baslik", "serit"])
+	esit("zincir: serit_kaydet ayarlar.json'a yazmaz", FileAccess.get_file_as_string("res://ayarlar.json").find("serit_etiketleri") < 0, true)
+	# temizlik
+	for p in [kok + "/zorba", kok + "/baska", dz]:
+		for f in DirAccess.get_files_at(p):
+			DirAccess.remove_absolute(p + "/" + f)
+	for p in [kok + "/zorba", kok + "/baska", kok, dz, cd + "/hesap/claude-code-sessions/a1", cd + "/hesap/claude-code-sessions", cd + "/hesap", cd]:
+		DirAccess.remove_absolute(p)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(AyarKaynak.kullanici_yolu))
+	AyarKaynak.kullanici_yolu = eski_yol
+	AyarKaynak.surum += 1
+	OS.set_environment("OFIS_KISISEL", eski_kisisel)
+
+
+## v10.1: müdür modeli (son gerçek asistan mesajı) + dizi prompt'lu queued_command oturumu atmaz.
+func _v101_model() -> void:
+	print("== v10.1 model")
+	var U := {"type": "user", "timestamp": "2026-11-25T10:00:00.000Z", "cwd": "C:/x/p", "message": {"role": "user", "content": "isi yap"}}
+	var L := PackedStringArray([_sat(U)])
+	esit("model: asistan yokken boş", O._oturum_ozeti(L)["model"], "")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:01:00.000Z", "message": {"model": "claude-opus-5-5", "content": [{"type": "text", "text": "a"}]}}))
+	esit("model: opus", O._oturum_ozeti(L)["model"], "opus")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:02:00.000Z", "message": {"model": "claude-fable-5-2", "content": [{"type": "text", "text": "b"}]}}))
+	esit("model: son mesaj fable", O._oturum_ozeti(L)["model"], "fable")
+	L.append(_sat({"type": "assistant", "timestamp": "2026-11-25T10:03:00.000Z", "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "c"}]}}))
+	esit("model: <synthetic> önceki modeli bozmaz", O._oturum_ozeti(L)["model"], "fable")
+	L.append(_sat({"timestamp": "2026-11-25T10:05:00.000Z", "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": "<task-notification>\nx"}], "origin": {"kind": "task-notification"}}}))
+	var o := O._oturum_ozeti(L)
+	esit("queued_command dizi prompt: oturum okunur, görev turu", [o["model"], o["son_tur_kaynak"]], ["fable", "gorev"])
+	esit("model_kisa meta biçimleri", [Okuyucu.model_kisa("claude-fable-5-2"), Okuyucu.model_kisa("sonnet"), Okuyucu.model_kisa("")], ["fable", "sonnet", ""])
+
+
+## v10.3 E4: işçi tur_say = 1 + yöneticiden gelen ek talimat (coordinator user satırı ya da queued_command); tool_result / task-notification / peer sayılmaz.
+func _v103_tur_say() -> void:
+	print("== v10.3 tur_say")
+	var kok := ProjectSettings.globalize_path("user://t_kok_tur")
+	var pdir := kok + "/proje"
+	var sdir := pdir + "/sessT/subagents"
+	DirAccess.make_dir_recursive_absolute(sdir)
+	var f := FileAccess.open(pdir + "/sessT.jsonl", FileAccess.WRITE)
+	f.store_line(_sat({"type": "user", "timestamp": _iso_once(30.0), "cwd": "C:/x/proje", "message": {"role": "user", "content": "isi yap"}}))
+	f.close()
+	var satirlar := [
+		{"type": "user", "timestamp": _iso_once(20.0), "message": {"role": "user", "content": "ilk istem: origin coordinator degil"}},
+		{"type": "user", "isMeta": true, "timestamp": _iso_once(19.9), "message": {"role": "user", "content": "<system-reminder>x</system-reminder>"}},
+		{"type": "assistant", "timestamp": _iso_once(19.0), "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"origin": {"kind": "coordinator"}}}]}},
+		{"type": "user", "timestamp": _iso_once(18.0), "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "{\"origin\":{\"kind\":\"coordinator\"}}"}]}},
+		{"type": "user", "isMeta": true, "origin": {"kind": "coordinator"}, "timestamp": _iso_once(17.0), "message": {"role": "user", "content": "The coordinator sent a message while you were working: ek is"}},
+		{"timestamp": _iso_once(16.0), "attachment": {"type": "queued_command", "prompt": "Ek is 2", "origin": {"kind": "coordinator"}}},
+		{"timestamp": _iso_once(15.0), "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>b1</task-id>", "origin": {"kind": "task-notification"}}},
+		{"timestamp": _iso_once(14.0), "attachment": {"type": "queued_command", "prompt": "<agent-message from=x>", "origin": {"kind": "peer", "from": "x"}}},
+		{"type": "user", "origin": {"kind": "task-notification"}, "isMeta": true, "timestamp": _iso_once(13.0), "message": {"role": "user", "content": "[SYSTEM NOTIFICATION]"}},
+	]
+	_isci_yaz(sdir, "wT", satirlar, false)
+	var ok = O.new(kok)
+	var jyol := sdir + "/agent-wT.jsonl"
+	var o1: Dictionary = ok._isci_ozeti(jyol)
+	esit("tur_say: ilk istem + coordinator user + queued coordinator = 3", 1 + int(o1["tur_ek"]), 3)
+	var w := ok._isciler_oku(sdir, Time.get_unix_time_from_system())
+	esit("tur_say işçi kaydında", w[0].get("tur_say", -1) if not w.is_empty() else -1, 3)
+	# artımlı: yalnız yeni bayt okunur, önceki sayı korunur
+	var ek := FileAccess.open(jyol, FileAccess.READ_WRITE)
+	ek.seek_end()
+	ek.store_line(_sat({"type": "user", "isMeta": true, "origin": {"kind": "coordinator"}, "timestamp": _iso_once(5.0), "message": {"role": "user", "content": "ucuncu ek"}}))
+	ek.close()
+	var o2: Dictionary = ok._isci_ozeti(jyol, o1)
+	esit("tur_say artımlı (önceki ofsetten) = 4", 1 + int(o2["tur_ek"]), 4)
+	esit("tur_say artımlı ofset ilerledi", int(o2["tur_ofset"]) > int(o1["tur_ofset"]), true)
+	esit("tur_say sıfırdan da 4", 1 + int(ok._isci_ozeti(jyol)["tur_ek"]), 4)
+	for p in DirAccess.get_files_at(sdir):
+		DirAccess.remove_absolute(sdir + "/" + p)
+	DirAccess.remove_absolute(sdir)
+	DirAccess.remove_absolute(pdir + "/sessT")
+	DirAccess.remove_absolute(pdir + "/sessT.jsonl")
+	DirAccess.remove_absolute(pdir)
+	DirAccess.remove_absolute(kok)

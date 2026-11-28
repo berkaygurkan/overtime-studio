@@ -57,6 +57,14 @@ var _og_hizli := false
 var _og_imza := ""
 var balon_kayit: Array = []        ## test: son çizimdeki balonlar {mid, kat_key, rect, metin}
 var rozet_kayit := {}              ## test: son çizimdeki rozetler {mid: Rect2}
+var _dir_giris: Dictionary = {}       ## v10.1: Direktör giriş anı kayıtları {mid: {tur, mid, ad, t0, metin, direktor}} (3x0,35 sn rozet parlaması + 10 sn balon)
+var dir_rozet_kayit := {}          ## test: son çizimde direktör ★ rozetleri {kat_key: Rect2}
+var dir_rozet_parla := {}          ## test: son çizimde parlayan (giriş anı) rozetler {kat_key: true}
+var _dir_calisan := false          ## v10.1: binada çalışan direktör var (çatı lambası + köşe pencere)
+var _dir_lamba: Node3D = null
+const DIR_MOR := Color("6b3fc4")
+const DIR_ALTIN := Color("f2c14e")
+const DIR_LILA := Color("b48cff")
 const MAX_MASA := 4
 
 ## v9d: plaza görünümü. kesit (kat önü açık) | kapali (cam/beton cephe, buzlu cam gölgeleri; fare üstündeki kat 0,25 sn'de açılır). "karma" eski ayar değeri = kapali.
@@ -74,6 +82,7 @@ var _lobi_blok := Rect2()        ## LOBİ / Puantaj / Ayın çalışanı plakala
 ## v8 B3: ofis yoğunluğu görselleri (2B katmanda, ≤ 5 fps; 3B yalnız pencere ışığı ve anten ledi)
 var seviye := "normal"          ## sakin | normal | yogun | haldir
 var gece_modu := false          ## 22:00–08:00 ve ofis çalışıyor: masa lambaları + "z"
+var saglik_plaka_r := Rect2()    ## v10.4 D2: test: son çizimdeki veri uyarısı plakası (boş: yok)
 var ayin_ad := ""               ## lobi plakası: Ayın çalışanı (boşsa plaka yok)
 var eszaman := 0
 var _puantaj_r := Rect2()       ## lobi "Puantaj" tabelası (tıklanır)
@@ -125,6 +134,7 @@ func saat_ayarla(h: float) -> void:
 func kur(m: Dictionary) -> void:
 	_hazirla()
 	model = m
+	_zincir_onb.clear()
 	var floors: Array = m.get("floors", [])
 	var mx := maxi(0, floors.size() - MAXK)
 	if _off > 0 and _alt_key != "":
@@ -188,7 +198,7 @@ static func _karis(a: int, b: int) -> int:
 
 ## Bir katın pencere durumları (6 pencere): c çalışan · b bekliyor · l loş · k karanlık; sil: gölge var, mon: monitör parıltısı,
 ## kisiler: [{d, poz, mon, h}] (pencere başına en çok 2 gölge). Seviye: sakin tek tük (≤2), haldır huldur kalabalık (+2).
-func _pencere_durumlari(kd: Array, lit: bool, tohum: int) -> Array:
+func _pencere_durumlari(kd: Array, lit: bool, tohum: int, dir_cal := false) -> Array:
 	var kisiler: Array = []
 	var c_var := false
 	var b_var := false
@@ -233,6 +243,8 @@ func _pencere_durumlari(kd: Array, lit: bool, tohum: int) -> Array:
 		pw["sil"] = true
 		pw["mon"] = bool(pw["mon"]) or bool(p["mon"])
 		(pw["kisiler"] as Array).append(p)
+	if dir_cal:   # v10.1: köşe ofis (en sağ pencere) lila: Stüdyo Direktörü çalışıyor
+		(out[PlazaP.PEN_N - 1] as Dictionary)["d"] = "d"
 	return out
 
 ## Cephe grubunu açıklığa göre kaldırır (pivot üst kenar: alttan yukarı sarılan kepenk). 1 = tamamen açık (cephe gizli).
@@ -331,6 +343,7 @@ func aktif(b: bool) -> void:
 
 func veri_guncelle(m: Dictionary) -> void:
 	model = m
+	_zincir_onb.clear()
 
 func kat_sayisi() -> int:
 	return _katlar.size()
@@ -382,7 +395,7 @@ func _kisiler(f: Dictionary) -> Array:
 			continue
 		var mid := str(m.get("id", ""))
 		var mprov := String(m.get("provider", "claude"))
-		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("ad", mid))), "poz": "otur_yaz", "model": "", "provider": mprov, "mid": mid, "wid": "", "durum": st}
+		var kd := {"rol": "mudur", "tohum": Modeller.tohum_of(str(m.get("kisi_ad", m.get("ad", mid)))), "poz": "otur_yaz", "model": "", "provider": mprov, "mid": mid, "wid": "", "durum": st}
 		if st == "delegating":
 			kd["poz"] = "ayakta_izle"
 			cal.append(kd)
@@ -454,6 +467,12 @@ func _kur_sahne() -> void:
 		tohumlar.append(Modeller.tohum_of(ad))
 	_bekleyen_var = false
 	_calisan_var = false
+	_dir_calisan = false
+	for df in floors:   # v10.1: bina genelinde (gizli katlar dahil) çalışan direktör var mı
+		for dm0 in df.get("managers", []):
+			if bool(dm0.get("direktor", false)) and String(dm0.get("state", "")) in ["working", "delegating"]:
+				_dir_calisan = true
+				break
 	var gorunen := mini(MAXK, floors.size() - _off)
 	for j in gorunen:
 		var i := _off + j
@@ -461,14 +480,21 @@ func _kur_sahne() -> void:
 		var kd := _kisiler(f)
 		var gizli := _gizli_son
 		var kat_lit: bool = bool(f.get("lit", false)) and seviye != "sakin"   # sakin: pencereler loş
+		var dir_mid := ""   # v10.1: katın direktörü (ilk Fable müdür)
+		var dir_cal := false
+		for dm in f.get("managers", []):
+			if bool(dm.get("direktor", false)):
+				dir_mid = str(dm.get("id", ""))
+				dir_cal = String(dm.get("state", "")) in ["working", "delegating"]
+				break
 		var node := PlazaP.kat(renkler[i], kat_lit, kd, _gece, tohumlar[i], true)
 		node.position.y = PlazaP.LH + j * PlazaP.KH
 		bina.add_child(node)
 		var sayi := Detay.kat_sayilari(f)
 		var kaydi := {"key": f.get("key", ""), "ad": f.get("name", "?"), "renk": renkler[i], "node": node, "tohum": tohumlar[i],
-				"sayi": sayi, "kisiler": [], "j": j, "idx": i, "gizli": gizli, "cephe": null, "pen_d": []}
+				"sayi": sayi, "kisiler": [], "j": j, "idx": i, "gizli": gizli, "cephe": null, "pen_d": [], "direktor": dir_mid, "dir_cal": dir_cal}
 		if gorunum_tipi != "kesit":
-			var pdl := _pencere_durumlari(kd, kat_lit, int(tohumlar[i]))
+			var pdl := _pencere_durumlari(kd, kat_lit, int(tohumlar[i]), dir_cal)
 			var ceph := PlazaP.cephe(renkler[i], pdl, _gece)
 			node.add_child(ceph)
 			var key_s := String(f.get("key", ""))
@@ -497,6 +523,9 @@ func _kur_sahne() -> void:
 	bina.add_child(cati)
 	_cati = cati
 	_led = cati.get_meta("led")
+	_dir_lamba = cati.get_meta("dir_lamba") if cati.has_meta("dir_lamba") else null
+	if _dir_lamba != null:
+		_dir_lamba.visible = _dir_calisan
 	Modeller.gece_karart = 0.0
 	_hesapla()
 	_kay_esle()
@@ -638,6 +667,9 @@ func _ciz() -> void:
 	var c := _ovr
 	var floors: Array = model.get("floors", [])
 	plaka_kayit = []
+	dir_rozet_kayit = {}
+	dir_rozet_parla = {}
+	var dir_now := OlayGorsel.simdi_ms()
 	# kat başına: logo + şirket adı plakası + durum rozetleri
 	for k in _katlar:
 		var sol: Vector2 = k["bant_sol"]
@@ -670,17 +702,34 @@ func _ciz() -> void:
 		var skr: Color = k["renk"]
 		var py := sol.y + egim * (x + 40.0 - sol.x) - 11.0
 		var gizli_w := (Yazi.olc("+%d" % int(k["gizli"]), 12) + 10.0 + 4.0) if int(k["gizli"]) > 0 else 0.0
+		var dmid := String(k.get("direktor", ""))   # v10.1: direktörlü kat: plakanın solunda ★ rozeti (adın yanındaki alanı daraltır; rozetlerden önce yer ayrılır)
+		var dir_w := (DIR_ROZET_X + DIR_ROZET_W + 2.0 - 24.0) if dmid != "" else 0.0   # plaka x+24 yerine rozetin sağına (x+37) başlar
+		var dir_disarda := false
 		# v10a: bekleyen + arka plan rozetleri adın yanında; sığmazsa önce arka plan kısalır, sonra ad kısalır (min 56 px)
 		var bt := ""
 		var bsn := float(oz["en_eski_sn"])
 		if int(oz["bekleyen"]) > 0:
 			bt = Bekleme.yas_metni(bsn) if int(oz["bekleyen"]) == 1 else "%d · %s" % [int(oz["bekleyen"]), Bekleme.yas_metni(bsn)]
+		var bek_harf := _bekleyen_etiketi(String(k["key"])) if bt != "" else ""   # v10.2: kimde bekliyor
+		if bek_harf != "":
+			bt += " · " + bek_harf
 		var bt_tam := bt
-		var bt_kisa := Bekleme.yas_metni(bsn) if bt != "" else ""
+		var bt_kisa := (Bekleme.yas_metni(bsn) + (" · " + bek_harf if bek_harf != "" else "")) if bt != "" else ""
 		var arka_n := int(oz["arka"])
 		var at_tam := Dil.t("arka plan") if arka_n <= 1 else Dil.t("arka plan %d") % arka_n
 		var ad_w := Yazi.olc(String(k["ad"]), 12) + 12.0
-		var avail := rx - (x + 24.0) - 8.0 - gizli_w
+		if dmid != "" and ad_w > rx - (x + 24.0 + dir_w) - 8.0 - gizli_w:   # ad rozetle sığmıyorsa: ad ASLA kesilmez, ★ rozeti sağ yan duvara çıkar
+			dir_disarda = true
+			dir_w = 0.0
+		var zo := _kat_zincir(String(k["key"]))   # v10.2: zincir çipi {} ya da {d,s,w}
+		var z_w := _zincir_w(zo) if not zo.is_empty() else 0.0
+		var z_disarda := false
+		if z_w > 0.0:
+			if ad_w + z_w + 4.0 > rx - (x + 24.0 + dir_w) - 8.0 - gizli_w:   # sığmazsa çip önce sağ yan duvara çıkar, ad mevcut kuralla
+				z_disarda = true
+			else:
+				z_w += 4.0
+		var avail := rx - (x + 24.0 + dir_w) - 8.0 - gizli_w - (z_w if not z_disarda else 0.0)
 		var arka_ikon_w := _kucuk_rozet_w("") + 4.0
 		# küçülme sırası (ad ASLA rozet yüzünden kesilmez): tam → arka yalnız dişli → bekleyen yalnız süre → rozetler satırdan çıkar (sağ yan duvara)
 		var at := at_tam
@@ -700,9 +749,28 @@ func _ciz() -> void:
 			aw = 0.0
 		var ad_gen := minf(ad_w, avail - bw - aw)
 		ad_gen = maxf(ad_gen, minf(ad_w, 56.0))
-		var pl := Yazi.plaka(c, String(k["ad"]), Vector2(x + 24.0, py), 12, Yazi.yazi_rengi(skr), skr, Vector2(6, 2), 5.0, ad_gen - 12.0 + 0.5, Color(1, 1, 1, 0.55))
+		if dmid != "":
+			var dpos := Vector2(x + DIR_ROZET_X, py + (Yazi.yuk(12) + 4.0 - (Yazi.yuk(ROZET_PX) + 4.0)) * 0.5)
+			if dir_disarda:
+				dpos = Vector2(minf(sag.x + 6.0, W - 2.0 - DIR_ROZET_W), sag.y - 10.0 - (Yazi.yuk(ROZET_PX) + 4.0) - 3.0)
+			var dkr := _dir_rozeti(c, dpos, _dir_giris.get(dmid, {}), dir_now)
+			kr.append(dkr)
+			dir_rozet_kayit[String(k["key"])] = dkr
+			if not (_dir_giris.get(dmid, {}) as Dictionary).is_empty() and OlayGorsel.flash_acik(_dir_giris[dmid], dir_now):
+				dir_rozet_parla[String(k["key"])] = true
+		var pl := Yazi.plaka(c, String(k["ad"]), Vector2(x + 24.0 + dir_w, py), 12, Yazi.yazi_rengi(skr), skr, Vector2(6, 2), 5.0, ad_gen - 12.0 + 0.5, Color(1, 1, 1, 0.55))
 		kr.append(pl)
 		var px2 := pl.end.x + 4.0
+		var zincir_r := Rect2()
+		var yan_y := 0.0
+		if not zo.is_empty():
+			if z_disarda:
+				zincir_r = _zincir_cipi(c, Vector2(minf(sag.x + 6.0, W - 2.0 - z_w), sag.y - 10.0), zo)
+				yan_y = zincir_r.size.y + 3.0
+			else:
+				zincir_r = _zincir_cipi(c, Vector2(px2, pl.position.y), zo)
+				px2 = zincir_r.end.x + 4.0
+			kr.append(zincir_r)
 		if int(k["gizli"]) > 0:
 			var gp := Yazi.plaka(c, "+%d" % int(k["gizli"]), Vector2(px2, pl.position.y), 12, Color.WHITE, Yazi.KOYU, Vector2(5, 2), 5.0, 0.0, Color(1, 1, 1, 0.5))
 			kr.append(gp)
@@ -712,7 +780,7 @@ func _ciz() -> void:
 		var rpos := Vector2(px2, pl.position.y)
 		if disarda:
 			# binanın sağ yan duvarına (▶N çipinin yanına), aynı kat hizasında; dikey dizilir
-			rpos = Vector2(minf(sag.x + 6.0, W - 4.0), sag.y - 10.0)
+			rpos = Vector2(minf(sag.x + 6.0, W - 4.0), sag.y - 10.0) + Vector2(0.0, yan_y)
 			var tw := maxf(_kucuk_rozet_w(bk) if bk != "" else 0.0, (_kucuk_rozet_w("") if arka_n > 0 else 0.0))
 			rpos.x = minf(rpos.x, W - 2.0 - tw)
 			if bk != "":
@@ -732,7 +800,7 @@ func _ciz() -> void:
 				arka_r = _arka_rozeti(c, rpos, at)
 				kr.append(arka_r)
 		bt = bk
-		plaka_kayit.append({"key": String(k["key"]), "ad": String(k["ad"]), "rects": kr, "plaka": pl, "bekle": bek_r, "bekle_metin": bt, "arka": arka_r, "arka_metin": (at if at != "" else "simge") if arka_r.size.x > 0.0 else "", "disarda": disarda, "ad_kesik": pl.size.x < ad_w - 0.5, "ad_sigar": ad_w <= avail, "calisan": calisan_r})
+		plaka_kayit.append({"key": String(k["key"]), "ad": String(k["ad"]), "rects": kr, "plaka": pl, "bekle": bek_r, "bekle_metin": bt, "arka": arka_r, "arka_metin": (at if at != "" else "simge") if arka_r.size.x > 0.0 else "", "disarda": disarda, "ad_kesik": pl.size.x < ad_w - 0.5, "ad_sigar": ad_w <= avail, "calisan": calisan_r, "zincir": zincir_r, "zincir_metin": (_zincir_metin(zo) if not zo.is_empty() else ""), "zincir_disarda": z_disarda})
 		# bekleyen müdürlerin başında "!" (kapalı cephede kişi görünmez: pencere kehribar + rozet)
 		for e in k["kisiler"]:
 			if _kisiler_gorunur(k) and e["kd"].get("bekle", false):
@@ -773,6 +841,12 @@ func _ciz() -> void:
 			Yazi.ikon(c, "yildiz", ar.position + Vector2(12, ar.size.y * 0.5), 4.6, Color("ffd24a"))
 			Yazi.yaz(c, at, ar.position + Vector2(22, 2), 11, Color("ffe9a8"), Yazi.KOYU)
 			_lobi_blok = _lobi_blok.merge(ar)
+		if Tanilama.uyari_var(model):   # v10.4 D2: veri biçimi uyarısı (kehribar plaka; tıklanmaz, odak değiştirmez)
+			var sr := Tanilama.plaka_ciz(c, lp.x, _lobi_blok.end.y + 4.0, Tanilama.cc_surum(model), W)
+			saglik_plaka_r = sr
+			_lobi_blok = _lobi_blok.merge(sr)
+		else:
+			saglik_plaka_r = Rect2()
 	_olay_ciz(c)   # v8b: yanıp sönme / balon / rozet (lobi tabelasının da üstünde)
 	# çatı: neon tabela
 	if _cati != null:
@@ -817,6 +891,19 @@ func _mudur_yas(mid: String) -> float:
 	return -1.0
 
 const ROZET_PX := 11
+const DIR_ROZET_W := 17.0
+const DIR_ROZET_X := 18.0   # logo (x+9, r 7,5) bitişinin hemen sağı
+
+## v10.1: Stüdyo Direktörü ★ rozeti (mor zemin, altın yıldız; yalnız simge, metin yok). Giriş anında 3x0,35 sn parlar (altın zemin, mor yıldız + halka).
+func _dir_rozeti(c: CanvasItem, pos: Vector2, giris: Dictionary, now: int) -> Rect2:
+	var r := Rect2(pos, Vector2(DIR_ROZET_W, Yazi.yuk(ROZET_PX) + 4.0))
+	var parla := not giris.is_empty() and OlayGorsel.flash_acik(giris, now)
+	if parla:
+		Yazi.kutu(c, r.grow(3.0), Color(DIR_ALTIN.r, DIR_ALTIN.g, DIR_ALTIN.b, 0.45), 8.0)
+	Yazi.kutu(c, r, DIR_ALTIN if parla else DIR_MOR, 5.0, Color(0.1, 0.1, 0.15, 0.9), 1.0)
+	Yazi.ikon(c, "yildiz", r.get_center(), 5.2, DIR_MOR if parla else DIR_ALTIN, DIR_ALTIN if parla else DIR_MOR)
+	return r
+
 func _kucuk_rozet_w(metin: String) -> float:
 	return 6.0 + 12.0 + (3.0 + Yazi.olc(metin, ROZET_PX) if metin != "" else 0.0) + 6.0
 
@@ -1101,9 +1188,9 @@ func _og_zamanla() -> void:
 		_og_tm.timeout.connect(_og_tik)
 		add_child(_og_tm)
 	var now := OlayGorsel.simdi_ms()
-	var hz := og.hizli_mi(now)
+	var hz := og.hizli_mi(now) or _dir_hizli(now)
 	_og_tm.wait_time = 0.05 if hz else 0.2
-	if _og_tm.is_stopped() and not og.bos():
+	if _og_tm.is_stopped() and not (og.bos() and _dir_giris.is_empty()):
 		_og_tm.start()
 	_og_hizli_ayarla(hz)
 	if _ovr:
@@ -1123,15 +1210,16 @@ func _og_tik() -> void:
 		return
 	var now := OlayGorsel.simdi_ms()
 	og.temizle(now)
-	var hz := og.hizli_mi(now)
+	_dir_temizle(now)
+	var hz := og.hizli_mi(now) or _dir_hizli(now)
 	_og_tm.wait_time = 0.05 if hz else 0.2
 	_og_hizli_ayarla(hz)
-	var im := og.imza(now)
+	var im := og.imza(now) + _dir_imza(now)
 	if im != _og_imza and _ovr and is_visible_in_tree():   # yalnız görünür durum değişince (geçiş / nabız) yeniden çiz
 		_og_imza = im
 		if _og_hizli or not _bekleyen_var:   # bekleyen katta ilerle() zaten 5 fps çizer: nabız onunla birleşir
 			_ovr.queue_redraw()
-	if og.bos():
+	if og.bos() and _dir_giris.is_empty():
 		_og_tm.stop()
 		_og_hizli_ayarla(false)
 
@@ -1181,10 +1269,12 @@ func kat_key_of_mid(mid: String) -> String:
 func _olay_ciz(c: CanvasItem) -> void:
 	balon_kayit = []
 	rozet_kayit = {}
-	if og == null or og.bos():
+	if (og == null or og.bos()) and _dir_giris.is_empty():
 		return
 	var now := OlayGorsel.simdi_ms()
 	var balonlar: Array = []
+	if og == null:
+		return
 	for k in _katlar:
 		var fp: PackedVector2Array = k["front"]
 		var sp: PackedVector2Array = k["side"]
@@ -1206,6 +1296,13 @@ func _olay_ciz(c: CanvasItem) -> void:
 		var g: Dictionary = og.kayitlar[a]
 		if bool(g["global"]) and OlayGorsel.balon_acik(g, now):
 			balonlar.append([null, g])
+	for dmid in _dir_giris:   # v10.1: direktör giriş balonu (10 sn; yanıp sönme rozette)
+		var dr: Dictionary = _dir_giris[dmid]
+		if OlayGorsel.balon_acik(dr, now):
+			for k2 in _katlar:
+				if String(k2.get("direktor", "")) == String(dmid):
+					balonlar.append([k2, dr])
+					break
 	var kullanilan: Array = []
 	for b in balonlar:
 		_balon_ciz(c, b[0], b[1], kullanilan)
@@ -1238,6 +1335,13 @@ func _balon_ciz(c: CanvasItem, k, r: Dictionary, kullanilan: Array) -> void:
 	var rk := OlayGorsel.renk(tur)
 	var ink := Yazi.yazi_rengi(rk)
 	var metin := OlayGorsel.balon_metni(r)
+	var dir_b := bool(r.get("direktor", false))
+	var metin_kayit := ""
+	if dir_b:   # v10.1: direktör giriş metni (★ önekli): fontta yıldız yok; metin yıldızsız çizilir, simge dairesi altın yıldız (mor zemin)
+		metin_kayit = String(r["metin"])
+		metin = metin_kayit.trim_prefix("★ ")
+		rk = DIR_MOR
+		ink = DIR_ALTIN
 	if tur == "bekliyor":   # v10a: "Ada · Seni bekliyor · 14 dk: soru"
 		var ys := _mudur_yas(String(r["mid"]))
 		if ys >= 60.0 and metin.find(Dil.t("Seni bekliyor:")) >= 0:
@@ -1279,7 +1383,7 @@ func _balon_ciz(c: CanvasItem, k, r: Dictionary, kullanilan: Array) -> void:
 			break
 		deneme += 1
 	kullanilan.append(br)
-	balon_kayit.append({"mid": String(r["mid"]), "kat_key": String(k["key"]) if k != null else "", "rect": br, "metin": metin, "tur": tur})
+	balon_kayit.append({"mid": String(r["mid"]), "kat_key": String(k["key"]) if k != null else "", "rect": br, "metin": (metin_kayit if dir_b else metin), "tur": tur, "direktor": dir_b})
 	# kuyruk (kata doğru)
 	var ty := clampf(kat_orta.y, br.position.y + 10.0, br.end.y - 10.0)
 	c.draw_colored_polygon(PackedVector2Array([Vector2(br.position.x + 1.0, ty - 7.0), Vector2(br.position.x - 9.0, ty), Vector2(br.position.x + 1.0, ty + 7.0)]), rk)
@@ -1293,3 +1397,143 @@ func _balon_ciz(c: CanvasItem, k, r: Dictionary, kullanilan: Array) -> void:
 ## Test: son çizilen gece "z" dikdörtgeni (boş = çizilmedi).
 func z_rect() -> Rect2:
 	return _z_rect
+
+# ---------------------------------------------------------------- v10.1: Stüdyo Direktörü giriş anı
+## Giriş anı: kat ★ rozeti 3 x 0,35 sn parlar + 10 sn balon "★ The Director is in". Ses/kart/öne getirme YOK (çağıran uygulama.gd).
+## Kayıt OlayGorsel kayıtlarının biçimindedir (t0, tur...) ama OlayGorsel'e eklenmez: zaman yardımcıları statik, durum burada.
+func direktor_giris_basla(mid: String, ad: String) -> void:
+	_dir_giris[mid] = {"tur": "gun_sonu", "mid": mid, "ad": ad, "t0": OlayGorsel.simdi_ms(), "metin": Dil.t("★ Direktör geldi"), "direktor": true, "global": false, "goruldu": false}
+	_og_zamanla()
+
+func direktor_giris_say() -> int:
+	return _dir_giris.size()
+
+func _dir_hizli(now: int) -> bool:
+	for a in _dir_giris:
+		if OlayGorsel.hizli(_dir_giris[a], now):
+			return true
+	return false
+
+func _dir_temizle(now: int) -> void:
+	var sil: Array = []
+	for a in _dir_giris:
+		if not OlayGorsel.balon_acik(_dir_giris[a], now):
+			sil.append(a)
+	for a in sil:
+		_dir_giris.erase(a)
+
+func _dir_imza(now: int) -> String:
+	var s := ""
+	for a in _dir_giris:
+		s += "|d%s:%d%d" % [a, int(OlayGorsel.flash_acik(_dir_giris[a], now)), int(OlayGorsel.balon_acik(_dir_giris[a], now))]
+	return s
+
+## Katın tam ekran dikdörtgeni: ön yüz + yan duvar (hover kartı bunu asla örtmez).
+func kat_rect_tam(key: String) -> Rect2:
+	for k in _katlar:
+		if String(k["key"]) == key:
+			var r := Rect2((k["front"] as PackedVector2Array)[0], Vector2.ZERO)
+			for p in k["front"]:
+				r = r.expand(p)
+			for p in k["side"]:
+				r = r.expand(p)
+			return r
+	return Rect2()
+
+## Kat plakasının dikdörtgeni (son çizimden; hover kartı sol kenarı buna hizalar). Yoksa boş.
+func plaka_rect(key: String) -> Rect2:
+	for e in plaka_kayit:
+		if String(e["key"]) == key:
+			return e["plaka"]
+	return Rect2()
+
+## v10.2: kat zinciri {d: direktör, s: şerit, w: çalışan işçi}; direktör de şerit de yoksa {} (çip yok).
+var _zincir_onb: Dictionary = {}   # v10.2: kat anahtarı -> zincir çipi; veri turunda temizlenir (çizim başına Zincir.ozet yok)
+
+func _kat_zincir(key: String) -> Dictionary:
+	if not _zincir_onb.has(key):
+		_zincir_onb[key] = _kat_zincir_hesap(key)
+	return _zincir_onb[key]
+
+func _kat_zincir_hesap(key: String) -> Dictionary:
+	for f in model.get("floors", []):
+		if String(f.get("key", "")) == key:
+			var o := Zincir.ozet(f, Bekleme.simdi())
+			var d := (o["direktorler"] as Array).size()
+			var s := (o["seritler"] as Array).size()
+			if d == 0 and s == 0:
+				return {}
+			return {"d": d, "s": s, "w": int(o["calisan_isci"])}
+	return {}
+
+## Çip parçaları: direktör (varsa, ★), şerit (varsa), çalışan işçi (her zaman). Sıfır olan direktör/şerit çizilmez.
+func _zincir_parcalar(zo: Dictionary) -> Array:
+	var p: Array = []
+	if int(zo["d"]) > 0:
+		p.append({"y": true, "n": int(zo["d"])})
+	if int(zo["s"]) > 0:
+		p.append({"y": false, "n": int(zo["s"])})
+	p.append({"y": false, "n": int(zo["w"])})
+	return p
+
+func _zincir_metin(zo: Dictionary) -> String:
+	var t: Array = []
+	for q in _zincir_parcalar(zo):
+		t.append(("★" if q["y"] else "") + str(q["n"]))
+	return " ▸ ".join(t)
+
+func _zincir_w(zo: Dictionary) -> float:
+	var w := 6.0 + 6.0
+	var i := 0
+	for q in _zincir_parcalar(zo):
+		if i > 0:
+			w += 5.0 + 6.0 + 5.0
+		if q["y"]:
+			w += 13.0
+		w += Yazi.olc(str(q["n"]), ROZET_PX)
+		i += 1
+	return w
+
+## Zincir çipi "★1 ▸ 3 ▸ 7" (direktör/şerit yoksa o parça düşer): koyu zemin, altın vektör ★, açık ▸ üçgenler, beyaz sayılar.
+func _zincir_cipi(c: CanvasItem, pos: Vector2, zo: Dictionary) -> Rect2:
+	var h := Yazi.yuk(ROZET_PX) + 4.0
+	var r := Rect2(pos, Vector2(_zincir_w(zo), h))
+	Yazi.kutu(c, r, Yazi.KOYU, 5.0, Color(1, 1, 1, 0.35), 1.0)
+	var cy := r.position.y + h * 0.5
+	var x := r.position.x + 6.0
+	var i := 0
+	for q in _zincir_parcalar(zo):
+		if i > 0:
+			var tx := x + 5.0
+			c.draw_colored_polygon(PackedVector2Array([Vector2(tx, cy - 3.5), Vector2(tx + 5.0, cy), Vector2(tx, cy + 3.5)]), Color("c9d2ea"))
+			x = tx + 6.0 + 5.0
+		if q["y"]:
+			Yazi.ikon(c, "yildiz", Vector2(x + 5.5, cy), 5.0, DIR_ALTIN, Yazi.KOYU)
+			x += 13.0
+		var t := str(q["n"])
+		Yazi.yaz(c, t, Vector2(x, r.position.y + 2.0), ROZET_PX, Color.WHITE, Yazi.KOYU)
+		x += Yazi.olc(t, ROZET_PX)
+		i += 1
+	return r
+
+## v10.2: kat plakasındaki bekleme rozeti için "kimde": en eski bekleyenin serit_harf'i; yoksa ad'ın ilk sözcüğü (<= 8 karakter).
+func _bekleyen_etiketi(key: String) -> String:
+	for f in model.get("floors", []):
+		if String(f.get("key", "")) != key:
+			continue
+		var en: Dictionary = {}
+		var en_y := -1.0
+		for m in f.get("managers", []):
+			var y := Bekleme.yas_sn(m)
+			if y >= 0.0 and y > en_y:
+				en_y = y
+				en = m
+		if en.is_empty():
+			return ""
+		var h := String(en.get("serit_harf", ""))
+		if h != "":
+			return h
+		var ad := String(en.get("ad", en.get("title", ""))).strip_edges()
+		var ilk := ad.split(" ")[0] if ad != "" else ""
+		return ilk.substr(0, 8)
+	return ""

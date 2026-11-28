@@ -107,7 +107,8 @@ func _tara_kilitli(simdi: float) -> Dictionary:
 	for o in oturumlar:
 		_baglam_tamamla(o["m"])
 	var floors := okuyucu.katlari_kur(oturumlar, simdi)
-	var d := {"now": simdi, "floors": floors, "hatalar": hatalar.duplicate()}
+	okuyucu.zincir_uygula(floors)
+	var d := {"now": simdi, "floors": floors, "hatalar": hatalar.duplicate(), "saglik": okuyucu.saglik_sonuc(okuyucu._saglik_top)}
 	if floors.is_empty() and not hatalar.is_empty():
 		d["error"] = hatalar[0]
 	return d

@@ -28,3 +28,9 @@ QA_RAPOR_v*.md
 TASARIM_V9_SIRKET_TEMALARI.md
 /.json
 tools/yayin_hazirla.ps1
+
+# İç yönetim belgeleri (yerel depoda `git add -f` ile izlenir; yayına çıkmaz)
+DIREKTOR_DENETIMI.md
+DURUM.md
+SURUM_GECMISI.md
+arsiv/

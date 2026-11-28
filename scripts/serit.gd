@@ -62,6 +62,7 @@ var _hover := false
 var _kare := 0
 var _m_t0 := 0                      ## kayan metin başlangıcı (msec)
 var _marq_gerek := false
+const OK_W := 21.0   ## v10.2b: yol okunun (vektör) genişliği
 var _m_tasma := 0.0
 var _m_metin := ""
 var _marq: Timer
@@ -91,6 +92,8 @@ const KONFETI_RENK := [Color("ff5d5d"), Color("ffd23f"), Color("46c878"), Color(
 var seviye := "normal"                  ## sakin | normal | yogun | haldir (uygulama yogunluk_ver ile besler)
 var eszaman := 0                        ## aynı anda çalışan müdür + işçi
 var ekip_sn := -1.0                     ## bugün ekip süresi (Puantaj); < 0: veri yok
+var serit_saglik_r := Rect2()           ## v10.4 D2: test: son çizimdeki veri uyarısı çipi (boş: yok)
+var token_satiri := ""                  ## v10.3: serit_token açıkken "Bugün ≈X token · yönetici %Y" (boş: yok)   # dil: yok
 var _konfeti_bas := 0                   ## msec; 0: yok
 
 ## Kırpılmış alt bölge (kayan metin için).
@@ -277,7 +280,7 @@ func _boyut_duzelt() -> void:
 
 ## Sakin hap genişliği: Puantaj verisi varsa uzun metin için geniş (v8), yoksa v7 genişliği.
 func sakin_genislik() -> int:
-	return SAKIN_V8 if ekip_sn >= 0.0 else SAKIN
+	return (SAKIN_V8 if ekip_sn >= 0.0 else SAKIN) + (int(ceilf(Yazi.olc(" · " + token_satiri, 13))) if token_satiri != "" else 0)   # v10.3: token satırı açıkken hap genişler
 
 ## v8: yoğunluk seviyesi (şerit görseli) + bugünkü ekip süresi. Değişince yeniden boyutlanır / çizilir.
 func yogunluk_ver(sev: String, esz: int, ekip: float) -> void:
@@ -288,6 +291,22 @@ func yogunluk_ver(sev: String, esz: int, ekip: float) -> void:
 	if degisti:
 		_boyut_duzelt()
 		_yenile()
+
+## v10.3: isteğe bağlı token satırı ("Bugün ≈1,2M token · yönetici %62"); boş = kapalı (şerit çizimi v10.2 ile aynı). Hesap uygulama.gd'de, burada yalnız çizilir.
+func token_ver(metin: String) -> void:
+	if metin == token_satiri:
+		return
+	token_satiri = metin
+	_boyut_duzelt()
+	_yenile()
+
+## Token satırı genişliği (şerit tam modunda satır-2 metninden ayrılan pay); kapalıyken 0.
+func _tok_pay() -> float:
+	return Yazi.olc(token_satiri, 11) + 18.0 if token_satiri != "" else 0.0
+
+## v10.4 D2: veri uyarısı çipinin satır-2 metninden ayırdığı pay (çip metnin üstüne binmesin); uyarı yokken 0.
+func _saglik_pay() -> float:
+	return Yazi.olc(Dil.t("Veri biçimi değişmiş olabilir"), 11) + 24.0 + 8.0 if Tanilama.uyari_var(_son_veri) else 0.0
 
 ## v8: rekor anı, 2 sn konfeti (ses yok).
 func konfeti_baslat() -> void:
@@ -340,6 +359,30 @@ static func arac_fiil(t: String, tip := "") -> String:
 			return Dil.t("işleri dağıtıyor")
 	return Dil.t("çalışıyor")
 
+var _yerel_harita: Dictionary = {}   ## v10.2b: local_id -> müdür (tüm katlar; yol ★ kararı için)
+
+## v10.2b: rütbeli (şerit) müdürde 1. satır yolu: segmentler (katta olan, direktör hariç halkalar; "A Oynanış") + ★ (zincirde direktör var mı).
+## Rütbesiz ve direktör müdürde yol yok.
+func _yol_bilgi(f: Dictionary, m: Dictionary) -> Dictionary:
+	if String(m.get("rutbe", "")) != "serit":
+		return {"yol": [], "yildiz": false}
+	var segs: Array = []
+	for x in Zincir.yol(f, m):
+		if String(x.get("rutbe", "")) == "direktor":
+			continue
+		segs.append(String(x.get("ad", "")).replace(" · ", " "))
+	var yildiz := false
+	var u := String(m.get("ust", ""))
+	for i in 8:
+		if u == "" or not _yerel_harita.has(u):
+			break
+		var um: Dictionary = _yerel_harita[u]
+		if String(um.get("rutbe", "")) == "direktor":
+			yildiz = true
+			break
+		u = String(um.get("ust", ""))
+	return {"yol": segs, "yildiz": yildiz}
+
 func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 	var st := String(m.get("state", ""))
 	var ad := String(m.get("ad", Dil.t("Müdür")))
@@ -363,7 +406,18 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			bir = "%s · %s" % [surum, fiil if fiil != "" else Dil.t("çalışıyor")]
 	var satirlar: Array = []
 	if st == "waiting":
-		satirlar.append({"m": "%s · %s" % [Bekleme.bekliyor_metni(m), ad], "tur": "bekliyor"})   # v10a: "Seni bekliyor · 14 dk · Geronimo"
+		var serit_ek := ""   # v10.2b: rütbesiz halka bir şeridin altındaysa şerit adı sona eklenir (şerit müdürünün adı zaten şerit adıdır)
+		if String(m.get("rutbe", "")) == "":
+			var uu := String(m.get("ust", ""))
+			for _i in 8:
+				if uu == "" or not _yerel_harita.has(uu):
+					break
+				var um: Dictionary = _yerel_harita[uu]
+				if String(um.get("rutbe", "")) == "serit":
+					serit_ek = " · " + String(um.get("ad", "")).replace(" · ", " ")
+					break
+				uu = String(um.get("ust", ""))
+		satirlar.append({"m": "%s · %s%s" % [Bekleme.bekliyor_metni(m), ad, serit_ek], "tur": "bekliyor"})   # v10a: "Seni bekliyor · 14 dk · Geronimo" (v10.2b: "… · Geronimo · A Oynanış")   # dil: yok
 		var sec_s: Array = []
 		for x in m.get("secenekler", []):
 			sec_s.append(Detay.secenek_temiz(String(x)))
@@ -376,7 +430,7 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			continue
 		isci_var = true
 		var wd := Yazi.kisalt_sozcuk(Yazi.duz(String(w.get("desc", ""))), 64)
-		satirlar.append({"m": "%s · %s — %s · %s" % [String(w.get("ad", "")), Sprites.unvan(String(w.get("type", ""))), wd, Detay.fmt_dur(now - float(w.get("started", now)))], "tur": ""})
+		satirlar.append({"m": ("› " if String(m.get("rutbe", "")) == "serit" else "") + "%s · %s — %s · %s" % [String(w.get("ad", "")), Sprites.unvan(String(w.get("type", ""))), wd, Detay.fmt_dur(now - float(w.get("started", now)))], "tur": ""})
 		if arac == "" and String(w.get("last_tool", "")) != "":
 			arac = arac_fiil(String(w.get("last_tool", "")), String(w.get("type", "")))
 	if st == "working" or st == "delegating":
@@ -395,12 +449,22 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 			durum_satiri = Dil.t("%s işçileri izliyor · son hareket %s önce") % [ad, yas]
 		if durum_satiri != "":
 			satirlar.insert(0, {"m": durum_satiri, "tur": ""})
-		if bool(m.get("bekleyen_arac", false)):   # uzun komut: transcript'e satır yazılmaz ama çalışıyor
-			var ad_t := String(m.get("bekleyen_arac_ad", ""))
-			var yazi_t := Dil.t("arka planda komut çalışıyor") if ad_t == "ArkaPlan" else (Dil.t("uzun komut çalışıyor") if ad_t in ["Bash", "PowerShell"] else arac_fiil(ad_t))
-			satirlar.insert(0, {"m": "%s · %s" % [yazi_t, Detay.fmt_dur(now - float(m.get("bekleyen_arac_ts", now)))], "tur": ""})
-	if bool(m.get("arka_plan", false)) and String(m.get("bekleyen_arac_ad", "")) != "ArkaPlan" and st != "waiting":
-		satirlar.insert(0, {"m": Dil.t("arka planda komut çalışıyor"), "tur": ""})   # v10a: arka_plan bayrağı var ama süre/ad yoksa aynı metin
+		var ad_t := String(m.get("bekleyen_arac_ad", ""))
+		if bool(m.get("bekleyen_arac", false)) and ad_t != "ArkaPlan":   # uzun komut: transcript'e satır yazılmaz ama çalışıyor
+			var gecen := now - float(m.get("bekleyen_arac_ts", now))
+			if ad_t in ["Bash", "PowerShell"]:   # v10.6: uzun komut + sürüyor + geçen süre
+				satirlar.insert(0, {"m": Dil.t("uzun komut · %s") % Bekleme.suruyor_metni(gecen), "tur": ""})
+			else:
+				satirlar.insert(0, {"m": "%s · %s" % [arac_fiil(ad_t), Detay.fmt_dur(gecen)], "tur": ""})
+	# v10.6: müdürün arka plan komutu HER durumda (bekliyor / işçileri izliyor dahil): "arka plan komutu · sürüyor · 14 dk" (yalnız geçen süre).
+	# Bekliyorken soru satırından sonra gelir; başlangıç bilinmiyorsa eski süresiz metin.
+	if bool(m.get("arka_plan", false)):
+		var ats := Bekleme.arka_ts(m)
+		var arka_s := {"m": (Dil.t("arka plan komutu · %s") % Bekleme.suruyor_metni(now - ats)) if ats > 0.0 else Dil.t("arka planda komut çalışıyor"), "tur": ""}
+		if st == "waiting":
+			satirlar.append(arka_s)
+		else:
+			satirlar.insert(0, arka_s)
 	if arac != "":
 		satirlar.append({"m": Dil.t("son: %s") % arac, "tur": ""})
 	var bgl: Dictionary = m.get("baglam", {}) if m.get("baglam") is Dictionary else {}
@@ -411,10 +475,13 @@ func _is_kur(f: Dictionary, m: Dictionary, n: int, now: float) -> Dictionary:
 		satirlar.append({"m": Yazi.kisalt_sozcuk(ozet, 90), "tur": ""})
 	if satirlar.is_empty():
 		satirlar.append({"m": Dil.t("%s · son hareket %s önce") % [ad, Detay.fmt_dur(now - float(m.get("last_active", now)))], "tur": ""})
+	var yb := _yol_bilgi(f, m)
 	return {
 		"mid": String(m.get("id", "")), "sirket": String(f.get("name", "")), "is": bir, "durum": st,
 		"plan_done": pdone, "plan_total": ptot, "n": n, "ad": ad, "satirlar": satirlar,
 		"baglam": bgl, "bek_bas": (Bekleme.simdi() - Bekleme.yas_sn(m)) if st == "waiting" else 0.0,
+		"direktor": bool(m.get("direktor", false)),   # v10.1: 1. satır başında ★
+		"yol": yb["yol"], "yol_yildiz": yb["yildiz"],   # v10.2b: rütbeli zincirde 1. satır yolu
 	}
 
 func _isleri_cikar(d: Dictionary) -> void:
@@ -428,6 +495,12 @@ func _isleri_cikar(d: Dictionary) -> void:
 	var simdi := OlayGorsel.simdi_ms()
 	var floors: Array = d.get("floors", [])
 	sirket_say = floors.size()
+	_yerel_harita = {}
+	for ff in floors:
+		for mm in ff.get("managers", []):
+			var lid := String(mm.get("local_id", ""))
+			if lid != "" and not _yerel_harita.has(lid):
+				_yerel_harita[lid] = mm
 	for f in floors:
 		var n := 0
 		for m in f.get("managers", []):
@@ -474,6 +547,16 @@ func _satir_metni(it: Dictionary, k: int) -> String:
 		return ""
 	return String(s[k % s.size()]["m"])
 
+## v10.1: 1. satırın mantıksal metni; direktör oturumunda "★ " önekli (çizimde vektör yıldız, fontta ★ yok).
+func satir1_metni() -> String:
+	var it := guncel_is()
+	if it.is_empty():
+		return ""
+	var yol: Array = it.get("yol", [])
+	if not yol.is_empty():
+		return ("★ → " if bool(it.get("yol_yildiz", false)) else "") + " → ".join(PackedStringArray(yol)) + ": " + String(it["is"])
+	return ("★ " if bool(it.get("direktor", false)) else "") + String(it["is"])
+
 func satir2_metni() -> String:
 	if not _olay.is_empty():
 		return String(_olay["metin"])
@@ -486,7 +569,7 @@ func veri_ver(d: Dictionary) -> void:
 	_isleri_cikar(d)
 	var s := PackedStringArray()
 	for i in isler:
-		s.append("%s|%s|%s|%d|%d|%s" % [i["mid"], i["sirket"], i["is"], i["plan_done"], i["plan_total"], "~".join(PackedStringArray((i["satirlar"] as Array).map(func(x): return String(x["m"]))))])
+		s.append("%s|%s|%s|%s|%d|%d|%s" % [i["mid"], i["sirket"], i["is"], "/".join(PackedStringArray(i.get("yol", []))), i["plan_done"], i["plan_total"], "~".join(PackedStringArray((i["satirlar"] as Array).map(func(x): return String(x["m"]))))])
 	var imza := "%d|%d|%d|%s" % [bekleyen, aktif_say, sirket_say, "\n".join(s)]
 	if _idx_of(_odak_mid) < 0 and _olay.is_empty():
 		if isler.is_empty():
@@ -678,6 +761,8 @@ func olay(e: Dictionary) -> void:
 	var ad := String(e.get("ad", ""))
 	var metin := ""
 	match tur:
+		"izin":   # v10.4 E6: hook köprüsü
+			metin = String(e.get("metin", ""))
 		"bekliyor":
 			metin = String(e.get("metin", "")) if String(e.get("metin", "")) != "" else Dil.t("%s seni bekliyor") % (ad if ad != "" else Dil.t("Müdür"))
 		"bitti":
@@ -707,7 +792,7 @@ func olay(e: Dictionary) -> void:
 			"plan_done": 0, "plan_total": 0, "n": 0, "ad": ad, "satirlar": []}
 	_odak_ata(it)       # ilgili oturum hemen öne gelir
 	_olay = {"metin": metin, "tur": tur, "bitis": Time.get_ticks_msec() + int(OLAY_SN * 1000.0), "item": it}
-	if tur == "bekliyor":
+	if tur == "bekliyor" or tur == "izin":
 		_parla_bitis = Time.get_ticks_msec() + 4000
 	_boyut_duzelt()
 	if og != null and _fl_tm != null and is_inside_tree():
@@ -917,6 +1002,13 @@ func _ana_ciz() -> void:
 	var tc := Color(ink.r, ink.g, ink.b, 0.6)
 	var ptc := Color(0, 0, 0, 0.42) if ink == Yazi.MUREKKEP else Color(0, 0, 0, 0.42)
 	_grip_ve_plaza(tc, ptc)
+	if token_satiri != "":   # v10.3: satır-2 sağında küçük token satırı (yükseklik değişmez)
+		var tkw := Yazi.olc(token_satiri, 11)
+		Yazi.yaz(self, token_satiri, Vector2(_sag_kenar(guncel_is()) - 18.0 - tkw, 28), 11, Yazi.yazi_rengi(zemin) if flash else SOLUK, zemin)
+	serit_saglik_r = Rect2()
+	if Tanilama.uyari_var(_son_veri):   # v10.4 D2: tek satır kehribar çip (satır-2 sağı, token satırının solu); tıklanmaz
+		var sx := _sag_kenar(guncel_is()) - 18.0 - (Yazi.olc(token_satiri, 11) + 12.0 if token_satiri != "" else 0.0)
+		serit_saglik_r = Tanilama.serit_cipi_ciz(self, sx, 26.0)
 	var it := guncel_is()
 	# ilerleme (1. satır sağı) + bekleyen rozeti
 	var rx := g - 14.0
@@ -993,6 +1085,8 @@ func _sakin_ciz() -> void:
 	var t := Dil.t("Overtime sakin — 1 şirket, bekleyen yok") if sirket_say == 1 else Dil.t("Overtime sakin — %d şirket, bekleyen yok") % sirket_say
 	if ekip_sn >= 0.0:   # v8: Puantaj verisi varsa mesai özeti
 		t = Dil.t("Ofis sakin · bugün ekip ≈%s mesai yaptı") % Olaylar.sure_metni(ekip_sn)
+	if token_satiri != "":   # v10.3
+		t += " · " + token_satiri
 	Yazi.yaz(self, t, Vector2(x + 24, (yuk - Yazi.yuk(13)) * 0.5), 13, Color("c9d2ea"), HAP, float(genislik) - x - 40.0)
 
 ## Sol blok metni: ŞİRKET ADI + "▶ N" (o şirketin çalışan oturum sayısı).
@@ -1053,9 +1147,19 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		return
 	var w := c.size.x
 	var t := String(it["is"])
-	var tw := Yazi.olc(t, 14)
-	if t != _m_metin:
-		_m_metin = t
+	var yol: Array = it.get("yol", [])
+	var yil := 16.0 if (bool(it.get("direktor", false)) or (not yol.is_empty() and bool(it.get("yol_yildiz", false)))) else 0.0   # v10.1: ★ vektör (fontta yok)
+	var yol_w := 0.0
+	var yol_t := ""
+	if not yol.is_empty():   # v10.2b: "★ → A Oynanış: " (ok vektör; fontta → yok)   # dil: yok
+		for sg in yol:
+			yol_w += OK_W + Yazi.olc(String(sg), 14)
+		yol_t = ": "
+		yol_w += Yazi.olc(yol_t, 14)
+	var tw := Yazi.olc(t, 14) + yil + yol_w
+	var imza_t := "%s|%s" % ["/".join(PackedStringArray(yol)), t]
+	if imza_t != _m_metin:
+		_m_metin = imza_t
 		_m_t0 = Time.get_ticks_msec()
 	var x := 0.0
 	if tw > w:
@@ -1064,7 +1168,19 @@ func _s1_metin(c: Control, it: Dictionary, oy: float) -> void:
 		_marq_gerek = true
 		_m_tasma = tw - w
 	var zm := _sag_zemin()
-	Yazi.yaz(c, t, Vector2(x, 1 + oy), 14, Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE, zm)
+	var fg := Yazi.yazi_rengi(zm) if _flash_renk().a > 0.0 else Color.WHITE
+	if yil > 0.0:
+		Yazi.ikon(c, "yildiz", Vector2(x + 6.0, 1 + oy + Yazi.yuk(14) * 0.5), 6.0, Color("f2c14e"), zm)
+	x += yil
+	for sg in yol:
+		var my := 1 + oy + Yazi.yuk(14) * 0.5
+		c.draw_polyline(PackedVector2Array([Vector2(x + 1.0, my), Vector2(x + OK_W - 3.0, my)]), fg, 1.6, true)
+		c.draw_polyline(PackedVector2Array([Vector2(x + OK_W - 7.0, my - 3.5), Vector2(x + OK_W - 3.0, my), Vector2(x + OK_W - 7.0, my + 3.5)]), fg, 1.6, true)
+		x += OK_W
+		x += Yazi.yaz(c, String(sg), Vector2(x, 1 + oy), 14, fg, zm)
+	if yol_t != "":
+		x += Yazi.yaz(c, yol_t, Vector2(x, 1 + oy), 14, fg, zm)
+	Yazi.yaz(c, t, Vector2(x, 1 + oy), 14, fg, zm)
 
 ## Kayma ofseti: taşma (px) ve geçen süre (sn) -> sola kayma (px).
 static func marquee_ofs(tasma: float, t: float) -> float:
@@ -1078,7 +1194,7 @@ static func marquee_ofs(tasma: float, t: float) -> float:
 func _s2_ciz(c: Control) -> void:
 	if not _tam_mod():
 		return
-	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0, 40.0)
+	c.size.x = maxf(_sag_kenar(guncel_is()) - YAZI_X - 10.0 - _tok_pay() - _saglik_pay(), 40.0)
 	var hh := c.size.y
 	var kay := _kay2
 	var yeni := satir2_metni()
@@ -1110,7 +1226,7 @@ func _s2_metin(c: Control, metin: String, tur: String, oy: float) -> void:
 		renk = Yazi.yazi_rengi(zemin)
 		Yazi.ikon(c, OlayGorsel.simge(tur) if tur in OlayGorsel.TURLER else "unlem", Vector2(6, 9 + oy), 4.6, renk)
 		x = 16.0
-	elif tur == "bekliyor":   # v8b renk dili: kehribar + kum saati
+	elif tur == "bekliyor" or tur == "izin":   # v8b renk dili: kehribar + kum saati
 		renk = OlayGorsel.RENK_BEKLIYOR
 		Yazi.ikon(c, "kum", Vector2(6, 9 + oy), 4.4, renk)
 		x = 16.0

@@ -1,14 +1,14 @@
 class_name PuantajPano
 extends Control
 ## v8 B1 — Puantaj panosu (Mesai Defteri): detay gibi opak kâğıt kart + Kaydirici. Arkada plaza görünür kalır.
-## Sekmeler (Bugün · Bu hafta · Bu ay) kartın üstünde sabit; altı kaydırılır. Veri: app.puantaj (Puantaj). Bütün süreler "≈" ile yazılır.
+## Sekmeler (Bugün · Bu hafta · Bu ay · Token) kartın üstünde sabit; altı kaydırılır. Veri: app.puantaj (Puantaj). Bütün süreler "≈" ile yazılır.
 ## goster() · yenile() · sekme_ayarla(i) · hedef_at(p) · kaydir(dir) · csv_kaydet() ; statik: ad_tipi(ad, tur), gun_adi(tarih), sure(sn), kisa_yol(yol)
 
 const W := 420
 const H := 660
 const KART := Rect2(12, 58, 396, 590)
 const KENAR := 14.0
-const SEKME_R := [Rect2(24, 66, 118, 28), Rect2(146, 66, 118, 28), Rect2(268, 66, 118, 28)]
+const SEKME_R := [Rect2(24, 66, 89, 28), Rect2(117, 66, 89, 28), Rect2(210, 66, 89, 28), Rect2(303, 66, 83, 28)]   # v10.3: 4. sekme Token
 const IC_Y := 102.0
 const YAZI := Color("2a2433")
 const SOLUK := Color("5a4a6a")
@@ -30,6 +30,7 @@ var _ic: Control
 var _d: Dictionary = {}              ## {oz, son7, ayin, bugun}
 var _hedefler: Array = []            ## {r (uygulama koordinatı), tip, ...}
 var _bekle_tm: Timer
+var _tok: Dictionary = {}            ## v10.3 Token sekmesi önbelleği (yenile içinde hesaplanır; çizimde Puantaj/Zincir çağrısı yok)
 
 func _init() -> void:
 	size = Vector2(W, H)
@@ -87,12 +88,14 @@ func yenile() -> void:
 			2: oz = p.ay()
 			_: oz = p.bugun()
 		_d = {"oz": oz, "son7": p.son7(), "ayin": p.ayin_calisani(), "bugun": oz if sekme == 0 else p.bugun()}
+		if sekme == 3:
+			_tok = _token_hesapla(p)
 	queue_redraw()
 	if _ic:
 		_ic.queue_redraw()
 
 func sekme_ayarla(i: int) -> void:
-	sekme = clampi(i, 0, 2)
+	sekme = clampi(i, 0, 3)
 	kay.ofs = 0.0
 	yenile()
 
@@ -101,7 +104,7 @@ func kaydir(dir: int) -> void:
 	_ic.queue_redraw()
 
 func hedef_at(p: Vector2) -> Dictionary:
-	for i in 3:
+	for i in 4:
 		if (SEKME_R[i] as Rect2).has_point(p):
 			return {"tip": "sekme", "idx": i, "kimlik": "sekme:%d" % i, "nokta": (SEKME_R[i] as Rect2).position}
 	if _ic != null and Rect2(_ic.position, _ic.size).has_point(p):
@@ -163,7 +166,8 @@ static func sekme_adi(i: int) -> String:
 	match i:
 		0: return Dil.t("Bugün")
 		1: return Dil.t("Bu hafta")
-		_: return Dil.t("Bu ay")
+		2: return Dil.t("Bu ay")
+		_: return Dil.t("Token")
 
 ## "5 görev" / "1 görev" (İngilizcede tekil/çoğul).
 static func gorev_say(n: int) -> String:
@@ -215,7 +219,7 @@ func _draw() -> void:
 	# kart + sekmeler
 	Yazi.kutu(self, Rect2(KART.position + Vector2(3, 5), KART.size), Color(0, 0, 0, 0.35), 12.0)
 	Yazi.kutu(self, KART, KAGIT, 12.0, YAZI, 2.0)
-	for i in 3:
+	for i in 4:
 		var r: Rect2 = SEKME_R[i]
 		var aktif := i == sekme
 		var hv := hover == "sekme:%d" % i
@@ -245,6 +249,14 @@ func _ic_ciz() -> void:
 		yenile()
 		return
 	var oz: Dictionary = _d["oz"]
+	if sekme == 3:
+		y = _token_ciz(c, x, y, bw)
+	else:
+		y = _ozet_ciz(c, x, y, bw, oz)
+	_alt_ciz(c, x, y, bw)
+
+## Bugün / Bu hafta / Bu ay sekmelerinin gövdesi; dönen: sonraki y.
+func _ozet_ciz(c: CanvasItem, x: float, y: float, bw: float, oz: Dictionary) -> float:
 	var ekip := float(oz.get("ekip_sn", 0))
 	var sen := float(oz.get("sen_sn", 0))
 	var ekip_baslik := ""
@@ -310,6 +322,10 @@ func _ic_ciz() -> void:
 	# --- yoğunluk
 	y = baslik(c, Dil.t("BUGÜNKÜ YOĞUNLUK"), x, y, bw)
 	y = _sparkline(c, x, y, bw)
+	return y
+
+## CSV düğmesi + mesajı + kaydırıcı (bütün sekmelerde ortak).
+func _alt_ciz(c: CanvasItem, x: float, y: float, bw: float) -> void:
 	# --- CSV
 	var br := Rect2(x, y, bw, 34)
 	var hv := hover == "csv"
@@ -469,3 +485,147 @@ func _sparkline(c: CanvasItem, x: float, y: float, bw: float) -> float:
 	ly += Yazi.yuk(13) + 1.0
 	Yazi.yaz(c, Dil.t("bugünkü rekor: %d iş aynı anda") % int(bu.get("rekor_eszaman", 0)), Vector2(x, ly), 12, SOLUK, KAGIT, bw)
 	return ly + Yazi.yuk(12) + 12.0
+
+# ---------------------------------------------------------------- v10.3 Token sekmesi
+## "≈18" değil "%18" (TR) / "18%" (EN). pay 0–1.
+static func yuzde(pay: float) -> String:
+	var n := int(roundf(clampf(pay, 0.0, 1.0) * 100.0))
+	return "%d%%" % n if Dil.en_mi() else "%%%d" % n
+
+## Şerit anahtarının görünen adı ("direktor" / "diger" / kullanıcının şerit etiketi).
+static func serit_adi(k: String) -> String:
+	if k == Zincir.SERIT_DIREKTOR:
+		return Dil.t("Direktör")
+	if k == Zincir.SERIT_DIGER:
+		return Dil.t("Diğer")
+	return k
+
+## Müdürün görünen adı (okuyucu `ad`), yoksa kısa id.
+static func mudur_adi(veri: Dictionary, mid: String) -> String:
+	for f in veri.get("floors", []):
+		for m in f.get("managers", []):
+			if String(m.get("id", "")) == mid and String(m.get("ad", "")) != "":
+				return String(m["ad"])
+	return mid.substr(0, 8)
+
+## Veri turunda (yenile) hesaplanır: {bu, ha, ad:{mid:ad}, serit:{anahtar:{token,pay}}, dir_token, dir_pay}.
+func _token_hesapla(p: Puantaj) -> Dictionary:
+	var bu := p.token_bugun()
+	var ha := p.token_hafta()
+	var veri: Dictionary = app.get("_veri") if app != null else {}
+	var ad_of := {}
+	var dir_kat := {}
+	for f in veri.get("floors", []):
+		var dir_var := false
+		for m in f.get("managers", []):
+			ad_of[String(m.get("id", ""))] = mudur_adi(veri, String(m.get("id", "")))
+			if bool(m.get("direktor", false)) or String(m.get("rutbe", "")) == "direktor":
+				dir_var = true
+		if dir_var and dir_kat.is_empty():
+			dir_kat = f
+	var serit := {}
+	if not dir_kat.is_empty():
+		serit = Zincir.token_serit(dir_kat, bu["oturum"])
+	var dt: Dictionary = serit.get(Zincir.SERIT_DIREKTOR, {"token": 0, "pay": 0.0})
+	return {"bu": bu, "ha": ha, "ad": ad_of, "serit": serit, "dir_token": int(dt["token"]), "dir_pay": float(dt["pay"]),
+		"sirali_oturum": _oturum_sirala(bu["oturum"])}
+
+## En çok token harcayan oturumlar: [[mid, token]] azalan, en çok 5.
+static func _oturum_sirala(oturum: Dictionary) -> Array:
+	var l: Array = []
+	for mid in oturum:
+		if int(oturum[mid]["token"]) > 0:
+			l.append([String(mid), int(oturum[mid]["token"])])
+	l.sort_custom(func(a, b): return a[1] > b[1] if a[1] != b[1] else String(a[0]) < String(b[0]))
+	return l.slice(0, 5)
+
+## "≈1,2M · %18"
+static func token_pay(t: int, top: int) -> String:
+	return "%s · %s" % [Bekleme.token_metni(t), yuzde(float(t) / float(top) if top > 0 else 0.0)]
+
+func _tok_kutu(c: CanvasItem, r: Rect2, sayi: String, etiket: String, kucuk: String) -> void:
+	Yazi.kutu(c, r, KAGIT2, 8.0, Color("c9bfa6"), 1.5)
+	var tx := r.position.x + 8.0
+	var ty := r.position.y + 5.0
+	Yazi.yaz(c, sayi, Vector2(tx, ty), 17, YAZI, KAGIT2, r.size.x - 12.0)
+	ty += Yazi.yuk(17)
+	Yazi.yaz(c, etiket, Vector2(tx, ty), 11, SOLUK, KAGIT2, r.size.x - 12.0)
+	ty += Yazi.yuk(11)
+	Yazi.yaz(c, kucuk, Vector2(tx, ty), 11, SOLUK, KAGIT2, r.size.x - 12.0)
+
+func _tok_cubuk(c: CanvasItem, x: float, y: float, bw: float, oran: float, renk: Color) -> void:
+	Yazi.kutu(c, Rect2(x, y, bw, 8), Color("d9cfb4"), 4.0)
+	if oran > 0.0:
+		Yazi.kutu(c, Rect2(x, y, maxf(8.0, bw * clampf(oran, 0.0, 1.0)), 8), renk, 4.0)
+
+## Etiket (sol) + "≈X · %Y" (sağ) + altında çubuk; dönen y.
+func _tok_satir(c: CanvasItem, x: float, y: float, bw: float, ad: String, t: int, top: int, renk: Color) -> float:
+	var sag := token_pay(t, top)
+	var sw := Yazi.olc(sag, 12)
+	Yazi.yaz(c, ad, Vector2(x, y), 13, YAZI, KAGIT, bw - sw - 10.0)
+	Yazi.yaz(c, sag, Vector2(x + bw - sw, y + 1), 12, SOLUK, KAGIT)
+	y += Yazi.yuk(13) + 2.0
+	_tok_cubuk(c, x, y, bw, float(t) / float(top) if top > 0 else 0.0, renk)
+	return y + 8.0 + 8.0
+
+func _token_ciz(c: CanvasItem, x: float, y: float, bw: float) -> float:
+	if _tok.is_empty():
+		return y
+	var bu: Dictionary = _tok["bu"]
+	var ha: Dictionary = _tok["ha"]
+	var top: int = int(bu["toplam"]["token"])
+	# --- bugün / bu hafta
+	y = baslik(c, Dil.t("TOKEN · bugün ve bu hafta"), x, y, bw)
+	var tw := (bw - 6.0) * 0.5
+	var kh := 8.0 + Yazi.yuk(17) + Yazi.yuk(11) * 2.0 + 6.0
+	_tok_kutu(c, Rect2(x, y, tw, kh), Bekleme.token_metni(top), Dil.t("token bugün"), Dil.t("önbellek %s") % Bekleme.token_metni(int(bu["toplam"]["cr"])))
+	_tok_kutu(c, Rect2(x + tw + 6.0, y, tw, kh), Bekleme.token_metni(int(ha["toplam"]["token"])), Dil.t("token bu hafta"), Dil.t("önbellek %s") % Bekleme.token_metni(int(ha["toplam"]["cr"])))
+	y += kh + 6.0
+	Yazi.yaz(c, Dil.t("token = giriş + önbelleğe yazma + çıktı"), Vector2(x, y), 11, SOLUK, KAGIT, bw)
+	y += Yazi.yuk(11) + 10.0
+	if top <= 0:
+		Yazi.yaz(c, Dil.t("Bugün token kaydı yok."), Vector2(x, y), 12, SOLUK, KAGIT, bw)
+		return y + 26.0
+	# --- yönetici / işçi
+	y = baslik(c, Dil.t("YÖNETİCİ / İŞÇİ · bugün"), x, y, bw)
+	var yt := int(bu["yonetici"]["token"])
+	var it := int(bu["isci"]["token"])
+	var yo := float(yt) / float(top)
+	Yazi.kutu(c, Rect2(x, y, bw, 12), SEN_RENK, 6.0)
+	if yo > 0.0:
+		Yazi.kutu(c, Rect2(x, y, maxf(12.0, bw * yo), 12), EKIP_RENK, 6.0)
+	y += 12.0 + 4.0
+	var yl := Dil.t("Yönetici %s") % yuzde(yo)
+	var il := Dil.t("İşçi %s") % yuzde(float(it) / float(top))
+	Yazi.kutu(c, Rect2(x, y + 2, 12, 12), EKIP_RENK, 3.0)
+	var lx := x + 16.0 + Yazi.yaz(c, yl, Vector2(x + 16.0, y), 12, YAZI, KAGIT) + 14.0
+	Yazi.kutu(c, Rect2(lx, y + 2, 12, 12), SEN_RENK, 3.0)
+	Yazi.yaz(c, il, Vector2(lx + 16.0, y), 12, YAZI, KAGIT)
+	y += Yazi.yuk(12) + 12.0
+	# --- modeller
+	y = baslik(c, Dil.t("MODELLER · bugün"), x, y, bw)
+	var mod: Dictionary = bu["model"]
+	for mk in ["fable", "opus", "sonnet", "haiku", "diger"]:
+		if not mod.has(mk) or int(mod[mk]["token"]) <= 0:
+			continue
+		y = _tok_satir(c, x, y, bw, mk.capitalize() if mk != "diger" else Dil.t("Diğer"), int(mod[mk]["token"]), top, Modeller.MODEL_RENK.get(mk, Color("9aa0ad")).darkened(0.1))
+	y += 4.0
+	# --- en çok harcayan oturumlar
+	y = baslik(c, Dil.t("EN ÇOK HARCAYAN OTURUMLAR · bugün"), x, y, bw)
+	for e in _tok.get("sirali_oturum", []):
+		y = _tok_satir(c, x, y, bw, String(_tok["ad"].get(e[0], String(e[0]).substr(0, 8))), int(e[1]), top, EKIP_RENK)
+	y += 4.0
+	# --- şeritler (direktörlü kat)
+	var sr: Dictionary = _tok.get("serit", {})
+	if not sr.is_empty():
+		y = baslik(c, Dil.t("ŞERİTLER · bugün"), x, y, bw)
+		var kt := 0
+		for k in sr:
+			kt += int(sr[k]["token"])
+		var anahtarlar: Array = sr.keys()
+		anahtarlar.sort_custom(func(a, b): return int(sr[a]["token"]) > int(sr[b]["token"]))
+		for k in anahtarlar:
+			y = _tok_satir(c, x, y, bw, serit_adi(String(k)), int(sr[k]["token"]), kt, Color("8656d2") if String(k) == Zincir.SERIT_DIREKTOR else EKIP_RENK)
+		Yazi.yaz(c, Dil.t("Direktör: %s") % token_pay(int(_tok["dir_token"]), kt), Vector2(x, y), 12, SOLUK, KAGIT, bw)
+		y += Yazi.yuk(12) + 12.0
+	return y

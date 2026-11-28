@@ -40,7 +40,7 @@ Kod, yorumlar ve arayüz metni Türkçedir. Motor: **Godot 4.7.2** (GDScript, .N
 | `QA_KONTROL_LISTESI.md` | Her sürümde zorunlu QA maddeleri |
 
 ## 3. Değiştirilmemesi gereken kurallar
-1. **Salt okunur:** `~/.claude`, `~/.codex`, `~/.local/share/opencode` ve `~/.gemini/antigravity-cli` sağlayıcı verisine yazma, silme ya da taşıma yapılmaz.
+1. **Salt okunur:** `~/.claude`, `~/.codex`, `~/.local/share/opencode` ve `~/.gemini/antigravity-cli` sağlayıcı verisine yazma, silme ya da taşıma yapılmaz. `~/.claude/settings.json` (hook) değişikliği yalnız isteğe bağlı Claude hook köprüsündedir (`scripts/hook_kopru.gd`): kullanıcı diyalogda farkı görüp onaylarsa yazılır, kapatınca geri alınır (değişmediyse bayt bayt). Testler `OFIS_HOOK_SETTINGS` ile geçici dosya kullanır; `OFIS_TEST=1` iken override yoksa yazma reddedilir.
 2. **Odak güvenliği:** Godot, odaklanabilir bir pencerede bayrak değişince (hep üstte, no_focus) `SetWindowPos`'u `SWP_NOACTIVATE` olmadan çağırır ve pencereyi aktif eder.
    - Plaza bu yüzden varsayılan olarak **odaksızdır** (`NO_FOCUS=true`). Kullanıcı tıklayınca `odak_al()`, uygulama odağı kaybedince `odak_birak()` çağrılır.
    - Kendiliğinden yapılan her bayrak değişikliğinden önce pencere odaksız olmalı.
@@ -56,7 +56,7 @@ Kod, yorumlar ve arayüz metni Türkçedir. Motor: **Godot 4.7.2** (GDScript, .N
 `$env:OFIS_GODOT = "C:\...\Godot_v4.7.2-stable_win64_console.exe"`.
 - İlk kurulum (font/ses içe aktarma): `$G --headless --path . --import`
 - Aç: `$G --path .` (Godot editöründe F5 de olur)
-- Ayrıştırma kontrolü: `$G --headless --path . --quit-after 60`. "SCRIPT ERROR" olmamalı. "Unexpected NUL character" uyarıları font yüklemesinden gelir, zararsızdır.
+- Ayrıştırma kontrolü: `$G --headless --path . --quit-after 60`. "SCRIPT ERROR" olmamalı. "Unexpected NUL character" uyarısı da olmamalı (v10.4: kaynak transcriptlerdeki araç çıktısında `\u0000` kaçışlarıydı; okuyucu bunları etkisizleştirir).
 
 ### Ortam değişkenleri (test ve önizleme)
 | Değişken | Etki |
@@ -81,8 +81,8 @@ sarmalayıcısı `tools/kilitli_calistir.ps1` (aynı anda tek Godot). Süreçler
   - `res://tools/test_olaylar.gd`
   - `OFIS_TEST=1 OFIS_ORNEK=1` ile `res://tools/test_oyun_profili.gd`
 - Ekran görüntüsü ve tıklama testleri (Windows, gizli masaüstü):
-  - Komut: `.\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v96a.gd -Zaman 240`
-  - Betikler: `v95a` plaza, `v95b` ofis/detay, `v95c` şerit/pano, `v96a` menüler/hoş geldin, `v96b` düzenle paneli, `v962` bildirim kartı.
+  - Komut: `.\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_menu_duzenle.gd -Zaman 240`
+  - Betikler alana göre adlandırılır: `tools/ekran_<alan>_<konu>.gd` (plaza, ofis, detay, serit, pano, bildirim, menu); tam K2 matrisi `tools/k2_matris.ps1`.
   - Çıktı `shots/` klasörüne gider; her betik "SONUC: N kontrol, 0 basarisiz" yazar.
 - Odak/geçiş testi: `.\tools\gecis_testi.ps1 -Mod plaza|serit|bildirim -Senaryo tek|spam` → "ihlal=0".
 - Cevap kutusu z-sırası: `powershell -File tools\pencere_bayraklari.ps1 -Betik res://tools/probe_cevap_ust.gd -Bekle 7`. "Claude'a cevap yaz", "Overtime"dan önce listelenmeli.

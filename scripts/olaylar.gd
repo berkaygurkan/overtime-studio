@@ -4,10 +4,16 @@ extends RefCounted
 ##  müdür "bekliyor": tur bitti + SON turda wrap_up ask (soru) var + çalışan işçi YOK
 ##  müdür "bitti":    tur bitti + SON tur wrap_up ile kapandı + çalışan işçi YOK + plan varsa tamamı completed + soru yok
 ##  Son tur bir görev bildirimiyle (task-notification / alt ajan teslimi) başladı ve wrap_up içermiyorsa HİÇBİR bildirim yok (ara tur).
+##  v10.4.1: başlattığı bir oturum hâlâ etkinse (zincir torun_etkin) "bitti" yok; aynı müdürün bir önceki "bitti"siyle aynı metin tekrar bildirilmez;
+##  origin'siz ve başında <system-reminder> blokları olan alt ajan teslimi / oturum mesajı da görev turu sayılır (Okuyucu._gorev_mi).
+##  v10.5.1: olay tetikli (görev bildirimi / peer / alt oturum olayı) wrap_up'sız tur: bekleyen araç/arka plan işi ve çalışan işçi yok ve tur
+##  OLAY_TUR_SESSIZ (3 dk) yeni satırsız durduysa bildirilir — metin soru (Okuyucu.metin_sorusu, örtük dahil) ise "bekliyor", değilse "bitti" (torun_etkin varsa yok).
 ##  Doğrulama gecikmesi: koşul sağlanınca dogrulama_sn (20) bekle; bu sürede müdür yeniden çalışır ya da yeni işçi açılırsa iptal.
 ##  işçi working -> done : "isci_bitti" · işçi working -> stale : "takildi"  (varsayılan kapalı)
 ## İlk karsilastir() çağrısı yalnız tabanı kaydeder (açılışta var olan durumlar için olay yok). Aynı olay iki kez üretilmez.
 
+const OLAY_TUR_SESSIZ := 180.0   ## v10.5.1: olay tetikli wrap_up'sız turun "durdu" sayılması için en az sessizlik (sn)
+const OLAY_TUR_EN_ESKI := 1800.0  ## v10.5.1: bundan eski olay turu bildirilmez (alt oturum saatler sonra durunca eski tur için gecikmiş "bitti" çıkmasın)
 const TURLER := ["bekliyor", "bitti", "isci_bitti", "takildi", "gun_sonu", "rekor"]
 
 var dogrulama_sn := 20.0
@@ -16,6 +22,7 @@ var _taban := false
 var _uretilen := {}        ## tekrar bastırma (işçi olayları)
 var _gorulen := {}         ## müdür bildirim anahtarları (tur|mid|last_active): görüldü ya da yayımlandı
 var _bekleyen := {}        ## anahtar -> {tur, mid, t0, bilgi}: doğrulama bekleyen adaylar
+var _son_bitti := {}       ## v10.4.1: mid -> son yayımlanan "bitti" metni (aynı metin ikinci kez bildirilmez)
 
 func sifirla() -> void:
 	_onceki = {}
@@ -23,12 +30,14 @@ func sifirla() -> void:
 	_uretilen = {}
 	_gorulen = {}
 	_bekleyen = {}
+	_son_bitti = {}
 
 func bekleyen_say() -> int:
 	return _bekleyen.size()
 
 ## Bu müdür şu an bir bildirimi hak ediyor mu: "bekliyor" | "bitti" | "" (saf; testler çağırır).
-static func bildirim_turu(m: Dictionary) -> String:
+## simdi: veri "now" (sn); verilmezse olay tetikli wrap_up'sız tur kuralı (v10.5.1) uygulanmaz.
+static func bildirim_turu(m: Dictionary, simdi := -1.0) -> String:
 	if bool(m.get("bosverildi", false)):
 		return ""
 	if bool(m.get("ask_bekliyor", false)) and String(m.get("state", "")) == "waiting":   # v9.3: seçenekli soru (AskUserQuestion) açık
@@ -51,12 +60,20 @@ static func bildirim_turu(m: Dictionary) -> String:
 		if String(m.get("son_tur_kaynak", "")) == "insan" and m.has("son_tur_wrapup"):
 			if String(m.get("son_tur_metin_soru", "")) != "":
 				return "bekliyor"
-			return "bitti"
+			return "" if bool(m.get("torun_etkin", false)) else "bitti"
+		# v10.5.1: görev/peer/alt oturum olayıyla başlayıp düz metinle duran tur. Ara turlar kısa sürede devam eder; 3 dk sessizlik = gerçekten durdu.
+		if String(m.get("son_tur_kaynak", "")) == "gorev" and m.has("son_tur_wrapup") and simdi > 0.0 				and simdi - float(m.get("last_active", simdi)) >= OLAY_TUR_SESSIZ and simdi - float(m.get("last_active", simdi)) < OLAY_TUR_EN_ESKI:
+			if String(m.get("son_tur_metin_soru", "")) != "":
+				return "bekliyor"
+			return "" if bool(m.get("torun_etkin", false)) else "bitti"
 		return ""   # wrap_up'sız tur (görev bildirimi ara turu, işçi açıp bırakan tur) bildirim üretmez
 	var soru := String(m.get("son_tur_soru", m.get("soru", "")))
 	if soru != "":
 		return "bekliyor"
 	if int(m.get("plan_total", 0)) > 0 and int(m.get("plan_done", 0)) < int(m.get("plan_total", 0)):
+		return ""
+	# v10.4.1: başlattığı oturumlardan biri hâlâ çalışıyor/bekliyor (zincir torun_etkin) → iş bitmedi, "bitti" yanlış olur
+	if bool(m.get("torun_etkin", false)):
 		return ""
 	return "bitti"
 
@@ -73,7 +90,7 @@ func karsilastir(veri: Dictionary, simdi_ms := -1) -> Array:
 		for m in f.get("managers", []):
 			var mid := String(m.get("id", ""))
 			mevcut_mid[mid] = true
-			var bt := bildirim_turu(m)
+			var bt := bildirim_turu(m, now)
 			var anahtar := "%s|%s|%s" % [bt, mid, str(snappedf(float(m.get("last_active", 0.0)), 1.0))]
 			if not _taban:
 				if bt != "":
@@ -89,7 +106,14 @@ func karsilastir(veri: Dictionary, simdi_ms := -1) -> Array:
 					var e: Dictionary = _bekleyen[anahtar]["bilgi"]
 					_bekleyen.erase(anahtar)
 					_gorulen[anahtar] = true
-					olaylar.append(e)
+					# v10.4.1: aynı müdürün bir önceki "bitti"siyle aynı metin → yeni bir şey yok, bildirme
+					if bt == "bitti" and String(_son_bitti.get(mid, "")) == String(e.get("metin", "")):
+						pass
+					else:
+						if bt == "bitti":
+							_son_bitti[mid] = String(e.get("metin", ""))
+						e["suruyor_ts"] = Bekleme.suruyor_ts(m) if bt == "bekliyor" else 0.0   # v10.6: doğrulama süresince arka plan işi bitmiş olabilir: güncel hâl
+						olaylar.append(e)
 			for w in m.get("workers", []):
 				var wid := String(w.get("id", ""))
 				var k_w := "w:" + wid
@@ -133,6 +157,7 @@ func _bilgi(tur: String, m: Dictionary, kat: String, mid: String) -> Dictionary:
 		"tur": tur, "ad": String(m.get("ad", "")), "kat": kat, "baslik": String(m.get("title", "")), "mid": mid, "durum": String(m.get("state", "")),
 		"guncel_is": String(m.get("guncel_is", "")), "soru": soru, "secenekler": m.get("secenekler", []), "recap": recap, "zaman": float(m.get("last_active", 0.0)),
 		"metin": met,
+		"suruyor_ts": Bekleme.suruyor_ts(m) if tur == "bekliyor" else 0.0,   # v10.6: arka planda süren iş (kartta geçen süre)
 	}
 
 ## Kesin bildirim metni: "Seni bekliyor: <soru>" / "İş tamam: <recap ilk cümlesi>".

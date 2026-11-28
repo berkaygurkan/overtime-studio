@@ -42,7 +42,7 @@ Engine: **Godot 4.7.2** (GDScript, no .NET). Platforms: Windows (primary), macOS
 | `TASARIM_V*.md` | Per-version design notes (Turkish) |
 
 ## 3. Rules you must keep
-1. **Read-only:** never write, delete or move provider session data under `~/.claude`, `~/.codex`, `~/.local/share/opencode` or `~/.gemini/antigravity-cli`. No hooks in provider settings.
+1. **Read-only:** never write, delete or move provider session data under `~/.claude`, `~/.codex`, `~/.local/share/opencode` or `~/.gemini/antigravity-cli`. No hooks in provider settings, except the opt-in Claude hook bridge (`scripts/hook_kopru.gd`): written only after the user confirms the exact diff in a dialog, removed on disable (byte-for-byte restore when unchanged). Tests must set `OFIS_HOOK_SETTINGS` to a temp file; with `OFIS_TEST=1` and no override every write is refused.
 2. **Focus safety.** When a flag changes on a *focusable* window (always-on-top, no_focus), Godot calls `SetWindowPos` without `SWP_NOACTIVATE`, which activates the window.
    - The plaza is therefore **non-focusable by default**. `odak_al()` runs on a user click, `odak_birak()` when the app loses focus.
    - Every automatic flag change must happen while the window is non-focusable.
@@ -68,7 +68,7 @@ Engine: **Godot 4.7.2** (GDScript, no .NET). Platforms: Windows (primary), macOS
 `$G` = the Godot 4.7.2 executable. Scripts read `OFIS_GODOT` if set.
 - First run (imports font/sounds): `$G --headless --path . --import`
 - Run: `$G --path .` (or F5 in the editor)
-- Parse check: `$G --headless --path . --quit-after 60`. Expect no `SCRIPT ERROR`. "Unexpected NUL character" warnings come from the font and are harmless.
+- Parse check: `$G --headless --path . --quit-after 60`. Expect no `SCRIPT ERROR`. Expect no "Unexpected NUL character" warnings either (v10.4: they came from `\u0000` escapes in tool output inside transcripts; the reader now neutralizes them).
 
 | Env var | Effect |
 |---|---|
@@ -93,8 +93,8 @@ wrapped by `tools/kilitli_calistir.ps1`, which allows one Godot test at a time. 
   - `res://tools/test_oyun_profili.gd` with `OFIS_TEST=1 OFIS_ORNEK=1`
   - These headless tests expect Turkish strings (they run in `tr` automatically). English coverage comes from the windowed tests (`OFIS_DIL=en`) and the `dil en:` checks inside `test_okuyucu.gd`.
 - Screenshot + click tests (Windows, hidden desktop):
-  - Run one with `.\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_goruntusu_v96a.gd -Zaman 240`.
-  - Scripts: `v95a` plaza, `v95b` office/details, `v95c` strip/timesheet, `v96a` menus/welcome/language, `v96b` edit panel, `v962` notification card.
+  - Run one with `.\tools\kilitli_calistir.ps1 -Ornek 1 -Betik res://tools/ekran_menu_duzenle.gd -Zaman 240`.
+  - Scripts are named by area: `tools/ekran_<area>_<topic>.gd` (plaza, ofis, detay, serit, pano, bildirim, menu); the full K2 matrix is `tools/k2_matris.ps1`.
   - Output goes to `shots/`. Each prints `SONUC: N kontrol, 0 basarisiz` (N checks, 0 failed). `-Ornek 2` uses the English sample data.
 - Focus/mode switching: `.\tools\gecis_testi.ps1 -Mod plaza|serit|bildirim -Senaryo tek|spam` → `ihlal=0` (violations).
 - README screenshots: `$env:OFIS_DIL="en"; .\tools\kilitli_calistir.ps1 -Ornek 2 -Betik res://tools/readme_goruntu.gd` → `docs/images/`.

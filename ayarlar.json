@@ -28,6 +28,7 @@
     }
   },
   "katla_gun": 7.0,
+  "serit_token": false,
   "oturum_kaynaklari": {
     "claude": {"etkin": true},
     "codex": {"etkin": true, "kok": "", "komut": ""},

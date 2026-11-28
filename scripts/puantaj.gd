@@ -9,7 +9,7 @@ extends RefCounted
 
 signal hazir                          ## ilk tarama bitti (ana iş parçacığında, isle() içinde yayımlanır)
 
-const SURUM := 2
+const SURUM := 2                      ## v10.3: kayıtlara token defteri (tok) ve sağlayıcı kayıtları eklendi; eski önbellek yeniden okunur
 const KISA_SATIR := 32768
 const BLOK := 16 * 1024 * 1024
 const KOVA := 96                      ## gün içi 15 dk'lık kova
@@ -174,7 +174,7 @@ func yukle() -> void:
 			_tam_hesap = float(d.get("esik", esik_sn)) != esik_sn
 			for k in _dosyalar.keys():   # eski biçim kayıt (aktif süre öncesi): at, dosya yeniden okunsun
 				var e = _dosyalar[k]
-				if not (e is Dictionary) or not e.has("sg_bas") or not e.has("tur"):
+				if not (e is Dictionary) or not e.has("sg_bas") or not e.has("tur") or not e.has("tok"):
 					_dosyalar.erase(k)
 					_tam_hesap = true
 	_yuklendi = true
@@ -288,7 +288,10 @@ func tara_senkron() -> void:
 	_bitir_tarama()
 
 
+## Uygulama kapanırken (uygulama._exit_tree): süren taramaya dur der, iş parçacığını bekler (v10.4 hata 3: çıkışta betik
+## boşaltılırken iş parçacığı çalışıyordu -> "Nonexistent function" SCRIPT ERROR / ara sıra 0xC0000005). Yarım tur yazılmaz.
 func kapat() -> void:
+	_kapat = true
 	if _thread != null:
 		_thread.wait_to_finish()
 		_thread = null
@@ -376,15 +379,20 @@ func _uygula(isler: Array) -> void:
 	var kirli_ts := INF
 	if _tam_hesap:
 		kirli_ts = 0.0
+	# v10.4 (hata 3): kayıtlar tur sonunda tek seferde işlenir; kapanışta (_kapat) yarım tur hiçbir şey yazmadan bırakılır
+	# (yarım tur _dosyalar'a girseydi ofsetler ilerler ama günler yeniden hesaplanmaz -> eksik sayım kalıcı olurdu).
+	var yeni_kayit := {}
 	for d in isler:
+		if _kapat:
+			return
 		if String(d.get("tip", "")) == "saglayici":
 			var anahtar := String(d["anahtar"])
 			var r: Dictionary = (d["kayit"] as Dictionary).duplicate(true)
 			_saglayici_sirket(r, anahtar)
 			r["imza"] = OturumAdaptor.kayit_imza(d["kayit"])
-			_kilit.lock()
-			_dosyalar[anahtar] = r
-			_kilit.unlock()
+			if not r.has("tok"):
+				r["tok"] = {}
+			yeni_kayit[anahtar] = r
 			kirli_ts = minf(kirli_ts, float(r.get("ts_min", simdi())))
 			okunan_dosya += 1
 			_is_biten += 1
@@ -394,11 +402,15 @@ func _uygula(isler: Array) -> void:
 		var sonuc := _dosya_isle(yol, String(d["tip"]), String(d["pdir"]), _dosyalar.get(yol, {}), String(d["meta"]), String(d["ana"]))
 		if sonuc.is_empty():
 			continue
-		_kilit.lock()
-		_dosyalar[yol] = sonuc["kayit"]
-		_kilit.unlock()
+		yeni_kayit[yol] = sonuc["kayit"]
 		kirli_ts = minf(kirli_ts, float(sonuc["kirli"]))
 		okunan_dosya += 1
+	if _kapat:
+		return
+	_kilit.lock()
+	for yol in yeni_kayit:
+		_dosyalar[yol] = yeni_kayit[yol]
+	_kilit.unlock()
 	if kirli_ts < INF:
 		var yeni := _hesapla(kirli_ts)
 		_kilit.lock()
@@ -422,7 +434,7 @@ func _uygula(isler: Array) -> void:
 func _yeni_kayit(tip: String, pdir: String) -> Dictionary:
 	return {"t": tip, "pdir": pdir, "boyut": 0, "ofset": 0, "ts_min": 0.0, "ts_son": 0.0, "sayac": {},
 		"acik": -1.0, "sg_bas": -1.0, "sg_son": -1.0, "bek": false, "esik": esik_sn, "tur": [], "mesaj": [], "plan": [], "baslik": "", "son_istek": "", "ilk_istek": "", "guncel": "", "cwd": "", "sirket": "",
-		"ana": "", "agent": "", "desc": "", "bitti": false, "meta_mt": 0.0}
+		"ana": "", "agent": "", "desc": "", "bitti": false, "meta_mt": 0.0, "tok": {}, "tok_rid": "", "own": ""}
 
 
 func _dosya_isle(yol: String, tip: String, pdir: String, eski: Dictionary, meta_yol: String, ana: String) -> Dictionary:
@@ -434,7 +446,7 @@ func _dosya_isle(yol: String, tip: String, pdir: String, eski: Dictionary, meta_
 	var bas_ofset := 0
 	if eski.is_empty():
 		r = _yeni_kayit(tip, pdir)
-	elif boyut < int(eski.get("boyut", 0)) or float(eski.get("esik", -1.0)) != esik_sn or not eski.has("sg_bas") or not eski.has("tur"):   # küçüldü, eşik değişti ya da eski biçim önbellek: sıfırdan oku
+	elif boyut < int(eski.get("boyut", 0)) or float(eski.get("esik", -1.0)) != esik_sn or not eski.has("sg_bas") or not eski.has("tur") or not eski.has("tok"):   # küçüldü, eşik değişti ya da eski biçim önbellek: sıfırdan oku
 		r = _yeni_kayit(tip, pdir)
 		if float(eski.get("ts_min", 0.0)) > 0.0:
 			kirli = float(eski["ts_min"])
@@ -446,6 +458,7 @@ func _dosya_isle(yol: String, tip: String, pdir: String, eski: Dictionary, meta_
 		elif float(r["ts_son"]) > 0.0:
 			kirli = float(r["ts_son"])
 	r["ana"] = ana
+	r["own"] = (yol if tip == "m" else ana).get_file().get_basename()   # v10.3: kendi oturum kimliği (kopya satır eleme)
 	_okuma_min = INF
 	if boyut > bas_ofset:
 		var f := FileAccess.open(yol, FileAccess.READ)
@@ -455,6 +468,9 @@ func _dosya_isle(yol: String, tip: String, pdir: String, eski: Dictionary, meta_
 		var kalan := PackedByteArray()
 		var pos := bas_ofset
 		while pos < boyut:
+			if _kapat:   # v10.4: kapanışta 16 MB'lık blok sınırında bırak
+				f.close()
+				return {}
 			var buf := f.get_buffer(mini(BLOK, boyut - pos))
 			if buf.size() == 0:
 				break
@@ -729,6 +745,7 @@ func _ana_satir(r: Dictionary, s: String) -> void:
 			r["guncel"] = Yazi.duz(_alan_metni(s, "ask", 200) + " " + _alan_metni(s, "recap", 300))
 		var bitis := s.find("\"stop_reason\":\"end_turn\"") >= 0
 		var arac_var := _arac_say(r, s, ts)
+		_token_isle(r, s, ts, bas)
 		if float(r["acik"]) < 0.0:
 			if not bitis:
 				r["acik"] = ts
@@ -755,10 +772,90 @@ func _isci_satir(r: Dictionary, s: String) -> void:
 		_zaman_isle(r, ts)
 	elif bas.find("\"role\":\"assistant\"") >= 0:
 		var arac_var := _arac_say(r, s, ts)
+		_token_isle(r, s, ts, bas)
 		_seg_uzat(r, ts)
 		if arac_var:
 			r["bek"] = true
 		_zaman_isle(r, ts)
+
+
+## v10.3 token defteri: asistan satırının message.usage'ı -> r["tok"][gün][model] = [in, cc, cr, out, istek]. JSON.parse YOK (dize araması).
+## Tekilleştirme (VERI_SOZLESMESI v10.3): (1) aynı istek (requestId, yoksa message.id) art arda satırlara bölünür -> yalnız ilk satır;
+## (2) fork/devir kopyası: satırın sessionId'si dosyanın kendi oturumu (r["own"]) değilse başka dosyanın satırıdır -> atlanır.
+## Dört alan da 0 ya da model "<synthetic>" -> atlanır.
+func _token_isle(r: Dictionary, s: String, ts: float, bas: String) -> void:
+	const U := "\"usage\":{\"input_tokens\":"
+	var ui := s.rfind(U)
+	if ui < 0:
+		return
+	var own := String(r.get("own", ""))
+	if own != "":
+		var si := s.rfind("\"sessionId\":\"")
+		if si >= 0 and (s.substr(si + 13, own.length()) != own or s.unicode_at(si + 13 + own.length()) != 34):
+			return
+	var rid := ""
+	var ri := s.rfind("\"requestId\":\"")
+	if ri >= 0:
+		var rj := s.find("\"", ri + 13)
+		rid = s.substr(ri + 13, rj - ri - 13) if rj > 0 else ""
+	if rid == "":
+		var mi := bas.find("\"id\":\"msg_")
+		if mi >= 0:
+			var mj := bas.find("\"", mi + 6)
+			rid = bas.substr(mi + 6, mj - mi - 6) if mj > 0 else ""
+	if rid != "" and rid == String(r.get("tok_rid", "")):
+		return
+	var model := ""
+	var mo := bas.find("\"model\":\"")
+	if mo >= 0:
+		var mq := bas.find("\"", mo + 9)
+		if mq > 0:
+			model = bas.substr(mo + 9, mq - mo - 9)
+	if model == "<synthetic>":
+		return
+	var v_in := _usage_sayi(s, ui + U.length())
+	var v_cc := _usage_sayi_ad(s, "\"cache_creation_input_tokens\":", ui)
+	var v_cr := _usage_sayi_ad(s, "\"cache_read_input_tokens\":", ui)
+	var v_out := _usage_sayi_ad(s, "\"output_tokens\":", ui)
+	if v_in + v_cc + v_cr + v_out == 0:
+		return
+	r["tok_rid"] = rid
+	var mk := Okuyucu.model_kisa(model)
+	if mk == "":
+		mk = "diger"
+	var tarih := tarih_of(ts)
+	var tk: Dictionary = r["tok"]
+	if not tk.has(tarih):
+		tk[tarih] = {}
+	var gm: Dictionary = tk[tarih]
+	if not gm.has(mk):
+		gm[mk] = [0, 0, 0, 0, 0]
+	var a: Array = gm[mk]
+	a[0] = int(a[0]) + v_in
+	a[1] = int(a[1]) + v_cc
+	a[2] = int(a[2]) + v_cr
+	a[3] = int(a[3]) + v_out
+	a[4] = int(a[4]) + 1
+
+
+## s[i]'den başlayan tamsayı (rakam olmayan ilk karakterde biter).
+static func _usage_sayi(s: String, i: int) -> int:
+	var j := i
+	var n := s.length()
+	while j < n and j - i < 15:
+		var c := s.unicode_at(j)
+		if c < 48 or c > 57:
+			break
+		j += 1
+	return s.substr(i, j - i).to_int() if j > i else 0
+
+
+## usage nesnesi içinde (ui'den sonraki ilk 400 karakter) anahtarın sayısı; yoksa 0.
+static func _usage_sayi_ad(s: String, anahtar: String, ui: int) -> int:
+	var i := s.find(anahtar, ui)
+	if i < 0 or i - ui > 400:
+		return 0
+	return _usage_sayi(s, i + anahtar.length())
 
 
 ## Kaydın aktif süresi (sn): kapalı parçalar + açık parça.
@@ -883,7 +980,7 @@ func _gun_iskelet(tarih: String) -> Dictionary:
 	egri.fill(0.0)
 	return {"tarih": tarih, "sen_sn": 0, "ekip_sn": 0, "overtime_sn": 0, "yokken_sn": 0, "gece_sn": 0, "mesaj": 0,
 		"gorev": {"isci": 0, "adim": 0, "tur": 0}, "gorev_toplam": 0, "sirket_dagilim": {}, "calisan": {},
-		"yogunluk_egri": egri, "rekor_eszaman": 0, "en_yogun_saat": ""}
+		"yogunluk_egri": egri, "rekor_eszaman": 0, "en_yogun_saat": "", "token": {"oturum": {}}}
 
 
 ## [b, e] ile ayrık sıralı aralıklar (baslar/bitisler) arasındaki kesişim süresi.
@@ -1055,6 +1152,13 @@ func _hesapla(kirli_ts: float) -> Dictionary:
 				cal["adim"] += int(c["adim"])
 				cal["gorev"] += int(c["adim"])
 				_arac_ekle(cal, c)
+			var mid := String(yol).get_file().get_basename()
+			for tarih in r.get("tok", {}):
+				if String(tarih) < tarih0:
+					continue
+				if not gunler.has(tarih):
+					gunler[tarih] = _gun_iskelet(tarih)
+				_tok_ekle(gunler[tarih], mid, s, "y", r["tok"][tarih])
 		else:
 			var s2 := _isci_sirketi(r, sc)
 			var ad2 := Isimler.isci_ad(String(r["agent"]))
@@ -1065,6 +1169,13 @@ func _hesapla(kirli_ts: float) -> Dictionary:
 				if not gunler.has(tarih):
 					gunler[tarih] = _gun_iskelet(tarih)
 				_arac_ekle(_calisan_kaydi(gunler[tarih], ad2, "isci"), r["sayac"][tarih])
+			var mid2 := String(r["ana"]).get_file().get_basename()
+			for tarih in r.get("tok", {}):
+				if String(tarih) < tarih0:
+					continue
+				if not gunler.has(tarih):
+					gunler[tarih] = _gun_iskelet(tarih)
+				_tok_ekle(gunler[tarih], mid2, s2, "i", r["tok"][tarih])
 			if bool(r["bitti"]) and float(r["ts_son"]) > 0.0:
 				var tb := tarih_of(float(r["ts_son"]))
 				if tb >= tarih0:
@@ -1074,6 +1185,8 @@ func _hesapla(kirli_ts: float) -> Dictionary:
 					gb["gorev"]["isci"] += 1
 					_sirket_kaydi(gb, s2)["gorev"] += 1
 					_calisan_kaydi(gb, ad2, "isci")["gorev"] += 1
+					_tok_ekle(gb, mid2, s2, "i", {})   # v10.3 E5: müdür başına teslim (biten işçi) sayısı
+					gb["token"]["oturum"][mid2]["teslim"] = int(gb["token"]["oturum"][mid2].get("teslim", 0)) + 1
 			if float(r["ts_min"]) > 0.0:
 				var tv := tarih_of(float(r["ts_min"]))
 				if tv >= tarih0:
@@ -1118,6 +1231,24 @@ func _isci_sirketi(r: Dictionary, sc: Dictionary) -> String:
 		return String(sc[String(r["ana"])])
 	var yedek := okuyucu._proje_yolu("", String(r["pdir"]))
 	return Okuyucu.GIZLI_AD if okuyucu.gizli_mi(yedek) else okuyucu._kat_adi(yedek)
+
+
+## v10.3: gün kaydına bir dosyanın o günkü token birikimini ekler. g.token.oturum[mid] = {sirket, y:{model:[in,cc,cr,out,istek]}, i:{...}}
+## (y = müdürün kendi istekleri, i = o müdürün işçileri).
+static func _tok_ekle(g: Dictionary, mid: String, sirket: String, kol: String, gm: Dictionary) -> void:
+	if not g.has("token"):
+		g["token"] = {"oturum": {}}
+	var ot: Dictionary = g["token"]["oturum"]
+	if not ot.has(mid):
+		ot[mid] = {"sirket": sirket, "y": {}, "i": {}}
+	var hedef: Dictionary = ot[mid][kol]
+	for mk in gm:
+		var a: Array = gm[mk]
+		if not hedef.has(mk):
+			hedef[mk] = [0, 0, 0, 0, 0]
+		var h: Array = hedef[mk]
+		for k in 5:
+			h[k] = int(h[k]) + int(a[k])
 
 
 static func _arac_ekle(cal: Dictionary, c: Dictionary) -> void:
@@ -1427,6 +1558,127 @@ static func arac_unvani(arac: String) -> String:
 const IMZA_DISI := ["SubagentHandback", "ToolSearch", "ReadNotifications", "SendMessage", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskStop", "ListAgents", "AskUserQuestion", "ScheduleWakeup"]
 
 
+# ---------------------------------------------------------------- v10.3 token defteri API
+## "token" = input + cache_creation + output; "cr" = cache_read (önbellek), ayrı. Para/fiyat yok. Tekilleştirme: _token_isle.
+## Dönen (kopya): {bas, bit,
+##   toplam:{token, cr, istek, in, cc, out},
+##   model:{ad:{token, cr, istek}}                      ad: fable | opus | sonnet | haiku | diger
+##   yonetici:{token, cr, istek}, isci:{token, cr, istek}
+##   oturum:{müdür_id:{token, cr, isci_token, yonetici_token, model, sirket, teslim}}   teslim = o aralıkta biten işçi sayısı   token = müdür + işçileri; model = müdürün en çok token harcadığı model
+##   sirket:{ad:{token, cr}}}
+func token_aralik(bas: String, bit: String) -> Dictionary:
+	var ot_top := {}   # mid -> {sirket, y:{mk:[5]}, i:{mk:[5]}}
+	_kilit.lock()
+	for tarih in _gunler:
+		if String(tarih) >= bas and String(tarih) <= bit:
+			var tk = _gunler[tarih].get("token", {})
+			if tk is Dictionary and tk.get("oturum") is Dictionary:
+				for mid in tk["oturum"]:
+					var o: Dictionary = tk["oturum"][mid]
+					var g2 := {"token": {"oturum": ot_top}}
+					for kol in ["y", "i"]:
+						_tok_ekle(g2, String(mid), String(o.get("sirket", "")), kol, o.get(kol, {}))
+					ot_top[mid]["teslim"] = int(ot_top[mid].get("teslim", 0)) + int(o.get("teslim", 0))
+	_kilit.unlock()
+	return _token_ozet(ot_top, bas, bit)
+
+
+static func _token_ozet(ot_top: Dictionary, bas: String, bit: String) -> Dictionary:
+	var top := {"token": 0, "cr": 0, "istek": 0, "in": 0, "cc": 0, "out": 0}
+	var model := {}
+	var yon := {"token": 0, "cr": 0, "istek": 0}
+	var isc := {"token": 0, "cr": 0, "istek": 0}
+	var oturum := {}
+	var sirket := {}
+	for mid in ot_top:
+		var o: Dictionary = ot_top[mid]
+		var oz := {"token": 0, "cr": 0, "isci_token": 0, "yonetici_token": 0, "model": "", "sirket": String(o["sirket"]), "teslim": int(o.get("teslim", 0))}
+		var en := -1
+		for kol in ["y", "i"]:
+			for mk in o[kol]:
+				var a: Array = o[kol][mk]
+				var t := int(a[0]) + int(a[1]) + int(a[3])
+				var cr := int(a[2])
+				var ist := int(a[4])
+				top["token"] += t
+				top["cr"] += cr
+				top["istek"] += ist
+				top["in"] += int(a[0])
+				top["cc"] += int(a[1])
+				top["out"] += int(a[3])
+				if not model.has(mk):
+					model[mk] = {"token": 0, "cr": 0, "istek": 0}
+				model[mk]["token"] += t
+				model[mk]["cr"] += cr
+				model[mk]["istek"] += ist
+				var kim: Dictionary = yon if kol == "y" else isc
+				kim["token"] += t
+				kim["cr"] += cr
+				kim["istek"] += ist
+				oz["token"] += t
+				oz["cr"] += cr
+				if kol == "y":
+					oz["yonetici_token"] += t
+					if t > en:
+						en = t
+						oz["model"] = mk
+				else:
+					oz["isci_token"] += t
+		oturum[mid] = oz
+		var s := String(o["sirket"])
+		if not sirket.has(s):
+			sirket[s] = {"token": 0, "cr": 0}
+		sirket[s]["token"] += int(oz["token"])
+		sirket[s]["cr"] += int(oz["cr"])
+	return {"bas": bas, "bit": bit, "toplam": top, "model": model, "yonetici": yon, "isci": isc, "oturum": oturum, "sirket": sirket}
+
+
+func token_gun(tarih: String) -> Dictionary:
+	return token_aralik(tarih, tarih)
+
+
+func token_bugun() -> Dictionary:
+	return token_gun(bugun_anahtar())
+
+
+## Bu hafta (Pazartesi–bugün).
+func token_hafta() -> Dictionary:
+	var b := bugun_anahtar()
+	return token_aralik(hafta_baslangici(b), b)
+
+
+## Tek müdür (o gün): {token, cr, isci_token, yonetici_token, model, sirket, teslim}; veri yoksa sıfırlı.
+func token_oturum(mid: String, tarih: String) -> Dictionary:
+	var o: Dictionary = token_gun(tarih)["oturum"]
+	if o.has(mid):
+		return o[mid]
+	return {"token": 0, "cr": 0, "isci_token": 0, "yonetici_token": 0, "model": "", "sirket": "", "teslim": 0}
+
+
+## Örnek veri (yalnız OFIS_ORNEK ekran görüntüsü betiklerinin sentetik günleri): res://tests/fixtures/ornek_token.json'u gün i'ye (0..6) göre
+## ölçekleyip gün kaydının "token" alanı biçiminde döner. Fikstür yoksa boş.
+static func ornek_token_gun(i: int, dil: String = "tr") -> Dictionary:
+	var out := {"oturum": {}}
+	var yol := "res://tests/fixtures/ornek_token.json"
+	if not FileAccess.file_exists(yol):
+		return out
+	var d = JSON.parse_string(FileAccess.get_file_as_string(yol))
+	if not (d is Dictionary):
+		return out
+	var carpan := 0.55 + 0.075 * float(i)
+	var sirket: Dictionary = d.get("sirket", {}).get(dil, {})
+	for mid in d.get("oturum", {}):
+		if not sirket.has(mid):
+			continue
+		var o: Dictionary = d["oturum"][mid]
+		var k := {"sirket": String(sirket[mid]), "y": {}, "i": {}, "teslim": int(round(float(o.get("teslim", 0)) * carpan * 1.4))}
+		for kol in ["y", "i"]:
+			for mk in o.get(kol, {}):
+				k[kol][mk] = (o[kol][mk] as Array).map(func(x): return int(float(x) * carpan))
+		out["oturum"][mid] = k
+	return out
+
+
 ## Günlük satırlar (kronolojik). Türkçe Excel biçimi (v9.6.4–5): UTF-8 BOM, ";" ayraç, süreler tam dakika, tarih GG.AA.YYYY, okunur başlıklar.
 ## Başlık + her gün bir satır; saat değerleri 2 ondalık. Yazılamazsa false.
 func csv_kaydet(yol: String) -> bool:
@@ -1447,6 +1699,9 @@ func csv_kaydet(yol: String) -> bool:
 		var g := _gun_kopya(String(t))
 		var s := [t, g["sen_sn"] / 3600.0, g["ekip_sn"] / 3600.0, g["overtime_sn"] / 3600.0,
 			g["yokken_sn"] / 3600.0, g["gece_sn"] / 3600.0, g["gorev"]["isci"], g["gorev"]["adim"], g["gorev"]["tur"], g["en_yogun_saat"], g["rekor_eszaman"]]
+		var tt: Dictionary = token_gun(String(t))["toplam"]   # v10.3: sona token + önbellek sütunları
+		s.append(tt["token"])
+		s.append(tt["cr"])
 		f.store_line(csv_satir(s))
 	f.close()
 	return true
@@ -1488,9 +1743,9 @@ func _boyut(yol: String) -> int:
 	return n
 
 
-const CSV_BASLIK := "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş)"   # dil: yok (csv_baslik() çevirir)
+const CSV_BASLIK := "Tarih;Sen (dk);Ekip (dk);Fazla mesai (dk);Sen yokken (dk);Gece (dk);Biten işçi görevi;Biten plan adımı;Biten tur;En yoğun saat;Rekor (aynı anda iş);Token;Önbellek token"   # dil: yok (csv_baslik() çevirir)
 
-## Bir CSV satırı: [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor] -> "26.11.2026;25;…".
+## Bir CSV satırı: [tarih "YYYY-MM-DD", 5 saat değeri, 3 sayı, en yoğun saat, rekor, (v10.3) token, önbellek] -> "26.11.2026;25;…".
 ## v9.6.5: süreler TAM DAKİKA (ondalık yok): "1,49" bazı araçlarda 149 (binlik ayraç) okunuyordu; tam sayı her yerde aynı.
 ## Dile göre CSV başlığı (sütun değerleri ve biçim dilden bağımsız).
 static func csv_baslik() -> String:
@@ -1505,4 +1760,6 @@ static func csv_satir(s: Array) -> String:
 		parca.append(str(int(s[i])))
 	parca.append(String(s[9]))
 	parca.append(str(int(s[10])))
+	for i in range(11, s.size()):   # v10.3: token, önbellek (tam sayı)
+		parca.append(str(int(s[i])))
 	return ";".join(parca)

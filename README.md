@@ -32,6 +32,7 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 |---|---|
 | **Plaza** | An always-on-top isometric building. Closed façade by default, or a cut-away view to see every desk. Day and night, quiet to hectic. |
 | **Office** | Click a floor to step inside: managers, workers, speech bubbles with the tool they're using, a project-themed desk model. |
+| **Studio Director** | A session running on Claude Fable gets a corner office: a star on its floor, a lilac corner window, a big desk on a purple carpet, and a short entrance when it clocks in. <br><img src="docs/images/director.png" width="260" alt="The Studio Director at their desk"> |
 | **Details** | Click a manager: plan progress, the agent's last message, workers and their tasks, **Reply** and **Open session** buttons. |
 | **Three modes** | *Plaza* (the building), *Strip* (a slim two-line ticker at the top of the screen), *Notifications only* (just the cards and a soft sound). |
 | **Providers** | Claude Code, Codex CLI and OpenCode sessions with subagents; Antigravity CLI conversation listing (basic monitoring). |
@@ -51,9 +52,9 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 
 ## Privacy and safety
 
-- **Read-only.** Overtime reads local session data for Claude Code (`~/.claude/projects`), Codex (`~/.codex/sessions`), OpenCode (`~/.local/share/opencode/opencode.db`) and Antigravity CLI metadata/conversation databases. It never writes to provider data.
+- **Read-only.** Overtime reads local session data for Claude Code (`~/.claude/projects`), Codex (`~/.codex/sessions`), OpenCode (`~/.local/share/opencode/opencode.db`) and Antigravity CLI metadata/conversation databases. It never writes to provider data. The one exception is opt-in: the tray item *Hook bridge: permission-prompt card* (off by default, Windows) shows you the exact change and, only after you confirm, adds two observer hooks to `~/.claude/settings.json` so a permission prompt becomes a card within seconds. Turning it off removes them (byte-for-byte restore if you did not edit the file meanwhile).
 - **No network, no tokens.** Nothing leaves your machine. It doesn't call any model API.
-- **Never presses Enter for you.** *Reply* copies your text and opens the session. Sending is always your click.
+- **Never presses Enter for you.** *Reply* copies your text, opens the session and (on Windows, or macOS with Accessibility permission) pastes it. Sending is always your click.
 - **Doesn't steal focus.** Windows are non-activating; background updates never bring Overtime to the front.
 - Your settings live in one file: `%APPDATA%\Godot\app_userdata\Overtime\ofis_ayarlar.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Overtime/`).
 
@@ -143,6 +144,7 @@ The font is Nunito (SIL Open Font License, `fonts/Nunito_OFL.txt`). Engine/font 
 
 **Overtime**, Claude Code, Codex, OpenCode ve Antigravity oturumlarını küçük bir 8-bit ofis binası olarak gösterir: her proje bir kat, her oturum bir müdür, her subagent bir işçi.
 Claude seni beklerse kat kehribar yanar, köşede bir kart çıkar; karta tıklayınca o oturuma dönersin.
+Fable ile çalışan oturum **Stüdyo Direktörü** olur: katında ★, lila köşe penceresi, mor halılı büyük masası ve kısa bir giriş anı.
 Arayüz varsayılan olarak İngilizce, tepsi simgesinden ya da sağ tık menüsünden **Language / Dil → Türkçe** seçilebilir.
 Kurulum: [Releases](../../releases/latest) sayfasından zip'i indir, çıkar, `Overtime.exe`'yi aç. Salt okunurdur, internete bağlanmaz, token harcamaz.
 Geliştirici notları: [docs/DEVELOPER.md](docs/DEVELOPER.md) (İngilizce) · [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Türkçe).
