@@ -6,17 +6,20 @@ cd "$DIR"
 
 mkdir -p addons/mac_pencere/bin
 
-clang -arch arm64 -arch x86_64 -shared -O2 -Wall -Wextra \
+# export_presets.cfg ile aynı alt sınırlar. arm64 için clang en az macOS 11 kullanır.
+mac_flags=(-arch arm64 -arch x86_64 -mmacosx-version-min=10.13 -Werror=unguarded-availability-new)
+
+clang "${mac_flags[@]}" -shared -O2 -Wall -Wextra \
   -framework AppKit -framework ApplicationServices -framework QuartzCore \
   -o addons/mac_pencere/bin/libmac_pencere.macos.universal.dylib \
   addons/mac_pencere/mac_pencere.m
 
-clang -arch arm64 -arch x86_64 -O2 -Wall -Wextra \
+clang "${mac_flags[@]}" -O2 -Wall -Wextra \
   -framework AppKit -framework CoreGraphics \
   -o tools/tam_ekran/tam_ekran \
   tools/tam_ekran/tam_ekran.m
 
-clang -arch arm64 -arch x86_64 -O2 -Wall -Wextra \
+clang "${mac_flags[@]}" -O2 -Wall -Wextra \
   -framework AppKit -framework ApplicationServices -framework Carbon \
   -o tools/yapistir/yapistir \
   tools/yapistir/yapistir.m
