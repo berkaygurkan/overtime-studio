@@ -237,7 +237,8 @@ int main(int argc, const char **argv) {
 			@autoreleasepool {
 				[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
 				long long fg = on_plan(kendi_pid);
-				BOOL tam = fg != 0 && tam_ekran_mi((pid_t)fg);
+				// Bilinen PID için karar_adim zaten oyun oturumunu sürdürür.
+				BOOL tam = fg != 0 && !bilinen_var(&k, fg) && tam_ekran_mi((pid_t)fg);
 				double elapsed = -[t0 timeIntervalSinceNow];
 				if (karar_adim(&k, fg, tam, pid_canli, NULL, elapsed)) {
 					yaz(yol, &k);
