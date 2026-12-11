@@ -67,6 +67,8 @@ Overtime sits quietly in the corner of your desktop and answers three questions 
 The three small helpers next to `Overtime.exe` are optional: `gorev_gizle.exe` hides the windows from the taskbar, `tam_ekran.exe` detects full-screen games and movies, and `yapistir.exe` pastes your reply into Claude.
 
 ### macOS helpers (source in repo)
+The macOS window extension is loaded on demand in windowed macOS runs only. Its manifest uses a non-autoscanned filename so Windows/Linux imports and launches do not try to load the macOS library.
+
 macOS ships equivalent native helpers compiled from Objective-C source via `tools/mac_derle.sh` (universal `arm64 + x86_64`, automatically built by `baslat.command`, `test-headless.sh` and `build-macos.sh`): `addons/mac_pencere` (GDExtension for Dock/Cmd+Tab toggle, window transparency cleanup, desktop widget level, Accessibility check and notch Dynamic Island alerts), `tam_ekran` (read-only fullscreen detection) and `yapistir` (Cmd+V paste without Enter, only when Accessibility permission is granted).
 
 ### Run from source (Windows / macOS)

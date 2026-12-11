@@ -32,6 +32,10 @@ window/stretch/scale_mode="fractional"
 window/stretch/aspect="keep"
 window/energy_saving/keep_screen_on=false
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/mac_pencere/plugin.cfg")
+
 [rendering]
 textures/vram_compression/import_etc2_astc=true
 
