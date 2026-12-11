@@ -70,7 +70,10 @@ var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan 
 var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız kendi başlattığım)
 var gozcu_yolu := ""
 var _kucultuldu := false                  ## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme durumu
+const MAC_PENCERE_MANIFEST := "res://addons/mac_pencere/mac_pencere.cfg"
+const MAC_PENCERE_DYLIB := "res://addons/mac_pencere/bin/libmac_pencere.macos.universal.dylib"
 var _mac_pencere: Object = null
+var _mac_pencere_denenmis := false
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
 var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (varsayılan: testte eski kart davranışı; v8b testi açar)
 var test_hatirlatma := false             ## v10.7 test: hatırlatma testte yalnız açıkça istenince (başka bölümlerin sayaçları bozulmasın)
@@ -177,10 +180,21 @@ func _mac_mi() -> bool:
 	return OS.get_name() == "macOS"
 
 func _mac_pencere_nesnesi() -> Object:
-	if DisplayServer.get_name() == "headless" or test or not PlatformYol.mac():
+	if not OS.has_feature("macos") or not PlatformYol.mac() or test or DisplayServer.get_name() == "headless":
 		return null
-	if _mac_pencere == null and ClassDB.class_exists("MacPencere"):
-		_mac_pencere = ClassDB.instantiate("MacPencere")
+	if not _mac_pencere_denenmis:
+		_mac_pencere_denenmis = true
+		# Kaynak kopyasında yerel araçlar henüz derlenmemişse pencere yardımı isteğe bağlıdır.
+		# Dağıtım .app dosyasında dylib, PCK içinde değil Contents/Frameworks altındadır.
+		if OS.has_feature("editor") and not FileAccess.file_exists(MAC_PENCERE_DYLIB):
+			return null
+		if not ClassDB.class_exists("MacPencere"):
+			var durum := GDExtensionManager.load_extension(MAC_PENCERE_MANIFEST)
+			if durum != GDExtensionManager.LOAD_STATUS_OK and durum != GDExtensionManager.LOAD_STATUS_ALREADY_LOADED:
+				push_warning("MacPencere: %s (%s)" % [MAC_PENCERE_MANIFEST, durum])
+				return null
+		if ClassDB.class_exists("MacPencere"):
+			_mac_pencere = ClassDB.instantiate("MacPencere")
 	return _mac_pencere
 
 func _mac_pencere_temizle() -> void:

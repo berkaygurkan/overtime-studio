@@ -355,17 +355,31 @@ func _v9b_ad_gecisi() -> void:
 
 func _genis_kok_testi() -> void:
 	print("== geniş kök katlanmaz")
-	var eski_home := OS.get_environment("HOME")
+	var eski_os := PlatformYol.sahte_os
+	var ortam := {}
+	for ad in ["HOME", "USERPROFILE"]:
+		ortam[ad] = OS.get_environment(ad) if OS.has_environment(ad) else null
 	OS.set_environment("HOME", "/home/overtime-test")
-	var ok := O.new("/yok")
-	var kayitlar := [
-		{"proje": "/home/overtime-test", "m": {"id": "home", "title": "Ev", "state": "idle", "last_active": 100.0, "workers": []}},
-		{"proje": "/home/overtime-test/proje", "m": {"id": "project", "title": "Proje", "state": "idle", "last_active": 90.0, "workers": []}}
-	]
-	var adlar := _adlar(ok.katlari_kur(kayitlar, 200.0))
-	adlar.sort()
-	esit("ev ve proje ayrı kat", adlar, ["overtime-test", "proje"])
-	OS.set_environment("HOME", eski_home)
+	OS.set_environment("USERPROFILE", "C:\\Users\\overtime-win")
+	# İki değer farklıdır: yanlış değişkenin okunması iki makinede de yakalanır.
+	for vaka in [["Linux", "/home/overtime-test"], ["Windows", "C:/Users/overtime-win"]]:
+		PlatformYol.sahte_os = vaka[0]
+		var ev: String = vaka[1]
+		esit("%s ev kökü" % vaka[0], PlatformYol.ev(), ev)
+		var ok := O.new("/yok")
+		var kayitlar := [
+			{"proje": ev, "m": {"id": "home", "title": "Ev", "state": "idle", "last_active": 100.0, "workers": []}},
+			{"proje": ev + "/proje", "m": {"id": "project", "title": "Proje", "state": "idle", "last_active": 90.0, "workers": []}}
+		]
+		var adlar := _adlar(ok.katlari_kur(kayitlar, 200.0))
+		adlar.sort()
+		esit("%s ev ve proje ayrı kat" % vaka[0], adlar, [ev.get_file(), "proje"])
+	PlatformYol.sahte_os = eski_os
+	for ad in ortam:
+		if ortam[ad] == null:
+			OS.unset_environment(ad)
+		else:
+			OS.set_environment(ad, ortam[ad])
 
 
 func _canli_tarama() -> void:
