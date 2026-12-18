@@ -96,6 +96,7 @@ func mod_uygula(m: String, ilk := false, otomatik := false) -> void:
 	mod = m
 	if m == "plaza":
 		_kucultuldu = false
+	_dock_guncelle()   # macOS: Dock simgesi pencere görünürlüğünü izler
 	var headless := DisplayServer.get_name() == "headless"
 	if otomatik and m != "plaza" and not headless:
 		# v9.6.1: oyun öne geldi -> ağır sahne temizliğinden ÖNCE hep üstte kalksın ve pencere ekrandan çekilsin
@@ -244,6 +245,7 @@ func _kucult() -> void:
 	if _geri_yol != null:
 		_geri_yol.etkin = not PlatformYol.mac()
 		_geri_yol.mod_degisti("bildirim")
+	_dock_guncelle()   # macOS: küçültüldü -> üst çubukta kal, Dock'tan çık
 	_ada_esitle(true)
 
 ## Plazayı öne getir: ALWAYS_ON_TOP aç-kapa (ön plan hakkı gerekmez) + ön plana al.
@@ -327,9 +329,7 @@ func gorev_gizle_baslat() -> void:
 	if DisplayServer.get_name() == "headless" or OS.get_environment("OFIS_GOREV_GIZLE") == "0":
 		return
 	if PlatformYol.mac():
-		var mp := _mac_pencere_nesnesi()
-		if mp != null:
-			mp.call("dock_gizle", gorev_cubugunda_gizle)
+		_dock_guncelle()
 		return
 	if OS.get_name() != "Windows" or not gorev_cubugunda_gizle or gozcu_pid > 0:
 		return
@@ -341,9 +341,7 @@ func gorev_gizle_baslat() -> void:
 
 func gorev_gizle_durdur() -> void:
 	if PlatformYol.mac():
-		var mp := _mac_pencere_nesnesi()
-		if mp != null:
-			mp.call("dock_gizle", false)
+		_dock_guncelle()
 		return
 	if gozcu_pid > 0:
 		OS.kill(gozcu_pid)

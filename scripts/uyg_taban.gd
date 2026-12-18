@@ -194,6 +194,15 @@ func _mac_pencere_gizle(gizle: bool) -> void:
 	if mp != null:
 		mp.call("pencere_gizle", gizle)
 
+## macOS: Dock simgesini pencere görünürlüğüne göre ayarlar.
+## "Dock'ta göster" kapalıysa her zaman gizli kalır. Açıksa yalnız plaza penceresi görünürken Dock'ta durur;
+## küçültülünce (üst çubuk/notch) Dock'tan çıkar, geri gelince yeniden girer.
+func _dock_guncelle() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	mp.call("dock_gizle", gorev_cubugunda_gizle or _kucultuldu or mod != "plaza")
+
 func _masaustu_pencere_uygula() -> void:
 	var mp := _mac_pencere_nesnesi()
 	if mp != null:
