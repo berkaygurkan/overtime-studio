@@ -1,0 +1,435 @@
+{
+  "simdi_ms": 1999996400000,
+  "sessions": [
+    {
+      "id": "ses_root",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/ana",
+      "title": "OpenCode ana iş",
+      "agent": "build",
+      "model": "{\"id\":\"test-model\",\"providerID\":\"test-provider\"}",
+      "time_created": 1999995500000,
+      "time_updated": 1999996400000,
+      "time_idle": null,
+      "idle_outcome": null,
+      "time_busy": 1999995800000,
+      "tokens_input": 1500,
+      "tokens_output": 120,
+      "tokens_reasoning": 20,
+      "tokens_cache_read": 2000,
+      "tokens_cache_write": 100
+    },
+    {
+      "id": "ses_worker",
+      "parent_id": "ses_root",
+      "directory": "/tmp/OpenCodeFixture/ana",
+      "title": "Test işçisi",
+      "agent": "test",
+      "model": "{\"id\":\"worker-model\",\"providerID\":\"test-provider\"}",
+      "time_created": 1999995600000,
+      "time_updated": 1999996370000,
+      "time_idle": null,
+      "idle_outcome": null,
+      "time_busy": 1999996370000,
+      "tokens_input": 400,
+      "tokens_output": 40,
+      "tokens_reasoning": 5,
+      "tokens_cache_read": 600,
+      "tokens_cache_write": 50
+    },
+    {
+      "id": "ses_active",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/aktif",
+      "title": "Aktif oturum",
+      "agent": "build",
+      "model": null,
+      "time_created": 1999995700000,
+      "time_updated": 1999996280000,
+      "time_idle": null,
+      "idle_outcome": null,
+      "time_busy": 1999996280000,
+      "tokens_input": 100,
+      "tokens_output": 10,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 200,
+      "tokens_cache_write": 0
+    },
+    {
+      "id": "ses_idle",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/tamam",
+      "title": "Sessiz tamamlanan",
+      "agent": "plan",
+      "model": null,
+      "time_created": 1999995400000,
+      "time_updated": 1999995800000,
+      "time_idle": 1999995800000,
+      "idle_outcome": "succeeded",
+      "time_busy": 1999995500000,
+      "tokens_input": 300,
+      "tokens_output": 30,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 100,
+      "tokens_cache_write": 0
+    },
+    {
+      "id": "ses_failed",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/failed",
+      "title": "Başarısız ama sakin",
+      "agent": "build",
+      "model": null,
+      "time_created": 1999995400000,
+      "time_updated": 1999995900000,
+      "time_idle": 1999995900000,
+      "idle_outcome": "failed",
+      "time_busy": 1999995600000,
+      "tokens_input": 50,
+      "tokens_output": 5,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 0,
+      "tokens_cache_write": 0
+    },
+    {
+      "id": "ses_interrupted",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/interrupted",
+      "title": "Kesilen oturum",
+      "agent": "build",
+      "model": null,
+      "time_created": 1999995400000,
+      "time_updated": 1999996000000,
+      "time_idle": 1999996000000,
+      "idle_outcome": "interrupted",
+      "time_busy": 1999995700000,
+      "tokens_input": 50,
+      "tokens_output": 5,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 0,
+      "tokens_cache_write": 0
+    },
+    {
+      "id": "ses_approval",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/approval",
+      "title": "Açık onay kanıtı",
+      "agent": "build",
+      "model": null,
+      "time_created": 1999995400000,
+      "time_updated": 1999996200000,
+      "time_idle": 1999996200000,
+      "idle_outcome": "interrupted",
+      "time_busy": 1999995800000,
+      "tokens_input": 50,
+      "tokens_output": 5,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 0,
+      "tokens_cache_write": 0
+    },
+    {
+      "id": "ses_old",
+      "parent_id": null,
+      "directory": "/tmp/OpenCodeFixture/old",
+      "title": "31 günlük eski",
+      "agent": "build",
+      "model": null,
+      "time_created": 1997321600000,
+      "time_updated": 1997321600000,
+      "time_idle": 1997321600000,
+      "idle_outcome": "succeeded",
+      "time_busy": 1997321600000,
+      "tokens_input": 1,
+      "tokens_output": 1,
+      "tokens_reasoning": 0,
+      "tokens_cache_read": 0,
+      "tokens_cache_write": 0
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg_root_u1",
+      "session_id": "ses_root",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995500000,
+      "time_updated": 1999995500000,
+      "data": {"time": {"created": 1999995500000}, "text": "İlk kullanıcı isteği"}
+    },
+    {
+      "id": "msg_root_a1",
+      "session_id": "ses_root",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999995560000,
+      "time_updated": 1999995580000,
+      "data": {
+        "time": {"created": 1999995560000, "completed": 1999995580000},
+        "content": [
+          {"type": "text", "text": "Önceki yanıt"},
+          {"type": "tool", "id": "embedded_read", "name": "read", "state": {"status": "completed", "input": {}, "content": []}}
+        ],
+        "tokens": {"input": 500, "output": 20, "reasoning": 5, "cache": {"read": 700, "write": 50}}
+      }
+    },
+    {
+      "id": "msg_root_u2",
+      "session_id": "ses_root",
+      "type": "user",
+      "seq": 3,
+      "time_created": 1999995620000,
+      "time_updated": 1999995620000,
+      "data": {"time": {"created": 1999995620000}, "text": "Son kullanıcı isteği"}
+    },
+    {
+      "id": "msg_root_a2",
+      "session_id": "ses_root",
+      "type": "assistant",
+      "seq": 4,
+      "time_created": 1999995800000,
+      "time_updated": 1999995810000,
+      "data": {
+        "time": {"created": 1999995800000, "completed": 1999995810000},
+        "content": [
+          {"type": "text", "text": "Son asistan yanıtı"},
+          {"type": "tool", "id": "embedded_bash", "name": "bash", "state": {"status": "running", "input": {}}}
+        ],
+        "tokens": {"input": 1000, "output": 100, "reasoning": 20, "cache": {"read": 2000, "write": 100}}
+      }
+    },
+    {
+      "id": "msg_worker_u1",
+      "session_id": "ses_worker",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995600000,
+      "time_updated": 1999995600000,
+      "data": {"time": {"created": 1999995600000}, "text": "İşçi testi"}
+    },
+    {
+      "id": "msg_worker_a1",
+      "session_id": "ses_worker",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999996370000,
+      "time_updated": 1999996380000,
+      "data": {
+        "time": {"created": 1999996370000, "completed": 1999996380000},
+        "content": [{"type": "text", "text": "Test tamamlanıyor"}],
+        "tokens": {"input": 400, "output": 40, "reasoning": 5, "cache": {"read": 600, "write": 50}}
+      }
+    },
+    {
+      "id": "msg_active_u1",
+      "session_id": "ses_active",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995700000,
+      "time_updated": 1999995700000,
+      "data": {"time": {"created": 1999995700000}, "text": "Aktif iş"}
+    },
+    {
+      "id": "msg_active_a1",
+      "session_id": "ses_active",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999996280000,
+      "time_updated": 1999996280000,
+      "data": {
+        "time": {"created": 1999996280000, "completed": 1999996280000},
+        "content": [{"type": "text", "text": "Aktif çalışıyor"}],
+        "tokens": {"input": 100, "output": 10, "reasoning": 0, "cache": {"read": 200, "write": 0}}
+      }
+    },
+    {
+      "id": "msg_idle_u1",
+      "session_id": "ses_idle",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995400000,
+      "time_updated": 1999995400000,
+      "data": {"time": {"created": 1999995400000}, "text": "Bitir"}
+    },
+    {
+      "id": "msg_idle_a1",
+      "session_id": "ses_idle",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999995700000,
+      "time_updated": 1999995700000,
+      "data": {"time": {"created": 1999995700000, "completed": 1999995700000}, "content": [{"type": "text", "text": "Tamamlandı"}], "tokens": {"input": 300, "output": 30, "reasoning": 0, "cache": {"read": 100, "write": 0}}}
+    },
+    {
+      "id": "msg_idle_end",
+      "session_id": "ses_idle",
+      "type": "idle",
+      "seq": 3,
+      "time_created": 1999995800000,
+      "time_updated": 1999995800000,
+      "data": {"time": {"created": 1999995800000}, "outcome": "succeeded"}
+    },
+    {
+      "id": "msg_failed_u1",
+      "session_id": "ses_failed",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995400000,
+      "time_updated": 1999995400000,
+      "data": {"time": {"created": 1999995400000}, "text": "Devam et"}
+    },
+    {
+      "id": "msg_failed_a1",
+      "session_id": "ses_failed",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999995850000,
+      "time_updated": 1999995850000,
+      "data": {"time": {"created": 1999995850000, "completed": 1999995850000}, "content": [{"type": "text", "text": "Onay verir misin?"}]}
+    },
+    {
+      "id": "msg_failed_end",
+      "session_id": "ses_failed",
+      "type": "idle",
+      "seq": 3,
+      "time_created": 1999995900000,
+      "time_updated": 1999995900000,
+      "data": {"time": {"created": 1999995900000}, "outcome": "failed"}
+    },
+    {
+      "id": "msg_interrupted_u1",
+      "session_id": "ses_interrupted",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995400000,
+      "time_updated": 1999995400000,
+      "data": {"time": {"created": 1999995400000}, "text": "Yarıda bırak"}
+    },
+    {
+      "id": "msg_interrupted_a1",
+      "session_id": "ses_interrupted",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999995950000,
+      "time_updated": 1999995950000,
+      "data": {"time": {"created": 1999995950000, "completed": 1999995950000}, "content": [{"type": "text", "text": "Yarıda kaldı"}]}
+    },
+    {
+      "id": "msg_interrupted_end",
+      "session_id": "ses_interrupted",
+      "type": "idle",
+      "seq": 3,
+      "time_created": 1999996000000,
+      "time_updated": 1999996000000,
+      "data": {"time": {"created": 1999996000000}, "outcome": "interrupted"}
+    },
+    {
+      "id": "msg_approval_u1",
+      "session_id": "ses_approval",
+      "type": "user",
+      "seq": 1,
+      "time_created": 1999995400000,
+      "time_updated": 1999995400000,
+      "data": {"time": {"created": 1999995400000}, "text": "Karar ver"}
+    },
+    {
+      "id": "msg_approval_a1",
+      "session_id": "ses_approval",
+      "type": "assistant",
+      "seq": 2,
+      "time_created": 1999996150000,
+      "time_updated": 1999996150000,
+      "data": {"time": {"created": 1999996150000, "completed": 1999996150000}, "content": [{"type": "text", "text": "Seçenek bekleniyor"}]}
+    },
+    {
+      "id": "msg_approval_end",
+      "session_id": "ses_approval",
+      "type": "idle",
+      "seq": 3,
+      "time_created": 1999996200000,
+      "time_updated": 1999996200000,
+      "data": {"time": {"created": 1999996200000}, "outcome": "interrupted"}
+    }
+  ],
+  "parts": [
+    {
+      "message_id": "msg_root_a1",
+      "session_id": "ses_root",
+      "ordinal": 0,
+      "type": "text",
+      "call_id": null,
+      "time_created": 1999995560000,
+      "time_updated": 1999995560000,
+      "data": {"type": "text", "text": "Önceki yanıt"}
+    },
+    {
+      "message_id": "msg_root_a1",
+      "session_id": "ses_root",
+      "ordinal": 1,
+      "type": "tool",
+      "call_id": "call_read",
+      "time_created": 1999995570000,
+      "time_updated": 1999995580000,
+      "data": {"type": "tool", "id": "call_read", "name": "read", "state": {"status": "completed", "input": {"filePath": "sanitized.txt"}, "content": [{"type": "text", "text": "ok"}], "metadata": {}}, "time": {"created": 1999995570000, "completed": 1999995580000}}
+    },
+    {
+      "message_id": "msg_root_a2",
+      "session_id": "ses_root",
+      "ordinal": 0,
+      "type": "text",
+      "call_id": null,
+      "time_created": 1999995800000,
+      "time_updated": 1999995800000,
+      "data": {"type": "text", "text": "Son asistan yanıtı"}
+    },
+    {
+      "message_id": "msg_root_a2",
+      "session_id": "ses_root",
+      "ordinal": 1,
+      "type": "tool",
+      "call_id": "call_bash",
+      "time_created": 1999995820000,
+      "time_updated": 1999995830000,
+      "data": {"type": "tool", "id": "call_bash", "name": "bash", "state": {"status": "running", "input": {"command": "sanitized-test"}, "metadata": {}}, "time": {"created": 1999995820000}}
+    },
+    {
+      "message_id": "msg_worker_a1",
+      "session_id": "ses_worker",
+      "ordinal": 0,
+      "type": "text",
+      "call_id": null,
+      "time_created": 1999996370000,
+      "time_updated": 1999996370000,
+      "data": {"type": "text", "text": "Test tamamlanıyor"}
+    },
+    {
+      "message_id": "msg_worker_a1",
+      "session_id": "ses_worker",
+      "ordinal": 1,
+      "type": "tool",
+      "call_id": "call_test",
+      "time_created": 1999996375000,
+      "time_updated": 1999996380000,
+      "data": {"type": "tool", "id": "call_test", "name": "test", "state": {"status": "completed", "input": {}, "content": [{"type": "text", "text": "passed"}], "metadata": {}}, "time": {"created": 1999996375000, "completed": 1999996380000}}
+    },
+    {
+      "message_id": "msg_approval_a1",
+      "session_id": "ses_approval",
+      "ordinal": 0,
+      "type": "text",
+      "call_id": null,
+      "time_created": 1999996150000,
+      "time_updated": 1999996150000,
+      "data": {"type": "text", "text": "Seçenek bekleniyor"}
+    },
+    {
+      "message_id": "msg_approval_a1",
+      "session_id": "ses_approval",
+      "ordinal": 1,
+      "type": "tool",
+      "call_id": "call_question",
+      "time_created": 1999996160000,
+      "time_updated": 1999996160000,
+      "data": {"type": "tool", "id": "call_question", "name": "question", "state": {"status": "running", "input": {"questions": [{"header": "Onay", "question": "Bu değişikliği onaylıyor musunuz?", "options": [{"label": "Evet", "description": "Onayla"}, {"label": "Hayır", "description": "Reddet"}]}]}, "metadata": {}}, "time": {"created": 1999996160000}}
+    }
+  ]
+}

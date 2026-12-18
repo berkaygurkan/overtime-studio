@@ -415,3 +415,19 @@ static func baglam_rozeti(c: CanvasItem, b: Dictionary, sag_x: float, y: float, 
 const ARKA_PLAN_METIN := "arka planda komut çalışıyor"   # dil: yok (kaynak; çizimde Yazi.arka_plan())
 static func arka_plan() -> String:
 	return Dil.t(ARKA_PLAN_METIN)
+
+## Sağlayıcı rozeti (Claude / Gemini / Codex / OpenCode): tek renkli küçük plaka; `ciz` false ise yalnız ölçer.
+static func saglayici_rozeti(c: CanvasItem, provider: String, pos: Vector2, px := 11, kisalt_ad := true, ciz := true) -> Rect2:
+	var st: Dictionary = Modeller.PROVIDER_STIL.get(provider, {})
+	if st.is_empty():
+		return Rect2()
+	px = maxi(px, MIN_PX)
+	var metin := String(st["kisa"] if kisalt_ad else st["etiket"])
+	var bg: Color = st["renk"]
+	var fg := yazi_rengi(bg)
+	var h := yuk(px) + 2.0
+	var r := Rect2(pos, Vector2(olc(metin, px) + 10.0, h))
+	if ciz:
+		kutu(c, r, bg, 5.0, bg.lightened(0.25), 1.0)
+		yaz(c, metin, pos + Vector2(5.0, 1.0), px, fg, bg)
+	return r

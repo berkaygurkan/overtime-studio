@@ -16,6 +16,7 @@ var veri_kaynagi: Callable
 var gorunum := "plaza"
 var olcek := 1.0
 var hep_ustte := true                   ## v5: varsayılan AÇIK (eski ayar dosyasında bir kez açılır)
+var masaustu_widget := false            ## macOS: masaüstü simge düzeyinde (kCGDesktopIconWindowLevel) sabit pencere   # dil: yok (yorum)
 var test_ust_zorla := false             ## test: hep üstte bayrağı test modunda da uygulansın (gizli masaüstü)
 var bosverilen := {}                    ## {oturum_id: last_active} "Boşver" kayıtları # dil: yok (yorum)
 var _surum_gecis := false
@@ -37,7 +38,7 @@ var _mouse := Vector2(-100, -100)
 var _hedef := {}
 var _gecis := false
 var _kare := 0
-var _okuyucu: Okuyucu
+var _okuyucu: CokluOkuyucu
 var _hata_metni := ""
 var _poli_say := -1
 var _menu_acik := false
@@ -59,14 +60,17 @@ var _saat_kontrol := 0.0
 var _poli := PackedVector2Array()
 var _geri_r := Rect2(10, 10, 74, 30)
 var _poli_istek := false
+var _poli_son_ms := 0
 var _detay_kaynak := "ofis"
 var _kz: Kaydirici = null              ## basılı kaydırma (çubuk / içerik sürükleme)
 var _tik_bekle := false                ## kaydırılabilir bölgede basış: sürüklenmezse bırakınca tıklama sayılır
 var _tik_nokta := Vector2.ZERO
 var _geri_yol: GeriYol
-var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (gorev_gizle.exe gözcüsü); tepsi menüsü "Görev çubuğunda göster" # dil: yok (yorum)
+var gorev_cubugunda_gizle := true         ## v8b: görev çubuğu + alt-tab'tan gizle (Windows: gorev_gizle.exe, macOS: MacPencere.dock_gizle) # dil: yok (yorum)
 var gozcu_pid := -1                       ## gözcü sürecin PID'i (yalnız kendi başlattığım)
 var gozcu_yolu := ""
+var _kucultuldu := false                  ## macOS: çerçevesiz pencere MODE_MINIMIZED desteklemediğinden küçültme durumu
+var _mac_pencere: Object = null
 var olay_gorsel := OlayGorsel.new()       ## v8b: olay anı (plaza yanıp sönme + balon + rozet, şerit rozet + sayaç) durumu
 var test_plaza_ekranda := false           ## test: plaza "ekranda" sayılsın (varsayılan: testte eski kart davranışı; v8b testi açar)
 var test_hatirlatma := false             ## v10.7 test: hatırlatma testte yalnız açıkça istenince (başka bölümlerin sayaçları bozulmasın)
@@ -167,7 +171,46 @@ func _ekran_al() -> void:
 # ---------------------------------------------------------------- modlar
 ## Plaza penceresi gerçekten görünür boyutta mı (headless: her zaman evet).
 func _plaza_gorunur() -> bool:
-	return DisplayServer.get_name() == "headless" or DisplayServer.window_get_size().x >= 64
+	return DisplayServer.get_name() == "headless" or (not _kucultuldu and DisplayServer.window_get_size().x >= 64)
+
+func _mac_mi() -> bool:
+	return OS.get_name() == "macOS"
+
+func _mac_pencere_nesnesi() -> Object:
+	if DisplayServer.get_name() == "headless" or test or not PlatformYol.mac():
+		return null
+	if _mac_pencere == null and ClassDB.class_exists("MacPencere"):
+		_mac_pencere = ClassDB.instantiate("MacPencere")
+	return _mac_pencere
+
+func _mac_pencere_temizle() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("pencere_temizle", true)
+		_masaustu_pencere_uygula()
+
+func _mac_pencere_gizle(gizle: bool) -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("pencere_gizle", gizle)
+
+## macOS: Dock simgesini pencere görünürlüğüne göre ayarlar.
+## "Dock'ta göster" kapalıysa her zaman gizli kalır. Açıksa yalnız plaza penceresi görünürken Dock'ta durur;
+## küçültülünce (üst çubuk/notch) Dock'tan çıkar, geri gelince yeniden girer.
+func _dock_guncelle() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	mp.call("dock_gizle", gorev_cubugunda_gizle or _kucultuldu or mod != "plaza")
+
+func _masaustu_pencere_uygula() -> void:
+	var mp := _mac_pencere_nesnesi()
+	if mp != null:
+		mp.call("masaustu_modu", masaustu_widget and mod == "plaza" and _ust_uygula_mi())
+
+func _mac_erisim_var_mi() -> bool:
+	var mp := _mac_pencere_nesnesi()
+	return mp != null and bool(mp.call("erisim_var_mi"))
 
 ## v10.1: Stüdyo Direktörü giriş anı (SES YOK, kart YOK, öne getirme YOK, odak/bayrak değişikliği YOK)
 var direktor_giris_say := 0
@@ -233,6 +276,9 @@ func _ayar_yukle() -> void:
 			_surum_gecis = true
 		else:
 			hep_ustte = bool(d.get("ust", true))
+		masaustu_widget = bool(d.get("masaustu_widget", false)) and PlatformYol.mac()
+		if masaustu_widget:
+			hep_ustte = false
 		if d.get("bosverilen") is Dictionary:
 			bosverilen = (d["bosverilen"] as Dictionary).duplicate()
 		lejant_goruldu = bool(d.get("lejant", false))
@@ -266,7 +312,7 @@ var _kayit_konum := Vector2i.ZERO
 var _konum_var := false
 
 func _ayar_kaydet() -> void:
-	if mod == "plaza" and DisplayServer.get_name() != "headless":
+	if mod == "plaza" and not _kucultuldu and _plaza_gorunur() and DisplayServer.get_name() != "headless":
 		_kayit_konum = DisplayServer.window_get_position()
 		_konum_var = true
 	var mevcut := {}
@@ -274,7 +320,7 @@ func _ayar_kaydet() -> void:
 		var eski = JSON.parse_string(FileAccess.get_file_as_string(_ayar_yol))
 		if eski is Dictionary:
 			mevcut = eski   # kat_adlari gibi başka anahtarları koru
-	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
+	mevcut.merge({"x": _kayit_konum.x, "y": _kayit_konum.y, "olcek": olcek, "ust": hep_ustte, "masaustu_widget": masaustu_widget, "lejant": lejant_goruldu, "hosgeldin_goruldu": hosgeldin_goruldu,
 			"mod": oyun_profili.kayit_modu(mod) if oyun_profili != null else mod, "oyun_profili": oyun_profili_acik, "serit_token": serit_token, "ses": ses_acik, "duzey": ses_duzey, "bildir": bildir, "kart": kart_konum, "serit_cx": serit_cx, "serit_y": serit_y, "surum": SURUM, "bosverilen": bosverilen,
 			"gun_sonu_bildirim": bool(bildir.get("gun_sonu", true)), "puantaj_esik_sn": mesai_esik_sn, "gorev_cubugunda_gizle": gorev_cubugunda_gizle, "otomatik_yapistir": otomatik_yapistir, "plaza_gorunum": plaza_gorunum, "pg_secildi": pg_secildi, "dil": dil_ayar if dil_ayar != "" else ("en" if Dil.en_mi() else "tr")}, true)
 	var f := FileAccess.open(_ayar_yol, FileAccess.WRITE)
@@ -291,7 +337,8 @@ func _pencere_ayarla() -> void:
 		sc = minf(sc, float(ur.size.y) * 0.97 / float(H))
 	var ws := Vector2i(int(roundf(W * sc)), int(roundf(H * sc)))
 	win.size = ws
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and _ust_uygula_mi())
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget and _ust_uygula_mi())
+	_masaustu_pencere_uygula.call_deferred()
 	if otomatik_konum:
 		if _konum_var and ur.grow(200).has_point(_kayit_konum + ws / 2):
 			win.position = _kayit_konum
@@ -334,11 +381,16 @@ func olcek_ayarla(o: float) -> void:
 func _poli_iste() -> void:
 	if mod != "plaza":
 		return
-	_poli_say = 3
+	var simdi := Time.get_ticks_msec()
+	_poli_say = 8 if (simdi - _poli_son_ms < 160) else 3
 	_poli_istek = true
 
 func _poligon_hesapla() -> void:
+	if _gecis or (_plaza != null and _plaza.acik_anim_surer()):
+		_poli_say = 2
+		return
 	_poli_istek = false
+	_poli_son_ms = Time.get_ticks_msec()
 	if DisplayServer.get_name() == "headless" or mod != "plaza":
 		return
 	var img := get_viewport().get_texture().get_image()
@@ -382,6 +434,13 @@ func _mudur_bul(mid: String) -> Dictionary:
 	return {}
 
 
+func _esleme_anahtari(mid: String) -> String:
+	var m := _mudur_bul(mid)
+	if not m.is_empty() and String(m.get("esleme_anahtari", "")) != "":
+		return String(m["esleme_anahtari"])
+	return mid.substr(0, 8)
+
+
 ## Oturumun kendi katının anahtarı (tıklama hedefi kat anahtarıyla çözülür; yoksa yedek).
 func _kat_key_of(mid: String, yedek := "") -> String:
 	for f in _veri.get("floors", []):
@@ -392,6 +451,20 @@ func _kat_key_of(mid: String, yedek := "") -> String:
 
 ## Yeni veriye kalıcı çalışan adlarını yazar, "Boşver" kayıtlarını uygular (waiting -> idle; yeniden etkinleşen kayıt düşer).
 func _veriyi_isle(d: Dictionary) -> void:
+	# Örnek veri/eski sözleşme uyumluluğu: sağlayıcı ve hedef alanları yoksa Claude kabul et.
+	for f in d.get("floors", []):
+		for m in f.get("managers", []):
+			if String(m.get("provider", "")) == "":
+				m["provider"] = "claude"
+			if String(m.get("esleme_anahtari", "")) == "":
+				var mid := String(m.get("id", ""))
+				m["esleme_anahtari"] = mid.substr(0, 8) if String(m.get("provider", "claude")) == "claude" else mid
+			if not (m.get("hedef") is Dictionary):
+				var lid := String(m.get("local_id", ""))
+				var rx := RegEx.new()
+				rx.compile("^local_[A-Za-z0-9_-]+$")
+				var url := ("claude://code/continue?session=" + lid) if rx.search(lid) != null else ""
+				m["hedef"] = {"acilabilir": url != "", "cevap_verilebilir": url != "", "strateji": "claude_desktop" if url != "" else "none", "url": url, "otomatik_yapistir": true}
 	Isimler.isle(d)
 	# okuyucu dışı veri (örnek model, eski sürüm): güncel iş metni yoksa aynı sırayla türet; hepsi markdown'dan arındırılır
 	for f in d.get("floors", []):
@@ -533,13 +606,23 @@ func _olay_dagit(e: Dictionary) -> void:
 			_plaza.olay_basla()
 		if _ofis != null and String(e.get("mid", "")) != "":
 			_ofis.olay_anim(String(e["mid"]), tur)
+	var ada_karsilar := PlatformYol.mac() and not test and _ada_gosterilebilir()
 	if _bildirim != null:
-		if gorsel and plaza_ekranda():
+		if (gorsel and plaza_ekranda()) or ada_karsilar:
 			_bildirim.sadece_ses(e)
 		else:
 			_bildirim.olay(e)
+	if PlatformYol.mac():
+		_ada_olay(e)
 	if _serit != null:
 		_serit.olay(e)
+
+## Alt sınıflar (uyg_gezinme.gd) macOS Dinamik Ada bildirimleri için üzerine yazar; üst katmana çağrı yapılmaz.
+func _ada_gosterilebilir() -> bool:
+	return false
+
+func _ada_olay(_e: Dictionary) -> void:
+	pass
 
 ## v10.7: bekleyen müdür hâlâ bekliyorsa (OlayGorsel kaydı duruyorsa) HATIRLATMA_SN anlarında olay bir kez daha dağıtılır:
 ## ses + (plaza ekrandaysa balon, değilse köşe kartı) + şerit flaşı + ofiste el sallama. Odak/bayrak değişikliği yok (_olay_dagit yolu). Veri turunda çağrılır.

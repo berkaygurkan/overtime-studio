@@ -137,6 +137,8 @@ const ROLES := {
 const TYPE_ROL := {
 	"kidemli": "kidemli", "uygulayici": "uygulayici", "asset-ustasi": "asset-ustasi",
 	"test-kosucu": "test-kosucu", "tarayici": "tarayici", "mudur": "mudur",
+	"build": "uygulayici", "general": "serbest", "explore": "tarayici",
+	"worker": "uygulayici", "research": "tarayici", "reader": "tarayici", "browser": "tarayici",
 }
 const TYPE_UNVAN := {
 	"kidemli": "Kıdemli Mühendis",   # dil: yok
@@ -149,14 +151,38 @@ const TYPE_UNVAN := {
 	"Plan": "Araştırmacı",   # dil: yok
 	"web-fetch": "Araştırmacı",   # dil: yok
 	"claude-code-guide": "Araştırmacı",   # dil: yok
+	"build": "Geliştirici",   # dil: yok
+	"general": "Araştırmacı",   # dil: yok
+	"explore": "Araştırmacı",   # dil: yok
+	"research": "Araştırmacı",   # dil: yok
+	"reader": "Araştırmacı",   # dil: yok
+	"worker": "Geliştirici",   # dil: yok
+	"browser": "Stajyer",   # dil: yok
 	"mudur": "Müdür",   # dil: yok
 }
 
 static func rol_of(agent_type: String) -> String:
-	return TYPE_ROL.get(agent_type, "serbest")
+	if TYPE_ROL.has(agent_type):
+		return String(TYPE_ROL[agent_type])
+	var k := agent_type.to_lower()
+	if "test" in k or "qa" in k or "verify" in k:
+		return "test-kosucu"
+	if "research" in k or "scout" in k or "reader" in k or "explore" in k or "browser" in k or "search" in k:
+		return "tarayici"
+	if "asset" in k or "design" in k or "visual" in k or "image" in k or "art" in k:
+		return "asset-ustasi"
+	if "architect" in k or "plan" in k or "lead" in k or "review" in k or "senior" in k:
+		return "kidemli"
+	if "work" in k or "code" in k or "build" in k or "dev" in k or "fix" in k:
+		return "uygulayici"
+	return "serbest"
 
 static func unvan(agent_type: String) -> String:
-	return Dil.t(String(TYPE_UNVAN.get(agent_type, "Araştırmacı")))   # dil: yok
+	if TYPE_UNVAN.has(agent_type):
+		return Dil.t(String(TYPE_UNVAN[agent_type]))
+	if agent_type.strip_edges() != "" and agent_type != "serbest":
+		return agent_type
+	return Dil.t("Araştırmacı")   # dil: yok
 
 static func _role_rows(role: String) -> Array:
 	var def: Dictionary = ROLES[role]

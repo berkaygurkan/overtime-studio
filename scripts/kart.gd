@@ -5,10 +5,10 @@ extends Control
 const W := 320
 const H := 72
 
-const IPUCU_H := 16          ## v9.6.2: tıklanabilir kartın altına eklenen "↗ Claude'da aç" satırı # dil: yok (yorum)
+const IPUCU_H := 16          ## Tıklanabilir kartın altına eklenen "↗ Oturumu aç" satırı # dil: yok (yorum)
 
 var olay: Dictionary = {}
-var tiklanabilir := false     ## müdürün local_id'si varsa (bildirim.gd belirler); true iken kart penceresi tıklama alır
+var tiklanabilir := false     ## Oturum açma hedefi varsa (bildirim.gd belirler); true iken kart penceresi tıklama alır
 var hover := false
 var tikla_cb: Callable = Callable()
 
@@ -24,7 +24,7 @@ static func suruyor_metni(e: Dictionary, simdi: float) -> String:
 
 ## Tıklanabilir kartın alt satırı.
 static func ipucu_metni() -> String:
-	return Dil.t("↗ Claude'da aç")
+	return Dil.t("↗ Oturumu aç")
 
 const ORTA_PX := 14          ## 2. satır (soru) yazı boyu
 const ORTA_W := W - 70.0 - 14.0   ## soru satırı genişliği (_draw ile aynı)

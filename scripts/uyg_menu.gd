@@ -147,7 +147,7 @@ func kati_ayri_yap(kat_key: String) -> void:
 
 ## Oturumu bir kata taşı: oturum_sirket {oturum kimliğinin ilk 8 karakteri: kat adı}. kat boş = otomatiğe dön (eşlemeyi kaldır).
 func oturum_tasi(mid: String, kat: String) -> void:
-	var anahtar := mid.substr(0, 8)
+	var anahtar := _esleme_anahtari(mid)
 	if anahtar == "":
 		return
 	kat = kat.strip_edges()
@@ -218,7 +218,7 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		if _menu_hedefler.size() > MENU_ALT_MAX:
 			_menu_ogeler.append({"ad": Dil.t("Başka kat… (adını yaz)"), "eylem": "tasi_baska"})
 		_menu_ogeler.append({"ad": Dil.t("Yeni kat…"), "eylem": "tasi_yeni"})
-		if AyarKaynak.sozluk("oturum_sirket").has(_menu_mid.substr(0, 8)):
+		if AyarKaynak.sozluk("oturum_sirket").has(_esleme_anahtari(_menu_mid)):
 			_menu_ogeler.append({"ad": Dil.t("Otomatik (eşlemeyi kaldır)"), "eylem": "tasi_oto"})
 		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("kat"):
@@ -239,7 +239,7 @@ func menu_ac(p: Vector2, alt := "") -> void:
 		_menu_ogeler.append({"ad": Dil.t("‹ Ana menü"), "eylem": "anamenu"})
 	if alt == "" and b.has("mid") and not _mudur_bul(String(b["mid"])).is_empty():
 		var bm := _mudur_bul(String(b["mid"]))
-		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:%s:%s" % [b["mid"], b["wid"]]})
+		_menu_ogeler.append({"ad": Dil.t("Adını değiştir…"), "eylem": "isim:" + JSON.stringify([String(b["mid"]), String(b["wid"])])})
 		if String(b["wid"]) == "" and String(bm.get("local_id", "")) != "":   # v10.2: rol (şerit etiketi) elle
 			_menu_ogeler.append({"ad": Dil.t("Rolü değiştir…"), "eylem": "rol:%s" % b["mid"]})
 		if String(b["wid"]) == "":   # v9.6: oturumu başka kata taşı
@@ -253,8 +253,10 @@ func menu_ac(p: Vector2, alt := "") -> void:
 					kad = String(kw.get("ad", ""))
 		if kad != "":
 			_menu_ogeler.append({"ad": Dil.t("Kariyer"), "eylem": "kariyer:%s:%s" % [ktur, kad]})
-		if String(b["wid"]) == "" and claude_url_of(String(bm.get("local_id", ""))) != "":
-			_menu_ogeler.append({"ad": Dil.t("Claude'a cevap yaz…"), "eylem": "cevap:%s" % b["mid"]})
+		if String(b["wid"]) == "" and (cevap_verilebilir(String(b["mid"])) or oturum_acilabilir(String(b["mid"]))):
+			if cevap_verilebilir(String(b["mid"])):
+				var ad := Dil.t("Claude'a cevap yaz…") if String(bm.get("provider", "claude")) == "claude" else Dil.t("%s oturumuna cevap yaz…") % OturumAdaptor.gorunen_ad(String(bm.get("provider", "claude")))
+				_menu_ogeler.append({"ad": ad, "eylem": "cevap:%s" % b["mid"]})
 			_menu_ogeler.append({"ad": Dil.t("Oturumu aç"), "eylem": "ac:%s" % b["mid"]})
 		if String(b["wid"]) == "" and String(bm.get("state", "")) == "waiting":
 			_menu_ogeler.append({"ad": Dil.t("Boşver (cevap gerekmiyor)"), "eylem": "bosver:%s" % b["mid"]})
@@ -265,6 +267,8 @@ func menu_ac(p: Vector2, alt := "") -> void:
 			_menu_ogeler.append({"ad": Dil.t("Puantaj (Mesai Defteri)"), "eylem": "puantaj"})
 		_menu_ogeler.append({"ad": Dil.t("Plaza görünümü  ›"), "eylem": "pgm"})
 		_menu_ogeler.append({"ad": Dil.t("Hep üstte"), "eylem": "ust", "kutu": true})
+		if _mac_mi():
+			_menu_ogeler.append({"ad": Dil.t("Masaüstü widgetı"), "eylem": "masaustu_widget", "kutu": true, "secili": masaustu_widget})
 		for o in [[1.0, Dil.t("Boyut 1×")], [1.5, Dil.t("Boyut 1,5×")], [2.0, Dil.t("Boyut 2×")]]:
 			_menu_ogeler.append({"ad": o[1], "eylem": "olcek:%s" % str(o[0]), "secili": absf(olcek - o[0]) < 0.01})
 		_menu_ogeler.append({"ad": Dil.t("Şerit modu"), "eylem": "mod:serit"})
@@ -282,7 +286,17 @@ func menu_ac(p: Vector2, alt := "") -> void:
 	_ust.queue_redraw()
 	_poli_iste()
 
+var _menu_isliyor := false
+
 func _menu_calistir(e: String) -> void:
+	if e.is_empty() or _menu_isliyor:
+		return
+	_menu_isliyor = true
+	_menu_calistir_impl(e)
+	_menu_isliyor = false
+
+
+func _menu_calistir_impl(e: String) -> void:
 	if e == "pgm":
 		menu_ac(_menu_nokta, "gorunum")
 	elif e == "dilm":
@@ -329,13 +343,20 @@ func _menu_calistir(e: String) -> void:
 		geri()
 	elif e == "ust":
 		_ustte_degistir()
+	elif e == "masaustu_widget":
+		call("masaustu_widget_ayarla", not masaustu_widget)
 	elif e.begins_with("olcek:"):
 		olcek_ayarla(float(e.substr(6)))
 	elif e.begins_with("mod:"):
 		mod_uygula(e.substr(4))
 	elif e.begins_with("isim:"):
-		var pr := e.substr(5).split(":")
-		isim_degistir_ac(pr[0], pr[1] if pr.size() > 1 else "")
+		var govde := e.substr(5)
+		var parca: Variant = JSON.parse_string(govde) if govde.begins_with("[") else null
+		if parca is Array and parca.size() >= 2:
+			isim_degistir_ac(String(parca[0]), String(parca[1]))
+		else:
+			var ayrac := govde.find(":")
+			isim_degistir_ac(govde.substr(0, ayrac) if ayrac > 0 else govde, govde.substr(ayrac + 1) if ayrac > 0 else "")
 	elif e.begins_with("rol:"):
 		rol_degistir_ac(e.substr(4))
 	elif e.begins_with("bosver:"):
@@ -343,7 +364,7 @@ func _menu_calistir(e: String) -> void:
 	elif e.begins_with("cevap:"):
 		cevap_ac(e.substr(6))
 	elif e.begins_with("ac:"):
-		claude_gonder(e.substr(3), "")
+		oturum_ac(e.substr(3), "")
 	elif e == "lejant":
 		lejant_ac()
 	elif e == "puantaj":

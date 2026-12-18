@@ -35,7 +35,7 @@ func _duzenle_dugme_ciz() -> void:
 
 # ---------------------------------------------------------------- v9.6: hoş geldin kartı (ilk açılış)
 const HOSGELDIN_SATIRLAR := [
-	"Her Claude Code projen bir kat.",   # dil: yok (kullanımda Dil.t)
+	"Her kodlama oturumun bir kat.",   # dil: yok (kullanımda Dil.t)
 	"Biri seni beklerse kehribar yanar.",   # dil: yok (kullanımda Dil.t)
 	"Kata tıkla = ofis, kişiye tıkla = ayrıntı.",   # dil: yok (kullanımda Dil.t)
 	"Sağ tık = düzenle. Kaybolursan: tepsi simgesi ya da ekranın sağ alt köşesi.",   # dil: yok (kullanımda Dil.t)
@@ -145,6 +145,15 @@ func _dugme_satir_y(row: Rect2) -> float:
 		return yu
 	return minf(yasak.end.y + 2.0, H - BTN - 4.0)
 
+func _dugme_satir_rect() -> Rect2:
+	if gorunum != "plaza":
+		return Rect2()
+	var rr := Rect2()
+	for d in _dugmeler():
+		var r: Rect2 = d["rect"]
+		rr = r if rr.size.x <= 0.0 else rr.merge(r)
+	return rr
+
 func _dugme_at(p: Vector2) -> String:
 	if _dugme_goster <= 0.0:
 		return ""
@@ -160,7 +169,7 @@ func _ipucu_metni(kod: String) -> String:
 		"puantaj": return Dil.t("Puantaj: Mesai Defteri. Bugün, bu hafta, bu ay ekip kaç saat çalıştı, sen ne kadar, kim öne çıktı. Lobideki tabelaya da tıklayabilirsin.")
 		"ekip": return Dil.t("Ekip: seçili katın üretim zinciri. Direktör, şeritler, işçiler ve arşiv bir ağaçta.")
 		"pin": return Dil.t("Sabitle (hep üstte): açıkken bina diğer pencerelerin önünde kalır. Şu an: %s.") % (Dil.t("AÇIK") if hep_ustte else Dil.t("KAPALI"))
-		"min": return Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
+		"min": return Dil.t("Küçült: binayı gizler; menü çubuğu simgesinden veya sağ alt köşeden geri dönebilirsin.") if PlatformYol.mac() else Dil.t("Küçült: pencereyi görev çubuğuna indirir.")
 		"x": return Dil.t("Kapat: Overtime uygulamasından çıkar.")
 	return ""
 
@@ -387,7 +396,10 @@ func _kart_ciz(h: Dictionary) -> void:
 		Yazi.plaka(_ust, rozet.capitalize(), Vector2(pos.x + 10 + bw + 8, y + 1), 11, Yazi.yazi_rengi(rc), rc, Vector2(5, 0), 4.0)
 	y += Yazi.yuk(px_b) + 4.0
 	if durum != "":
-		Yazi.cip(_ust, durum, Vector2(pos.x + 10, y), 12)
+		var cp := Yazi.cip(_ust, durum, Vector2(pos.x + 10, y), 12)
+		var prov := String(w.get("provider", m.get("provider", "claude"))) if not w.is_empty() else String(m.get("provider", "claude"))
+		if prov != "" and pos.x + 10 + cp.size.x + 64.0 <= pos.x + cw - 8.0:
+			Yazi.saglayici_rozeti(_ust, prov, Vector2(cp.end.x + 6.0, y + 1.0), 11, false)
 		y += Yazi.yuk(12) + 8.0
 	for s in satirlar:
 		Yazi.yaz(_ust, String(s["m"]), Vector2(pos.x + 10, y), int(s["px"]), s["renk"], Yazi.KOYU, cw - 20.0)

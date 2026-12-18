@@ -13,7 +13,8 @@ const SOLUK := Color("5a4a6a")
 const KAGIT := Color("f6f0e1")
 const KAGIT2 := Color("ece3cd")
 const BOSVER_R := Rect2(212, 168, 190, 24)   ## bekleyen oturum için "Boşver" düğmesi (sekmenin sağı)   # dil: yok
-const MESAJ_SATIR := 14                ## v9.4: "Claude'un son mesajı" en çok bu kadar satır (kalanı Kaydirici ile zaten kayar)   # dil: yok
+const KAPAT_R := Rect2(KART.end.x - 32, KART.position.y + 8, 24, 24)   ## oturum dosyasını kapatan × düğmesi (sağ üst)   # dil: yok
+const MESAJ_SATIR := 14                ## Son ajan mesajı en çok bu kadar satır (kalanı Kaydirici ile zaten kayar)   # dil: yok
 
 const ALT_MAX := 6                    ## v10.2b: "ALT OTURUMLAR" en çok bu kadar satır (kalanı "+N daha · Ekip ağacı")   # dil: yok
 const BAGLI_RENK := Color("2a4a8a")   ## "Bağlı:" bağlantı yazısı (kâğıt üstünde >= 4,5)   # dil: yok
@@ -30,14 +31,22 @@ var scroll: float:
 var max_scroll: float:
 	get: return kay.maks()
 var _ic: Control
+var _kapat_katman: Control
 var _frame := 0
-var hover := ""                 ## uygulama.gd: üstündeki hedefin kimliği (düğme vurgusu)
+var hover := "":                 ## uygulama.gd: üstündeki hedefin kimliği (düğme vurgusu)
+	set(v):
+		if hover == v:
+			return
+		hover = v
+		queue_redraw()
+		if _kapat_katman != null:
+			_kapat_katman.queue_redraw()
 var direktor_cip_r := Rect2()    ## v10.1b: başlıktaki "★ Studio Director" çipi (yoksa boş; test)
 var model_cip_r := Rect2()       ## v10.1b: müdür başlığındaki model çipi (test)
-var _hedefler: Array = []     ## v8 B2: {r (uygulama koordinatı), tip: "isci"|"kariyer_link", ...}: işçi satırı / müdür "Kariyer" bağlantısı
+var _hedefler: Array = []        ## v8 B2: {r (uygulama koordinatı), tip: "isci"|"kariyer_link", ...}: işçi satırı / müdür "Kariyer" bağlantısı
 var bagli_r := Rect2()           ## v10.2b test: "Bağlı:" satırı (_ic yerel; yoksa boş)   # dil: yok
-var alt_rect := {}              ## v10.2b test: {alt mid: Rect2 (_ic yerel)}
-var alt_say := 0                ## v10.2b test: ALT OTURUMLAR başlığındaki N
+var alt_rect := {}               ## v10.2b test: {alt mid: Rect2 (_ic yerel)}
+var alt_say := 0                 ## v10.2b test: ALT OTURUMLAR başlığındaki N
 var isci_rect := {}             ## v9.5b test/ölçüm: {işçi id: {chip, satirlar: [Rect2], satir}} (_ic yerel koordinatı)
 
 func _init() -> void:
@@ -54,6 +63,12 @@ func _ready() -> void:
 	_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ic.draw.connect(_ic_ciz)
 	add_child(_ic)
+	_kapat_katman = Control.new()
+	_kapat_katman.size = Vector2(W, H)
+	_kapat_katman.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kapat_katman.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_kapat_katman.draw.connect(_kapat_ciz)
+	add_child(_kapat_katman)
 	kay.degisti = func(): _ic.queue_redraw()
 
 func goster(mm: Dictionary, nw: float) -> void:
@@ -62,12 +77,16 @@ func goster(mm: Dictionary, nw: float) -> void:
 	scroll = 0.0
 	queue_redraw()
 	_ic.queue_redraw()
+	if _kapat_katman != null:
+		_kapat_katman.queue_redraw()
 
 func guncelle(mm: Dictionary, nw: float) -> void:
 	m = mm
 	now = nw
 	queue_redraw()
 	_ic.queue_redraw()
+	if _kapat_katman != null:
+		_kapat_katman.queue_redraw()
 
 func kaydir(dir: int) -> void:
 	kay.tekerlek(dir)
@@ -84,6 +103,10 @@ func bosver_aktif() -> bool:
 	return not m.is_empty() and String(m.get("state", "")) == "waiting"
 
 func hedef_at(p: Vector2) -> Dictionary:
+	if m.is_empty():
+		return {}
+	if KAPAT_R.has_point(p):
+		return {"tip": "detay_kapat", "kimlik": "detay_kapat", "nokta": KAPAT_R.position}
 	if bosver_aktif() and BOSVER_R.has_point(p):
 		return {"tip": "bosver", "kimlik": "bosver", "nokta": BOSVER_R.position}
 	if _ic != null and Rect2(_ic.position, _ic.size).has_point(p):
@@ -153,6 +176,15 @@ func _draw() -> void:
 		Yazi.ikon(self, "x", BOSVER_R.position + Vector2(14, 12), 4.2, Color("ffd23f"))
 		Yazi.yaz(self, Dil.t("Boşver (cevap gerekmiyor)"), BOSVER_R.position + Vector2(27, 3), 12, Color.WHITE, bg, BOSVER_R.size.x - 32.0)
 
+func _kapat_ciz() -> void:
+	if m.is_empty():
+		return
+	var hv := hover == "detay_kapat"
+	var bg := Color("c0392b") if hv else Yazi.KOYU
+	var c := Color.WHITE if hv else Color("ffd24a")
+	Yazi.kutu(_kapat_katman, KAPAT_R, bg, 6.0, c, 1.5)
+	Yazi.ikon(_kapat_katman, "x", KAPAT_R.get_center(), 5.0, c, bg)
+
 func _ic_ciz() -> void:
 	if m.is_empty():
 		return
@@ -167,16 +199,16 @@ func _ic_ciz() -> void:
 	if mad != "":
 		var kl := Dil.t("Kariyer ›")
 		var klw := Yazi.olc(kl, 12) + 16.0
-		var kr := Rect2(x + bw - klw, y - 2.0, klw, Yazi.yuk(12) + 4.0)
+		var kr := Rect2(x + bw - klw - 30.0, y - 2.0, klw, Yazi.yuk(12) + 4.0)
 		var khv := hover == "kariyer_link"
 		var kbg := Color("34406a") if khv else Yazi.KOYU
 		Yazi.kutu(c, kr, kbg, 7.0, Color("ffd24a"), 1.5)
 		Yazi.yaz(c, kl, kr.position + Vector2(8, 2), 12, Color.WHITE, kbg)
-		_hedef_ekle(kr, {"tip": "kariyer_link", "ad": String(m.get("kisi_ad", mad)),"tur": "mudur", "kimlik": "kariyer_link"})
+		_hedef_ekle(kr, {"tip": "kariyer_link", "ad": String(m.get("kisi_ad", mad)), "tur": "mudur", "kimlik": "kariyer_link"})
 		# v10.1b: başlık satırı = ad (· rol) + [direktör çipi] + model çipi (tüm müdürlerde; işçi satırıyla aynı stil)
 		var mmd := String(m.get("model", ""))
 		var mmd_w := (Yazi.olc(mmd.capitalize(), 11) + 10.0 + 8.0) if mmd != "" else 0.0
-		var bos_w := bw - klw - 8.0 - mmd_w
+		var bos_w := bw - klw - 38.0 - mmd_w
 		var bx := x
 		direktor_cip_r = Rect2()
 		model_cip_r = Rect2()
@@ -200,13 +232,21 @@ func _ic_ciz() -> void:
 	var ana := String(m.get("guncel_is", ""))
 	if ana == "":
 		ana = String(m.get("title", Dil.t("(adsız)")))
-	for l in Yazi.sar(Yazi.duz(ana), 17, bw, 3):
+	var aw := bw - 30.0 if (mad == "" and y < 38.0) else bw
+	for l in Yazi.sar(Yazi.duz(ana), 17, aw, 3):
 		Yazi.yaz(c, String(l), Vector2(x, y), 17, YAZI, KAGIT)
 		y += Yazi.yuk(17) + 1.0
 	var bas_t := Yazi.duz(String(m.get("title", "")))
 	if bas_t != "" and bas_t != Yazi.duz(ana):
 		Yazi.yaz(c, Dil.t("Sohbet başlığı: ") + bas_t, Vector2(x, y), 11, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(11) + 2.0
+	if String(m.get("provider", "claude")) != "claude":
+		var prov_k := String(m.get("provider", "claude"))
+		var pr_r := Yazi.saglayici_rozeti(c, prov_k, Vector2(x, y - 1.0), 11, false)
+		var px_x := pr_r.end.x + 8.0 if pr_r.size.x > 0.0 else x
+		if String(m.get("destek", "")) == "temel":
+			Yazi.yaz(c, Dil.t("temel izleme"), Vector2(px_x, y), 11, SOLUK, KAGIT, bw - (px_x - x))
+		y += Yazi.yuk(11) + 4.0
 	y += 6.0
 	var yas := Bekleme.yas_sn(m)
 	var chip: Rect2
@@ -218,6 +258,7 @@ func _ic_ciz() -> void:
 	Yazi.yaz(c, Dil.t("son hareket %s önce") % fmt_dur(now - la), Vector2(x + chip.size.x + 10.0, y + 3.0), 12, SOLUK, KAGIT, bw - chip.size.x - 10.0)
 	y += chip.size.y + 10.0
 	y = _baglam_arka(c, x, y, bw)
+	y = _skiller_ciz(c, x, y, bw)
 	if st == "waiting":
 		y = _karar_kutusu(c, x, y, bw, ana)
 	y = _claude_dugmeleri(c, x, y, bw)
@@ -252,7 +293,7 @@ func _ic_ciz() -> void:
 	if txt == "":
 		txt = String(m.get("last_text", ""))
 	if txt != "":
-		y = _baslik(c, Dil.t("CLAUDE'UN SON MESAJI"), x, y, bw)
+		y = _baslik(c, Dil.t("AJANIN SON MESAJI"), x, y, bw)
 		var kalan := MESAJ_SATIR
 		var ham_satir := Yazi.duz_satirli(txt).split("\n")
 		for hi in ham_satir.size():
@@ -315,6 +356,37 @@ func _baglam_arka(c: CanvasItem, x: float, y: float, bw: float) -> float:
 			Yazi.yaz(c, t, Vector2(tx, y + 2.0), 12, YAZI, KAGIT, bw - 22.0)
 		y += h + 8.0
 	return y
+
+
+func _skiller_ciz(c: CanvasItem, x: float, y: float, bw: float) -> float:
+	var sks: Array = m.get("skills", []) if m.get("skills") is Array else []
+	if sks.is_empty():
+		var ak := String(m.get("active_skill", "")).strip_edges()
+		if ak == "":
+			return y
+		sks = [ak]
+	var ak_ad := String(m.get("active_skill", ""))
+	y = _baslik(c, Dil.t("BECERİLER"), x, y, bw)
+	var cx := x
+	var cy := y
+	var ch := Yazi.yuk(11) + 6.0
+	for s in sks:
+		var ad := String(s).strip_edges()
+		if ad == "":
+			continue
+		var aktif := (ad == ak_ad)
+		var metin := ("★ " if aktif else "") + ad
+		var w := Yazi.olc(metin, 11) + 14.0
+		if cx > x and cx + w > x + bw:
+			cx = x
+			cy += ch + 5.0
+		var r := Rect2(cx, cy, minf(w, bw), ch)
+		var bg := Color("3b2c59") if aktif else Color("272136")
+		var kenar := Color("ffd24a") if aktif else Color("8f73c7")
+		Yazi.kutu(c, r, bg, 6.0, kenar, 1.5 if aktif else 1.0)
+		Yazi.yaz(c, metin, r.position + Vector2(7, 2), 11, Color("ffe799") if aktif else Color("e5dcff"), bg, r.size.x - 10.0)
+		cx += r.size.x + 6.0
+	return cy + ch + 10.0
 
 ## v9.3: bekleyen oturumun kararı, özet hâlinde: soru (başlıkta yoksa, en çok 2 satır) + seçenek çipleri + tek cümle bağlam.
 static func secenek_temiz(s: String) -> String:
@@ -542,21 +614,28 @@ func _isci_karti(c: CanvasItem, w: Dictionary, x: float, y: float, bw: float) ->
 	var alt := Dil.t("%s · %d araç") % [fmt_dur(dur), int(w.get("tool_count", 0))]
 	if st == "working" and lt != "":
 		alt += " · " + lt
+	var wsk := String(w.get("active_skill", "")).strip_edges()
+	if wsk != "":
+		alt += " · ★ " + wsk
 	Yazi.yaz(c, alt, Vector2(cx, y + h - 20), 11, SOLUK, KAGIT2, metin_w)
 	isci_rect[String(w.get("id", ""))] = {"chip": cp, "satirlar": satir_r, "satir": Rect2(x, y, bw, h)}
 	return y + h + 6.0
 
-## v9.4: müdür detayında iki düğme (her durumda). local_id yoksa soluk + açıklama; tıklanamaz.
+## Sağlayıcı yeteneklerine göre cevap/oturum aç düğmeleri.
 func _claude_dugmeleri(c: CanvasItem, x: float, y: float, bw: float) -> float:
-	var var_ := String(m.get("local_id", "")) != ""
+	var hedef: Dictionary = m.get("hedef", {})
+	var cevap := bool(hedef.get("cevap_verilebilir", false))
+	var ac := bool(hedef.get("acilabilir", false))
+	var claude_mi := String(m.get("provider", "claude")) == "claude"
 	var h := Yazi.yuk(12) + 10.0
 	var w1 := floorf((bw - 8.0) * 0.64)
 	var rs := [Rect2(x, y, w1, h), Rect2(x + w1 + 8.0, y, bw - w1 - 8.0, h)]
-	var ets := [Dil.t("✎ Claude'a cevap yaz…"), Dil.t("↗ Oturumu aç")]
+	var ets := [Dil.t("✎ Claude'a cevap yaz…") if claude_mi else Dil.t("✎ Cevap yaz…"), Dil.t("↗ Oturumu aç")]
 	var kms := ["cevap_yaz", "oturum_ac"]
+	var aktif := [cevap, ac]
 	for i in 2:
 		var r: Rect2 = rs[i]
-		if var_:
+		if aktif[i]:
 			var hv := hover == String(kms[i])
 			var bg := Color("34406a") if hv else Yazi.KOYU
 			Yazi.kutu(c, r, bg, 8.0, Color("ffd24a"), 1.5)
@@ -567,7 +646,8 @@ func _claude_dugmeleri(c: CanvasItem, x: float, y: float, bw: float) -> float:
 			Yazi.kutu(c, r, bgp, 8.0, Color(0.16, 0.14, 0.2, 0.30), 1.5)
 			Yazi.yaz(c, String(ets[i]), r.position + Vector2(10, 5), 12, Color(0.35, 0.29, 0.42, 0.75), KAGIT, r.size.x - 14.0)
 	y += h + 4.0
-	if not var_:
-		Yazi.yaz(c, Dil.t("Bu oturum Claude uygulamasında bulunamadı"), Vector2(x, y), 11, SOLUK, KAGIT, bw)
+	if not ac:
+		var uyari := Dil.t("Bu oturum Claude uygulamasında bulunamadı") if claude_mi else Dil.t("Bu oturum %s içinde açılamıyor") % OturumAdaptor.gorunen_ad(String(m.get("provider", "claude")))
+		Yazi.yaz(c, uyari, Vector2(x, y), 11, SOLUK, KAGIT, bw)
 		y += Yazi.yuk(11) + 4.0
 	return y + 6.0

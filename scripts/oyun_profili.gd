@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_child(_zaman)
 
 
-## Yardımcıyı başlatır (headless/test/Windows dışı: başlatmaz; test durum_ver ile sürer). OFIS_TAM_EKRAN=0 kapatır.
+## Yardımcıyı başlatır (headless/test/desteklenmeyen OS: başlatmaz; test durum_ver ile sürer). OFIS_TAM_EKRAN=0 kapatır.
 func baslat() -> void:
 	if not acik or yardimci_pid > 0:
 		return
@@ -38,7 +38,7 @@ func baslat() -> void:
 		_son_icerik = ""
 		_zaman.start()
 		return
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows" or OS.get_environment("OFIS_TAM_EKRAN") == "0":
+	if DisplayServer.get_name() == "headless" or (OS.get_name() != "Windows" and OS.get_name() != "macOS") or OS.get_environment("OFIS_TAM_EKRAN") == "0":
 		return
 	if app != null and bool(app.get("test")):
 		return
@@ -60,8 +60,20 @@ func durdur() -> void:
 
 
 func _bul() -> String:
-	for a in [OS.get_executable_path().get_base_dir().path_join("tam_ekran.exe"),
-			ProjectSettings.globalize_path("res://tools/tam_ekran/tam_ekran.exe")]:
+	var adaylar: Array[String] = []
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if OS.get_name() == "macOS":
+		adaylar = [
+			exe_dir.path_join("tam_ekran"),
+			exe_dir.get_base_dir().path_join("Resources/tam_ekran"),
+			ProjectSettings.globalize_path("res://tools/tam_ekran/tam_ekran"),
+		]
+	else:
+		adaylar = [
+			exe_dir.path_join("tam_ekran.exe"),
+			ProjectSettings.globalize_path("res://tools/tam_ekran/tam_ekran.exe"),
+		]
+	for a in adaylar:
 		if FileAccess.file_exists(a):
 			return a
 	return ""

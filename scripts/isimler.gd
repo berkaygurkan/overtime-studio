@@ -205,6 +205,13 @@ static func _bul(sozluk: Dictionary, anahtar: String) -> String:
 	return ""
 
 static func isci_anahtar(tip: String) -> String:
+	match tip:
+		"build":
+			return "uygulayici"
+		"explore":
+			return "tarayici"
+		"general":
+			return "serbest"
 	return tip if tip in ISCI_TIPLERI else "serbest"
 
 static func isci_ad(tip: String) -> String:

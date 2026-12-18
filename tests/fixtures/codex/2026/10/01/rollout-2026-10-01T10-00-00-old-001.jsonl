@@ -1,0 +1,2 @@
+{"timestamp":"2026-10-01T10:00:00.000Z","type":"session_meta","payload":{"id":"old-001","cwd":"/sanitized/old-project","source":"cli"}}
+{"timestamp":"2026-10-01T10:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Old sanitized fixture"}]}}

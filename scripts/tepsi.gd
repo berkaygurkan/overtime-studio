@@ -49,10 +49,20 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		simge = StatusIndicator.new()
 		simge.icon = simge_dokusu()
-		simge.tooltip = Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
-		simge.visible = true
-		simge.pressed.connect(tikla)
-		add_child(simge)
+		if PlatformYol.mac():
+			menu.prefer_native_menu = true
+			if not menu.about_to_popup.is_connected(_doldur):
+				menu.about_to_popup.connect(_doldur)
+			_doldur()
+			simge.tooltip = Dil.t("Overtime — menü")
+			simge.visible = true
+			add_child(simge)
+			simge.menu = simge.get_path_to(menu)
+		else:
+			simge.tooltip = Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
+			simge.visible = true
+			simge.pressed.connect(tikla)
+			add_child(simge)
 
 func _alt(ad: String) -> PopupMenu:
 	var p := PopupMenu.new()
@@ -150,8 +160,11 @@ func _doldur() -> void:
 		menu.set_item_checked(menu.get_item_index(91), bool(app.hook_acik_mi()))
 	menu.add_check_item(Dil.t("Hep üstte (plaza)"), 20)
 	menu.set_item_checked(menu.get_item_index(20), bool(app.hep_ustte))
-	if not PlatformYol.mac():   # macOS: Dock gizleme Info.plist LSUIElement ile; oyun profili yardımcısı yalnız Windows
-		menu.add_check_item(Dil.t("Görev çubuğunda göster"), 21)
+	if PlatformYol.mac():
+		menu.add_check_item(Dil.t("Masaüstü widgetı (plaza)"), 23)
+		menu.set_item_checked(menu.get_item_index(23), bool(app.masaustu_widget))
+	if PlatformYol.mac() or OS.get_name() == "Windows":
+		menu.add_check_item(Dil.t("Dock'ta göster") if PlatformYol.mac() else Dil.t("Görev çubuğunda göster"), 21)
 		menu.set_item_checked(menu.get_item_index(21), not bool(app.gorev_cubugunda_gizle))
 		menu.add_check_item(Dil.t("Tam ekranda yalnız bildirim (oyun/film)"), 22)
 		menu.set_item_checked(menu.get_item_index(22), bool(app.oyun_profili_acik))
@@ -167,7 +180,7 @@ func _doldur() -> void:
 ## v10: dil değişince tepsi ipucu yeniden yazılır (menü her açılışta _doldur ile zaten yeniden kurulur: önbellek yok).
 func dil_yenile() -> void:
 	if simge != null:
-		simge.tooltip = Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
+		simge.tooltip = Dil.t("Overtime — menü") if PlatformYol.mac() else Dil.t("Overtime — sol tık: plazaya dön, sağ tık: menü")
 
 ## pos: ekran koordinatı (tepsi tıklaması).
 func menu_goster(pos: Vector2i) -> void:
@@ -191,7 +204,7 @@ func _secildi(id: int) -> void:
 
 func _calistir(id: int) -> void:
 	match id:
-		0: app.mod_uygula("plaza")
+		0: app.plazaya_don()
 		1: app.mod_uygula("serit")
 		2: app.mod_uygula("bildirim")
 		5: app.puantaj_ac()
@@ -204,6 +217,7 @@ func _calistir(id: int) -> void:
 		22: app.oyun_profili_ayarla(not app.oyun_profili_acik)
 		10: app.ses_ayarla(not app.ses_acik, app.ses_duzey)
 		20: app.hep_ustte_ayarla(not app.hep_ustte)
+		23: app.masaustu_widget_ayarla(not app.masaustu_widget)
 		99: app.kapat()
 		80: app.dil_ayarla("en")
 		81: app.dil_ayarla("tr")

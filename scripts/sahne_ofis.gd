@@ -196,6 +196,10 @@ func veri_guncelle(f: Dictionary) -> void:
 			var w := _isci_bul(String(e["wid"]))
 			if not w.is_empty():
 				e["balon"] = Modeller.arac_ikonu(String(w.get("last_tool", "")))
+		elif String(e["wid"]) == "" and e["balon"] in ["", "skill"]:
+			var md_m := _mudur_bul(String(e["mid"]))
+			if not md_m.is_empty() and String(md_m.get("state", "")) == "working":
+				e["balon"] = "skill" if OturumAdaptor.arac_norm(String(md_m.get("last_tool", ""))) == "Skill" else ""
 	if _ovr:
 		_ovr.queue_redraw()
 
@@ -475,15 +479,15 @@ func _adalar(sirket: Color, yon: Array, lay: Dictionary) -> void:
 			_masa_engeli(ap, s["p"], 1.04, "isci")
 			_isci(isl, m, w, s["p"])
 
-func _istasyon(par: Node3D, rol: String, tohum: int, poz: String, model: String, pos: Vector3, yaw: float, direktor := false) -> Dictionary:
+func _istasyon(par: Node3D, rol: String, tohum: int, poz: String, model: String, pos: Vector3, yaw: float, direktor := false, provider: String = "") -> Dictionary:
 	var g := Modeller.grup(par, pos, yaw)
-	var masa: Node3D = Modeller.direktor_masasi(gece_modu) if direktor else Modeller.masa_takimi(rol, 1.15 if rol == "mudur" else 0.9)
+	var masa: Node3D = Modeller.direktor_masasi(gece_modu) if direktor else Modeller.masa_takimi(rol, 1.15 if rol == "mudur" else 0.9, provider)
 	g.add_child(masa)
 	if seviye == "yogun" or seviye == "haldir":
 		_kupalar(masa, 2 if seviye == "yogun" else 4)   # masada kupa birikir
 	if gece_modu and not direktor:
 		_lamba(masa)
-	var k := Modeller.kisi(rol, tohum, poz, model)
+	var k := Modeller.kisi(rol, tohum, poz, model, provider)
 	k.position = Vector3(0, 0, -0.36)
 	g.add_child(k)
 	return {"g": g, "k": k, "masa": masa}
@@ -516,13 +520,16 @@ func _yonetici(isl: Node3D, m: Dictionary, direktor := false) -> void:
 		durum = "bos"
 		if gece_modu:
 			balon = "z"
-	elif st == "working" and seviye == "haldir":
-		poz = "ayakta_izle"   # haldır huldur: müdür ayakta durur
+	elif st == "working":
+		if seviye == "haldir":
+			poz = "ayakta_izle"   # haldır huldur: müdür ayakta durur
+		if OturumAdaptor.arac_norm(String(m.get("last_tool", ""))) == "Skill":
+			balon = "skill"
 	elif st == "delegating":
 		poz = "ayakta_izle"
 		durum = "bos"
 		balon = "…"
-	var s := _istasyon(isl, "mudur", tohum, poz, String(m.get("model", "")), Vector3(0, 0, -1.2), 0.0, direktor)
+	var s := _istasyon(isl, "mudur", tohum, poz, String(m.get("model", "")), Vector3(0, 0, -1.2), 0.0, direktor, String(m.get("provider", "claude")))
 	var k: Node3D = s["k"]
 	var ke := {"node": k, "mid": String(m.get("id", "")), "wid": "", "balon": balon, "poz": "ayakta" if poz == "ayakta_izle" else "otur"}
 	_ist.append({"k": k, "masa": s["masa"], "durum": durum, "mid": String(m.get("id", "")), "mudur": true, "g": s["g"], "ke": ke, "direktor": direktor})
@@ -643,7 +650,7 @@ func _isci(isl: Node3D, m: Dictionary, w: Dictionary, pos: Vector3) -> void:
 	var tohum := Modeller.tohum_of(str(w.get("ad", w.get("id", ""))))
 	var stale: bool = w.get("state", "") == "stale"
 	var kos: bool = seviye == "haldir" and rol == "tarayici" and not stale   # Pip (tarayıcı) haldır huldurda koşar
-	var s := _istasyon(isl, rol, tohum, "uyukla" if stale else ("ayakta" if kos else "otur_yaz"), w.get("model", ""), pos, 0.0)
+	var s := _istasyon(isl, rol, tohum, "uyukla" if stale else ("ayakta" if kos else "otur_yaz"), w.get("model", ""), pos, 0.0, false, String(w.get("provider", m.get("provider", "claude"))))
 	var ke := {"node": s["k"], "mid": String(m.get("id", "")), "wid": String(w.get("id", "")),
 			"balon": "z" if stale else Modeller.arac_ikonu(String(w.get("last_tool", ""))), "poz": "otur"}
 	_ist.append({"k": s["k"], "masa": s["masa"], "durum": "uyuyor" if stale else "calisiyor", "kos": kos,
@@ -670,13 +677,14 @@ func _kafeterya() -> void:
 		var rol: String = Sprites.rol_of(w.get("type", ""))
 		var tohum := Modeller.tohum_of(str(w.get("ad", w.get("id", ""))))
 		var k: Node3D
+		var wprov := String(w.get("provider", ""))
 		if i % 2 == 1 and kanepe_n < 2:
-			k = Modeller.kisi(rol, tohum, "kanepe_kupa", w.get("model", ""))
+			k = Modeller.kisi(rol, tohum, "kanepe_kupa", w.get("model", ""), wprov)
 			k.position = Vector3(-0.4 + 0.8 * kanepe_n, 0.04, 0.02)
 			sofa.add_child(k)
 			kanepe_n += 1
 		else:
-			k = Modeller.kisi(rol, tohum, "ayakta_kupa", w.get("model", ""))
+			k = Modeller.kisi(rol, tohum, "ayakta_kupa", w.get("model", ""), wprov)
 			k.position = Vector3(bx - 0.55 + 0.7 * bar_n, 0, -fz / 2.0 + 1.2)
 			k.rotation_degrees.y = 12.0 + (8.0 if bar_n % 2 == 0 else -6.0)
 			kok.add_child(k)
@@ -953,10 +961,13 @@ func _liste_ciz() -> void:
 		var bg_r := Yazi.baglam_rozeti(c, bgl, r.end.x - 12.0, y4, 11, bg, Color("e6ebfa"))
 		var sag4 := (bg_r.position.x - 10.0) if bg_r.size.x > 0.0 else (r.end.x - 12.0)
 		var sx := r.position.x + 14.0
-		if bool(m.get("direktor", false)):   # v10.1b: rol çipi "Studio Director" (mor zemin, altın yazı)
+		var sr_r := Yazi.saglayici_rozeti(c, String(m.get("provider", "claude")), Vector2(sx, y4 - 1.0), 11, false)
+		if sr_r.size.x > 0.0:
+			sx = sr_r.end.x + 8.0
+		if bool(m.get("direktor", false)) and sx < sag4 - 60.0:   # v10.1b: rol çipi "Studio Director" (mor zemin, altın yazı)
 			var rp := Yazi.plaka(c, Dil.t("Stüdyo Direktörü"), Vector2(sx, y4 - 1.0), 11, Modeller.DIREKTOR_ALTIN, Modeller.DIREKTOR_MOR_KOYU, Vector2(6, 0), 6.0, maxf(sag4 - sx, 0.0))
 			sx += rp.size.x + 8.0
-		sx += Yazi.yaz(c, sayi,Vector2(sx, y4), 11, Color("c9d2ea"), bg, maxf(sag4 - sx, 0.0)) + 10.0
+		sx += Yazi.yaz(c, sayi, Vector2(sx, y4), 11, Color("c9d2ea"), bg, maxf(sag4 - sx, 0.0)) + 10.0
 		if bool(m.get("arka_plan", false)) and sx < sag4 - 40.0:
 			Yazi.plaka(c, Yazi.arka_plan(), Vector2(sx, y4 - 1.0), 11, Color("dfe6ff"), Color("2e3a5e"), Vector2(6, 0), 6.0, sag4 - sx, Color("6f86c8"))
 	kay.ciz(c, org, Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.9))
@@ -1174,6 +1185,8 @@ func _logo_kur(n_yon: int) -> void:
 		return
 	var klasor := String(floor_d["klasor"]) if floor_d.has("klasor") else String(floor_d.get("path", ""))
 	var r: Dictionary = Logo.sirket_logo(ad, klasor, Yazi.sirket_renk(ad))
+	if r.is_empty() or not r.has("tex") or r["tex"] == null:
+		return
 	var qm := QuadMesh.new()
 	qm.size = Vector2(1.2, 1.2)   # 32 px x1,5 (QA: 0,8 duvarda zor okunuyordu)
 	var mat := StandardMaterial3D.new()

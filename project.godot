@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Overtime"
-config/description="Overtime: Claude Code oturumların için masaüstü plazası (salt okunur)"
+config/description="Overtime: kodlama oturumların için masaüstü plazası (salt okunur)"
 config/icon="res://brand/simge_256.png"
 config/windows_native_icon="res://brand/overtime.ico"
 run/main_scene="res://scenes/uygulama.tscn"
