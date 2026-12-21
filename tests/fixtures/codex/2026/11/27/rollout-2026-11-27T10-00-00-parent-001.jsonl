@@ -1,0 +1,9 @@
+{"timestamp":"2026-11-27T10:00:00.000Z","type":"session_meta","payload":{"id":"parent-001","cwd":"/sanitized/codex-project","source":"cli","model":"codex-fixture","context_window":128000}}
+{"timestamp":"2026-11-27T10:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Sanitized parent task"}]}}
+{"timestamp":"2026-11-27T10:00:02.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-parent-1"}}
+{"timestamp":"2026-11-27T10:00:03.000Z","type":"response_item","payload":{"type":"function_call","name":"shell_command","call_id":"call-parent-1","arguments":"{\"command\":\"printf fixture\"}"}}
+{"timestamp":"2026-11-27T10:00:04.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call-parent-1","output":"fixture"}}
+{"timestamp":"2026-11-27T10:00:05.000Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Sanitized parent delegation prepared."}]}}
+{"timestamp":"2026-11-27T10:00:06.000Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"Sanitized parent turn complete."}]}}
+{"timestamp":"2026-11-27T10:00:07.000Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-parent-1","last_agent_message":"Sanitized parent turn complete."}}
+{"timestamp":"2026-11-27T10:00:08.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":3000,"output_tokens":1200,"reasoning_output_tokens":100,"total_tokens":4300},"model_context_window":128000}}}

@@ -70,7 +70,7 @@ func _initialize() -> void:
 	await _bekle(1.0)
 	await _kaydet("detay_cevap")
 	_kontrol("test modu: kayıtlı", app.test)
-	_kontrol("detay: CLAUDE'UN SON MESAJI başlığı, SON ÖZET yok", _yazi_var("CLAUDE'UN SON MESAJI") and not _yazi_var("SON ÖZET"))
+	_kontrol("detay: AJANIN SON MESAJI başlığı, SON ÖZET yok", _yazi_var("AJANIN SON MESAJI") and not _yazi_var("SON ÖZET"))
 	_kontrol("detay: uzun mesaj en çok 14 satır", Yazi.sar(Yazi.duz(String(app._mudur_bul("m2")["son_mesaj"])), 12, 330.0, Detay.MESAJ_SATIR).size() <= 14)
 	_kontrol("detay: Claude'a cevap yaz düğmesi hedefte", not _hedef("cevap_yaz").is_empty())
 	_kontrol("detay: Oturumu aç düğmesi hedefte", not _hedef("oturum_ac").is_empty())

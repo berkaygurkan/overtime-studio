@@ -17,14 +17,14 @@ static func hull(img: Image, adim := 4, esik := 0.06, kenar := 2) -> PackedVecto
 	for y in range(0, h, adim):
 		var row := y * w * 4
 		var l := -1
-		for x in range(0, w, 2):
+		for x in range(0, w, 4):
 			if d[row + x * 4 + 3] > thr:
 				l = x
 				break
 		if l < 0:
 			continue
 		var r := l
-		for x in range(w - 1, l - 1, -2):
+		for x in range(w - 1, l - 1, -4):
 			if d[row + x * 4 + 3] > thr:
 				r = x
 				break

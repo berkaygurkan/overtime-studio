@@ -1,12 +1,13 @@
 extends "res://scripts/uyg_gezinme.gd"
 ## Uygulama katmanı 4/6: Claude'a cevap, ad/rol değiştirme, genel metin penceresi, hook köprüsü diyaloğu.
 
-# ---------------------------------------------------------------- v9.4: Claude'a cevap (pano + oturumu aç + yapıştır; ENTER ASLA GÖNDERİLMEZ)
+# ---------------------------------------------------------------- v11: oturum aç / cevap (pano + hedef açma; ENTER ASLA GÖNDERİLMEZ)
 ## YALNIZ kullanıcı tıklamasıyla çağrılır (detay düğmeleri/çipler, sağ tık menüsü, cevap penceresi). Olay ya da veri turu asla çağırmaz.
 ## Test modunda (OFIS_TEST=1) pano, shell_open ve yardımcı ÇAĞRILMAZ; yalnız sayaç/son_claude_url/son_claude_metin kaydedilir.
 var claude_gonder_say := 0
 var son_claude_url := ""
 var son_claude_metin := ""
+var son_oturum_komut := ""
 var yapistir_pid := -1
 var yapistir_baslat_say := 0
 var _cevap_te: TextEdit = null
@@ -20,16 +21,38 @@ static func claude_url_of(local_id: String) -> String:
 	return "claude://code/continue?session=" + local_id
 
 func _yapistir_bul() -> String:
-	var adaylar := [OS.get_executable_path().get_base_dir().path_join("yapistir.exe"),
-			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe")]
+	var adaylar: Array[String] = []
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if PlatformYol.mac():
+		adaylar = [
+			exe_dir.path_join("yapistir"),
+			exe_dir.get_base_dir().path_join("Resources/yapistir"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir"),
+		]
+	else:
+		adaylar = [
+			exe_dir.path_join("yapistir.exe"),
+			ProjectSettings.globalize_path("res://tools/yapistir/yapistir.exe"),
+		]
 	for a in adaylar:
 		if FileAccess.file_exists(a):
 			return a
 	return ""
 
-## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa sessizce false (yalnız pano).
-func yapistir_baslat() -> bool:
-	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows":
+## Yapıştırma yardımcısını başlatır (OS.create_process: bloklamaz). Bulunamazsa (ya da macOS'ta erişilebilirlik izni yoksa) false (yalnız pano).
+func yapistir_baslat(hedef := "claude") -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	if PlatformYol.mac():
+		if not _mac_erisim_var_mi():
+			return false
+		var y_mac := _yapistir_bul()
+		if y_mac == "":
+			return false
+		yapistir_pid = OS.create_process(y_mac, [hedef])
+		yapistir_baslat_say += 1
+		return yapistir_pid > 0
+	if OS.get_name() != "Windows":
 		return false
 	var y := _yapistir_bul()
 	if y == "":
@@ -38,54 +61,121 @@ func yapistir_baslat() -> bool:
 	yapistir_baslat_say += 1
 	return yapistir_pid > 0
 
-## v9.6.2: bildirim kartına tıklanınca oturum açılabilir mi (müdürün geçerli local_id'si var mı).
+func _mudur_hedefi(mid: String) -> Dictionary:
+	var m := _mudur_bul(mid)
+	if m.is_empty():
+		return {}
+	var h = m.get("hedef", {})
+	if h is Dictionary:
+		return h
+	return {}
+
+
+func cevap_verilebilir(mid: String) -> bool:
+	return bool(_mudur_hedefi(mid).get("cevap_verilebilir", false))
+
+
+## Bildirim kartı ve menü için sağlayıcıdan bağımsız açılabilirlik.
 func oturum_acilabilir(mid: String) -> bool:
-	return claude_url_of(String(_mudur_bul(mid).get("local_id", ""))) != ""
+	return bool(_mudur_hedefi(mid).get("acilabilir", false))
 
 var oturum_ac_say := 0   ## kart tıklamasıyla açılan oturum sayısı (test)
 
 ## Bildirim kartına tıklama: yalnız oturumu açar (detaydaki "Oturumu aç" ile aynı yol; pano/yapıştırma yok). Olay/veri turu çağırmaz.
 func oturum_ac_karttan(mid: String) -> bool:
 	oturum_ac_say += 1
-	return claude_gonder(mid, "")
+	return oturum_ac(mid, "")
 
-func claude_gonder(mid: String, metin: String) -> bool:
+static func _kabuk_tirnak(s: String) -> String:
+	return "'" + String(s).replace("'", "'\"'\"'") + "'"
+
+
+## CLI hedeflerini macOS'ta Terminal'de, diğer platformlarda doğrudan argüman dizisiyle açar.
+## Oturum dosyasından okunan komut ÇALIŞTIRILMAZ; hedef stratejisi ve komut yolu uygulama/ayar tarafındandır.
+func _cli_oturum_ac(h: Dictionary) -> bool:
+	var komut := String(h.get("komut", ""))
+	if komut == "" or not FileAccess.file_exists(komut):
+		return false
+	var args: Array = h.get("args", [])
+	var cwd := String(h.get("cwd", ""))
+	if cwd.contains("\n") or cwd.contains("\r") or cwd.to_utf8_buffer().has(0):
+		return false
+	for a in args:
+		var s := String(a)
+		if s.contains("\n") or s.contains("\r") or s.to_utf8_buffer().has(0):
+			return false
+	son_oturum_komut = komut
+	if OS.get_name() == "macOS":
+		var parcalar: Array[String] = [_kabuk_tirnak(komut)]
+		for a in args:
+			parcalar.append(_kabuk_tirnak(String(a)))
+		var satir := " ".join(parcalar)
+		if cwd != "":
+			satir = "cd " + _kabuk_tirnak(cwd) + " && " + satir
+		var ascript := "tell application \"Terminal\" to do script \"%s\"" % satir.replace("\\", "\\\\").replace("\"", "\\\"")
+		return OS.create_process("/usr/bin/osascript", ["-e", ascript]) > 0
+	return OS.create_process(komut, args) > 0
+
+
+func oturum_ac(mid: String, metin: String) -> bool:
 	var m := _mudur_bul(mid)
-	var url := claude_url_of(String(m.get("local_id", "")))
+	var h := _mudur_hedefi(mid)
 	var t := metin.strip_edges()
+	var provider := String(m.get("provider", "claude"))
+	var provider_ad := OturumAdaptor.gorunen_ad(provider)
+	var strateji := String(h.get("strateji", "none"))
+	var url := String(h.get("url", ""))
+	var acilabilir := bool(h.get("acilabilir", false))
 	claude_gonder_say += 1
-	son_claude_url = url
+	son_claude_url = url if provider == "claude" else ""
 	son_claude_metin = t
+	son_oturum_komut = ""
 	var yapistirildi := false
+	var acildi := false
 	if not test:
 		if t != "":
 			DisplayServer.clipboard_set(metin)
-		if url != "":
-			OS.shell_open(url)
-		if t != "" and url != "" and otomatik_yapistir:
-			yapistirildi = yapistir_baslat()
+		if strateji in ["claude_desktop", "codex_desktop", "opencode_desktop", "antigravity_desktop"] and url != "":
+			acildi = OS.shell_open(url) == OK
+		elif strateji.ends_with("_cli") and acilabilir:
+			acildi = _cli_oturum_ac(h)
+		if t != "" and acildi and bool(h.get("otomatik_yapistir", false)) and otomatik_yapistir:
+			yapistirildi = yapistir_baslat(provider)
+	elif acilabilir:
+		acildi = true
 	var ipucu := ""
-	if t == "":
-		ipucu = Dil.t("Claude'da oturum açılıyor.") if url != "" else Dil.t("Bu oturum Claude uygulamasında bulunamadı.")
-	elif url == "":
-		ipucu = Dil.t("Panoya kopyalandı. Bu oturum Claude uygulamasında bulunamadı.")
-	elif yapistirildi or (test and otomatik_yapistir):
-		ipucu = Dil.t("Panoya kopyalandı, Claude'a yapıştırılıyor. Olmazsa %s; göndermek için Enter.") % PlatformYol.kisayol("V")
+	if not acilabilir:
+		ipucu = Dil.t("Bu oturum %s içinde açılamıyor.") % provider_ad
+	elif t == "":
+		ipucu = Dil.t("%s oturumu açılıyor.") % provider_ad
+	elif yapistirildi or (test and bool(h.get("otomatik_yapistir", false))):
+		ipucu = Dil.t("Panoya kopyalandı, %s içine yapıştırılıyor. Olmazsa %s; göndermek için Enter.") % [provider_ad, PlatformYol.kisayol("V")]
 	else:
-		ipucu = Dil.t("Panoya kopyalandı · Claude'da %s, sonra Enter.") % PlatformYol.kisayol("V")
+		ipucu = Dil.t("Panoya kopyalandı · %s içinde %s, sonra Enter.") % [provider_ad, PlatformYol.kisayol("V")]
 	if _geri_yol != null:
-		_geri_yol.ipucu_goster(Dil.t("Overtime — Claude'a cevap"), ipucu)
-	return url != ""
+		_geri_yol.ipucu_goster(Dil.t("Overtime — oturum aç"), ipucu)
+	return acilabilir and (acildi or test)
+
+
+## Eski test/çağrılar için korunur; artık tüm sağlayıcıları destekler.
+func claude_gonder(mid: String, metin: String) -> bool:
+	return oturum_ac(mid, metin)
 
 ## Cevap yazma penceresi ("Adını değiştir…" gibi küçük, odak alan Window). Ctrl+Enter = gönder, Esc = kapat.
 func cevap_ac(mid: String) -> void:
 	var m := _mudur_bul(mid)
-	if m.is_empty() or claude_url_of(String(m.get("local_id", ""))) == "":
+	if m.is_empty() or not cevap_verilebilir(mid):
 		return
+	var provider := String(m.get("provider", "claude"))
+	var provider_ad := OturumAdaptor.gorunen_ad(provider)
+	var claude_mi := provider == "claude"
 	cevap_kapat()
 	_cevap_mid = mid
 	var w2 := Window.new()
-	w2.title = Dil.t("Claude'a cevap yaz")
+	if claude_mi:
+		w2.title = Dil.t("Claude'a cevap yaz")
+	else:
+		w2.title = Dil.t("%s oturumuna cevap yaz") % provider_ad
 	w2.visible = false
 	w2.size = Vector2i(360, 250)
 	w2.borderless = true
@@ -98,7 +188,10 @@ func cevap_ac(mid: String) -> void:
 	pn.add_theme_stylebox_override("panel", _isim_stil(Yazi.KOYU, Color("ffd24a"), 12))
 	w2.add_child(pn)
 	var et := Label.new()
-	et.text = Dil.t("Claude'a cevap · %s") % String(m.get("ad", m.get("title", "")))
+	if claude_mi:
+		et.text = Dil.t("Claude'a cevap · %s") % String(m.get("ad", m.get("title", "")))
+	else:
+		et.text = Dil.t("%s · %s") % [provider_ad, String(m.get("ad", m.get("title", "")))]
 	et.position = Vector2(16, 10)
 	et.size = Vector2(328, 22)
 	et.clip_text = true
@@ -127,7 +220,10 @@ func cevap_ac(mid: String) -> void:
 				cevap_onayla(te.text))
 	pn.add_child(te)
 	var ip := Label.new()
-	ip.text = Dil.t("%s: panoya kopyala ve Claude'da aç · Esc: vazgeç") % PlatformYol.kisayol("Enter")
+	if claude_mi:
+		ip.text = Dil.t("%s: panoya kopyala ve Claude'da aç · Esc: vazgeç") % PlatformYol.kisayol("Enter")
+	else:
+		ip.text = Dil.t("%s: panoya kopyala ve %s oturumunu aç · Esc: vazgeç") % [PlatformYol.kisayol("Enter"), provider_ad]
 	ip.position = Vector2(16, 160)
 	ip.add_theme_font_override("font", Yazi.font())
 	ip.add_theme_font_size_override("font_size", 11)
@@ -181,7 +277,7 @@ func cevap_onayla(metin: String) -> void:
 	if metin.strip_edges() == "":
 		return   # boş cevap gönderilmez; pencere açık kalır
 	cevap_kapat()
-	claude_gonder(mid, metin)
+	oturum_ac(mid, metin)
 
 func cevap_kapat() -> void:
 	if _cevap_w != null and is_instance_valid(_cevap_w):

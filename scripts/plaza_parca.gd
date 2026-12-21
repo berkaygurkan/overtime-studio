@@ -163,7 +163,7 @@ static func kat(renk: Color, lit: bool, kisiler: Array, gece: float, tohum: int,
 			continue
 		if kd.get("done", false):
 			var x := W / 2.0 - 0.8 - 0.75 * di
-			var k := P.kisi(String(kd["rol"]), int(kd["tohum"]), "ayakta_kupa", String(kd.get("model", "")))
+			var k := P.kisi(String(kd["rol"]), int(kd["tohum"]), "ayakta_kupa", String(kd.get("model", "")), String(kd.get("provider", "")))
 			k.position = Vector3(x, SLAB, -D / 2.0 + 0.8)
 			k.scale = Vector3.ONE * KISI_OLCEK
 			n.add_child(k)
@@ -174,11 +174,11 @@ static func kat(renk: Color, lit: bool, kisiler: Array, gece: float, tohum: int,
 		var gz := -0.15 if i % 2 == 0 else 0.5
 		var g := P.grup(n, Vector3(gx, SLAB, gz), 0.0)
 		g.scale = Vector3.ONE * KISI_OLCEK
-		var masa := P.masa_takimi(String(kd["rol"]), 0.78)
+		var masa := P.masa_takimi(String(kd["rol"]), 0.78, String(kd.get("provider", "")))
 		g.add_child(masa)
 		var poz := String(kd["poz"])
 		P.ekran_ayarla(masa, poz == "otur_yaz")
-		var k2 := P.kisi(String(kd["rol"]), int(kd["tohum"]), poz, String(kd.get("model", "")))
+		var k2 := P.kisi(String(kd["rol"]), int(kd["tohum"]), poz, String(kd.get("model", "")), String(kd.get("provider", "")))
 		k2.position = Vector3(0, 0, -0.36)
 		g.add_child(k2)
 		cikti.append({"node": k2, "masa": masa, "kd": kd})

@@ -26,7 +26,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 func tikla() -> void:
 	if app != null:
-		app.mod_uygula.call_deferred("plaza")
+		app.plazaya_don.call_deferred()
 
 func _draw() -> void:
 	var bg := Color("34406a") if hover else Yazi.KOYU

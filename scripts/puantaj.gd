@@ -1,7 +1,7 @@
 class_name Puantaj
 extends RefCounted
 ## Mesai Defteri (v8 A1): transcript zaman damgalarından "sen kaç saat, ekip kaç saat" hesabı. SALT OKUR (kaynağa yazmaz).
-## Kaynak: <kok>/<proje>/<oturum>.jsonl (ana oturum) + <kok>/<proje>/<oturum>/subagents/agent-*.jsonl + .meta.json (işçi).
+## Kaynak: Claude transcript dosyaları + CokluOkuyucu sağlayıcı kayıtları (Codex/OpenCode/Antigravity).
 ## Satır başına JSON.parse YOK: satırlar bayt tamponundan kesilip dize aramasıyla okunur; yalnız kısa (<32 KB) başlık/plan satırları ayrıştırılır.
 ## Artımlı: dosya başına {boyut, ofset, kısmi durum} user://puantaj/dosyalar.json içinde; sonraki taramalar yalnız yeni baytları okur.
 ## Günlük özet: user://puantaj/YYYY-MM-DD.json (yalnız sayı + şirket/çalışan adı). Kaynak silinse de gün dosyası kalır.
@@ -9,7 +9,7 @@ extends RefCounted
 
 signal hazir                          ## ilk tarama bitti (ana iş parçacığında, isle() içinde yayımlanır)
 
-const SURUM := 2                      ## v10.3: kayıtlara token defteri (tok) eklendi; eski önbellek yeniden okunur
+const SURUM := 2                      ## v10.3: kayıtlara token defteri (tok) ve sağlayıcı kayıtları eklendi; eski önbellek yeniden okunur
 const KISA_SATIR := 32768
 const BLOK := 16 * 1024 * 1024
 const KOVA := 96                      ## gün içi 15 dk'lık kova
@@ -29,6 +29,7 @@ var gun_sonu_acik := true             ## ayar: gun_sonu_bildirim
 var tz_sn := 0.0                      ## yerel saat farkı (sn); testler sabitler
 var simdi_sn := -1.0                  ## test için sahte "şimdi" (unix); <0: gerçek saat # dil: yok (yorum)
 var okuyucu: Okuyucu                  ## şirket çözümü için (sirketler / ad_haritasi testlerde ezilebilir)
+var coklu_okuyucu: CokluOkuyucu = null ## uygulamada tüm sağlayıcıların Puantaj kayıtları
 
 var ilerleme := 0.0                   ## ilk tarama ilerlemesi 0–1
 var hazir_mi := false
@@ -54,14 +55,16 @@ var _is_biten := 0
 var _kapat := false
 
 
-func _init(kok_yolu: String = "", dizin: String = "", ayar: String = "") -> void:
-	okuyucu = Okuyucu.new(kok_yolu)
+func _init(kok_yolu: String = "", dizin: String = "", ayar: String = "", coklu: CokluOkuyucu = null) -> void:
+	coklu_okuyucu = coklu
+	okuyucu = coklu.okuyucu if coklu != null else Okuyucu.new(kok_yolu)
 	kok = okuyucu.kok
 	if dizin != "":
 		veri_dizini = dizin
 	if ayar != "":
 		ayar_yolu = ayar
 	tz_sn = sistem_tz()
+	OturumAdaptor.tz_sn = tz_sn
 	ayarlari_yukle()
 
 
@@ -138,7 +141,11 @@ static func _normalle(g: Dictionary) -> Dictionary:
 
 
 func _imza() -> String:
-	return okuyucu._esleme_imzasi() + "|g" + str(okuyucu.gizli_klasorler.hash())
+	var kaynak := ""
+	if coklu_okuyucu != null:
+		kaynak = str(JSON.stringify(AyarKaynak.sozluk("oturum_kaynaklari")).hash())
+		kaynak += "|" + OS.get_environment("OFIS_SAGLAYICILAR")
+	return okuyucu._esleme_imzasi() + "|g" + str(okuyucu.gizli_klasorler.hash()) + "|k" + str(kaynak.hash())
 
 
 func yukle() -> void:
@@ -249,7 +256,7 @@ func isle() -> bool:
 		return false
 	_son_tarama_t = t
 	var plan := _planla()
-	if int(plan["toplam"]) > BUYUK_OKUMA:
+	if coklu_okuyucu != null or int(plan["toplam"]) > BUYUK_OKUMA:
 		_is_toplam = maxi(1, int(plan["toplam"]))
 		_is_biten = 0
 		_thread = Thread.new()
@@ -338,9 +345,35 @@ func _planla() -> Dictionary:
 	return {"isler": isler, "toplam": toplam}
 
 
+## Sağlayıcı kayıtları iş parçacığı içinde planlanır; SQLite taraması ana döngüyü bloklamaz.
+func _saglayici_planla() -> Array:
+	var isler: Array = []
+	if coklu_okuyucu == null:
+		return isler
+	var mevcut := {}
+	for item in coklu_okuyucu.puantaj_kayitlari(simdi()):
+		var anahtar := String(item["anahtar"])
+		var kayit: Dictionary = item["kayit"]
+		mevcut[anahtar] = true
+		var imza := OturumAdaptor.kayit_imza(kayit)
+		var eski: Dictionary = _dosyalar.get(anahtar, {})
+		if eski.is_empty() or int(eski.get("imza", 0)) != imza:
+			isler.append({"tip": "saglayici", "anahtar": anahtar, "kayit": kayit})
+	# Geçici tarama hatası "kayıt yok" demek değildir; hata varsa korunur.
+	if coklu_okuyucu.hatalar.is_empty():
+		for anahtar in _dosyalar.keys():
+			if String(anahtar).begins_with("codex:") or String(anahtar).begins_with("opencode:") or String(anahtar).begins_with("antigravity:"):
+				if not mevcut.has(String(anahtar)):
+					_dosyalar.erase(anahtar)
+					_tam_hesap = true
+	return isler
+
+
 ## Değişen dosyaları okur, etkilenen günleri yeniden hesaplar, kaydeder. (İş parçacığında ya da ana iş parçacığında çalışır.)
 func _uygula(isler: Array) -> void:
 	var t0 := Time.get_ticks_msec()
+	isler = _saglayici_planla() + isler
+	_is_toplam = maxi(_is_toplam, isler.size())
 	okunan_bayt = 0
 	okunan_dosya = 0
 	var kirli_ts := INF
@@ -352,6 +385,19 @@ func _uygula(isler: Array) -> void:
 	for d in isler:
 		if _kapat:
 			return
+		if String(d.get("tip", "")) == "saglayici":
+			var anahtar := String(d["anahtar"])
+			var r: Dictionary = (d["kayit"] as Dictionary).duplicate(true)
+			_saglayici_sirket(r, anahtar)
+			r["imza"] = OturumAdaptor.kayit_imza(d["kayit"])
+			if not r.has("tok"):
+				r["tok"] = {}
+			yeni_kayit[anahtar] = r
+			kirli_ts = minf(kirli_ts, float(r.get("ts_min", simdi())))
+			okunan_dosya += 1
+			_is_biten += 1
+			ilerleme = clampf(float(_is_biten) / float(_is_toplam), 0.0, 0.99)
+			continue
 		var yol := String(d["yol"])
 		var sonuc := _dosya_isle(yol, String(d["tip"]), String(d["pdir"]), _dosyalar.get(yol, {}), String(d["meta"]), String(d["ana"]))
 		if sonuc.is_empty():
@@ -485,6 +531,14 @@ func _sirket_ata(r: Dictionary, yol: String) -> void:
 		baslik = okuyucu._baslik_dosyasi(yol.get_basename() + "/custom-title.json")
 	# v9b: Okuyucu.sirket_icerik ile aynı sinyaller (elle eşleme, başlık, son istek, ilk istek); cwd her hesapta _sirket_coz'de çözülür
 	r["sirket"] = okuyucu.sirket_icerik({"id": yol.get_file().get_basename(), "baslik": Yazi.duz(baslik), "son_istek": Yazi.duz(String(r["son_istek"])),
+		"guncel_is": String(r.get("guncel", "")), "ilk_istek": String(r.get("ilk_istek", ""))})
+
+
+func _saglayici_sirket(r: Dictionary, anahtar: String) -> void:
+	if String(r.get("sirket", "")) != "":
+		return
+	var baslik := Yazi.duz(String(r.get("baslik", "")))
+	r["sirket"] = okuyucu.sirket_icerik({"id": anahtar, "baslik": baslik, "son_istek": Yazi.duz(String(r.get("son_istek", ""))),
 		"guncel_is": String(r.get("guncel", "")), "ilk_istek": String(r.get("ilk_istek", ""))})
 
 
@@ -884,11 +938,15 @@ func _sirket_coz() -> Dictionary:
 		if not (p in yollar):
 			yollar.append(p)
 	yollar.sort_custom(func(a, b): return String(a).length() < String(b).length())
+	var genis_kokler := [PlatformYol.ev().replace("\\", "/").trim_suffix("/").to_lower(), "/", "/tmp", "/private/tmp"]
 	var sonuc := {}
 	for yol in projeler:
 		var p: String = projeler[yol]
 		for ust in yollar:
-			if ust != p and p.to_lower().begins_with(String(ust).to_lower() + "/"):
+			var ust_metin := String(ust).replace("\\", "/").trim_suffix("/")
+			if ust_metin.to_lower() in genis_kokler or (ust_metin.length() == 2 and ust_metin[1] == ":"):
+				continue
+			if ust != p and p.to_lower().begins_with(ust_metin.to_lower() + "/"):
 				p = ust
 				break
 		var s := String(_dosyalar[yol]["sirket"])
@@ -977,7 +1035,7 @@ func _hesapla(kirli_ts: float) -> Dictionary:
 			for a in r["tur"]:
 				if float(a[1]) <= gun0:
 					continue
-				var anahtar := "%.3f|%.3f" % [a[0], a[1]]
+				var anahtar := "%.3f|%.3f|%s|%s|%s" % [a[0], a[1], s, ad, "m"]
 				if gorulen.has(anahtar):
 					continue   # çatallanmış/sürdürülmüş oturum kopyası
 				gorulen[anahtar] = true

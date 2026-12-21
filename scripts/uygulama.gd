@@ -35,15 +35,19 @@ func _ready() -> void:
 	if OS.get_environment("OFIS_ORNEK") in ["1", "en"]:
 		veri_kaynagi = func() -> Dictionary:
 			var f := FileAccess.open("res://tests/fixtures/ornek_model_en.json" if OS.get_environment("OFIS_ORNEK") == "en" else "res://tests/fixtures/ornek_model.json", FileAccess.READ)
-			return JSON.parse_string(f.get_as_text())
+			if f == null:
+				push_warning("OFIS_ORNEK fikstürü bulunamadı; boş veri kullanılıyor.")
+				return {"now": Time.get_unix_time_from_system(), "floors": []}
+			var d = JSON.parse_string(f.get_as_text())
+			return d if d is Dictionary else {"now": Time.get_unix_time_from_system(), "floors": []}
 	elif not veri_kaynagi.is_valid():
-		_okuyucu = Okuyucu.new()
+		_okuyucu = CokluOkuyucu.new()
 		veri_kaynagi = func() -> Dictionary: return _okuyucu.tara()
 	_olaylar = Olaylar.new()
 	yogunluk = Yogunluk.new()
 	yogunluk.tz_sn = Puantaj.sistem_tz()
 	if OS.get_environment("OFIS_PUANTAJ") == "1" or (not test and OS.get_environment("OFIS_PUANTAJ") != "0"):
-		puantaj = Puantaj.new("", "user://puantaj_test_uyg" if test else "", _ayar_yol)
+		puantaj = Puantaj.new("", "user://puantaj_test_uyg" if test else "", _ayar_yol, _okuyucu)
 		puantaj.hazir.connect(func(): yogunluk.rekor_ata(int(puantaj.bugun()["rekor_eszaman"]), puantaj.bugun_anahtar()))
 		puantaj.hazir.connect(func(): _ekip_onb_t = -100.0; _ayin_onb_t = -100.0)
 		puantaj.baslat()
@@ -67,6 +71,10 @@ func _ready() -> void:
 	_tm.wait_time = 2.0
 	_tm.timeout.connect(_tara)
 	add_child(_tm)
+	_ada_tm = Timer.new()
+	_ada_tm.wait_time = 0.06
+	_ada_tm.timeout.connect(_ada_yokla)
+	add_child(_ada_tm)
 	_ekran_yol = OS.get_environment("OFIS_EKRAN")
 	if _ekran_yol != "":
 		var et := Timer.new()
@@ -84,7 +92,11 @@ func _ready() -> void:
 ## Tepsi simgesi sol tık / çift tık: doğrudan plazaya dön (küçültülmüşse geri getir).
 func plazaya_don() -> void:
 	if mod != "plaza":
+		_kucultuldu = false
 		mod_uygula("plaza")
+	elif _kucultuldu:
+		_kucultuldu = false
+		mod_uygula("plaza", false)
 	elif DisplayServer.get_name() != "headless":
 		get_window().mode = Window.MODE_WINDOWED
 		if not _plaza_gorunur():
@@ -92,9 +104,21 @@ func plazaya_don() -> void:
 		else:
 			_one_getir()
 
-func hizli(a: bool) -> void:
-	_hizli_say = maxi(0, _hizli_say + (1 if a else -1))
-	_uyku_ayarla()
+func _ada_yokla() -> void:
+	if not PlatformYol.mac() or DisplayServer.get_name() == "headless" or test:
+		return
+	var mp := _mac_pencere_nesnesi()
+	if mp == null:
+		return
+	if bool(mp.call("ada_tiklandi_mi")):
+		var hedef_mid := _ada_uyari_mid if _ada_uyari_aktif else ""
+		_ada_uyari_temizle()
+		plazaya_don.call_deferred()
+		if hedef_mid != "" and not _mudur_bul(hedef_mid).is_empty():
+			detay_ac.call_deferred(hedef_mid)
+		return
+	if _ada_uyari_aktif and bool(mp.call("ada_uyari_bitti_mi")):
+		_ada_sonraki_uyari()
 
 func serit_konum_kaydet(cx: int, y: int) -> void:
 	serit_cx = cx
@@ -160,11 +184,34 @@ func kart_konum_ayarla(k: String) -> void:
 
 func hep_ustte_ayarla(v: bool) -> void:
 	hep_ustte = v
+	if hep_ustte and masaustu_widget:
+		masaustu_widget = false
+		_masaustu_pencere_uygula()
 	if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte and not masaustu_widget)
 	_ayar_kaydet()
 	if _ust != null:
 		_ust.queue_redraw()
+
+func masaustu_widget_ayarla(v: bool) -> void:
+	masaustu_widget = v and PlatformYol.mac()
+	if masaustu_widget:
+		hep_ustte = false
+		odak_birak()
+		if mod != "plaza":
+			mod_uygula("plaza")
+		elif DisplayServer.get_name() != "headless" and _ust_uygula_mi():
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+			_masaustu_pencere_uygula()
+	else:
+		_masaustu_pencere_uygula()
+		if DisplayServer.get_name() != "headless" and _ust_uygula_mi() and mod == "plaza":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, hep_ustte)
+			_one_getir()
+	_ayar_kaydet() if not test else null
+	if _ust != null:
+		_ust.queue_redraw()
+	_poli_iste()
 
 # ---------------------------------------------------------------- veri
 func _process(delta: float) -> void:
@@ -189,6 +236,8 @@ func _process(delta: float) -> void:
 	if _dugme_goster > 0.0:
 		_dugme_goster -= delta
 		if _dugme_goster <= 0.0:
+			if _plaza != null and _plaza.has_method("ok_ust_yenile"):
+				_plaza.call("ok_ust_yenile")
 			_ust.queue_redraw()
 			_poli_iste()
 
@@ -236,12 +285,20 @@ func kat_key_of(mid: String) -> String:
 func _exit_tree() -> void:
 	if puantaj != null:
 		puantaj.kapat()
+	if _okuyucu != null:
+		_okuyucu.kapat()
 	if _tarama_gorev >= 0:
 		WorkerThreadPool.wait_for_task_completion(_tarama_gorev)
 		_tarama_gorev = -1
+	if _mac_pencere != null:
+		_mac_pencere.call("ada_gizle")
+		_mac_pencere.free()
+		_mac_pencere = null
 
 # ---------------------------------------------------------------- girdi
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _kucultuldu and mod == "plaza" and not test:
+		plazaya_don.call_deferred()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or (what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and not _diyalog_acik()):
 		odak_birak()   # v9.6.1: başka uygulamaya geçildi -> önce odaksız (sonraki bayrak değişimleri SWP_NOACTIVATE ile)
 		ust_koru()
@@ -430,7 +487,10 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 			"x": kapat()
 			"min":
 				if DisplayServer.get_name() != "headless":
-					get_window().mode = Window.MODE_MINIMIZED
+					if PlatformYol.mac():
+						_kucult()
+					else:
+						get_window().mode = Window.MODE_MINIMIZED
 			"pin": _ustte_degistir()
 		return
 	if gorunum != "plaza" and _geri_r.has_point(p):
@@ -453,6 +513,8 @@ func fare_tikla(p: Vector2, buton: int) -> void:
 	_hedef_calistir(h)
 
 func _hedef_calistir(h: Dictionary) -> void:
+	if h.is_empty():
+		return
 	match String(h.get("tip", "")):
 		"kisi":
 			if gorunum == "detay":

@@ -1,0 +1,6 @@
+{"timestamp":"2026-11-27T11:00:00.000Z","type":"session_meta","payload":{"id":"child-001","cwd":"/sanitized/codex-project","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent-001","depth":1},"agent_path":"fixture-worker","agent_nickname":"Fixture Worker"}},"model":"codex-fixture","context_window":64000}}
+{"timestamp":"2026-11-27T11:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Inspect sanitized fixture"}]}}
+{"timestamp":"2026-11-27T11:57:00.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-child-1"}}
+{"timestamp":"2026-11-27T11:58:00.000Z","type":"response_item","payload":{"type":"function_call","name":"read_file","call_id":"call-child-1","arguments":"{\"path\":\"fixture.txt\"}"}}
+{"timestamp":"2026-11-27T11:58:30.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call-child-1","output":"sanitized"}}
+{"timestamp":"2026-11-27T11:59:00.000Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Sanitized child update."}]}}

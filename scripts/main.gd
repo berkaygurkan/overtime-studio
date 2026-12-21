@@ -39,11 +39,11 @@ var _font: Font
 var _memo := {}
 
 func _init() -> void:
-	# Gerçek veri: ~/.claude/projects (salt okunur). OFIS_ORNEK=1 ise sabit örnek model (test/ekran görüntüsü).
+	# Gerçek veri: etkin sağlayıcılar (salt okunur). OFIS_ORNEK=1 ise sabit örnek model (test/ekran görüntüsü).
 	if OS.get_environment("OFIS_ORNEK") == "1":
 		veri_saglayici = Callable(self, "_varsayilan_veri")
 	else:
-		var ok := Okuyucu.new()
+		var ok := CokluOkuyucu.new()
 		veri_saglayici = func() -> Dictionary: return ok.tara()
 
 func _ready() -> void:

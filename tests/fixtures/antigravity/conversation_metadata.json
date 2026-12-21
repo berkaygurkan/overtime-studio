@@ -1,0 +1,114 @@
+{
+  "conversations": {
+    "active-001": {
+      "summary": {
+        "ID": "active-001",
+        "Title": "Multi-provider support",
+        "Preview": "Antigravity oturumlarini ofise ekle",
+        "NumSteps": 12,
+        "UpdatedAt": "2026-11-27T11:59:30.000Z",
+        "WorkspaceURIs": [
+          "https://example.invalid/not-a-workspace",
+          "file:///Users/example/Projects/Overtime%20Studio"
+        ],
+        "ProjectID": "project-alpha",
+        "AgentName": "agent",
+        "Internal": false
+      },
+      "last_modified_time": "2026-11-27T11:59:31.000Z"
+    },
+    "idle-002": {
+      "summary": {
+        "ID": "idle-002",
+        "Title": "Idle review",
+        "Preview": "Review the provider contract",
+        "UpdatedAt": "2026-11-27T11:57:00.000Z",
+        "WorkspaceURIs": ["file:///Users/example/Projects/Review"],
+        "ProjectID": "project-beta"
+      }
+    },
+    "no-project-003": {
+      "summary": {
+        "ID": "no-project-003",
+        "Title": "No project selected",
+        "Preview": "Check the fallback command",
+        "UpdatedAt": "2026-11-27T11:58:30.000Z",
+        "WorkspaceURIs": ["file://localhost/Users/example/Projects/No%20Project"],
+        "ProjectID": ""
+      }
+    },
+    "boundary-004": {
+      "summary": {
+        "ID": "boundary-004",
+        "Title": "Thirty day boundary",
+        "Preview": "Keep the inclusive window",
+        "UpdatedAt": "2026-10-28T12:00:00.000Z",
+        "WorkspaceURIs": ["file:///Users/example/Projects/Boundary"],
+        "ProjectID": "project-boundary"
+      }
+    },
+    "old-005": {
+      "summary": {
+        "ID": "old-005",
+        "Title": "Too old",
+        "Preview": "Outside the thirty day window",
+        "UpdatedAt": "2026-10-27T12:00:01.000Z",
+        "WorkspaceURIs": ["file:///Users/example/Projects/Old"],
+        "ProjectID": "project-old"
+      }
+    },
+    "internal-006": {
+      "summary": {
+        "ID": "internal-006",
+        "Title": "Internal conversation",
+        "Preview": "Must not be shown",
+        "UpdatedAt": "2026-11-27T11:59:00.000Z",
+        "WorkspaceURIs": ["file:///Users/example/Projects/Internal"],
+        "Internal": true
+      }
+    },
+    "empty-summary-007": {
+      "summary": {},
+      "last_modified_time": "2026-11-27T11:59:00.000Z"
+    },
+    "missing-summary-008": {
+      "last_modified_time": "2026-11-27T11:59:00.000Z"
+    },
+    "empty-workspace-009": {
+      "summary": {
+        "ID": "empty-workspace-009",
+        "Title": "No workspace",
+        "Preview": "Must not be shown",
+        "UpdatedAt": "2026-11-27T11:59:00.000Z",
+        "WorkspaceURIs": []
+      }
+    },
+    "remote-workspace-010": {
+      "summary": {
+        "ID": "remote-workspace-010",
+        "Title": "Remote workspace",
+        "Preview": "Must not be shown",
+        "UpdatedAt": "2026-11-27T11:59:00.000Z",
+        "WorkspaceURIs": ["https://example.invalid/workspace"]
+      }
+    },
+    "traversal-011": {
+      "summary": {
+        "ID": "traversal-011",
+        "Title": "Traversal workspace",
+        "Preview": "Must not be shown",
+        "UpdatedAt": "2026-11-27T11:59:00.000Z",
+        "WorkspaceURIs": ["file:///Users/example/Projects/../secret"]
+      }
+    },
+    "bad-time-012": {
+      "summary": {
+        "ID": "bad-time-012",
+        "Title": "Bad timestamp",
+        "Preview": "Must not be shown",
+        "UpdatedAt": "not-a-time",
+        "WorkspaceURIs": ["file:///Users/example/Projects/Bad"]
+      }
+    }
+  }
+}

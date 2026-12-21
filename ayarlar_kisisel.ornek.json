@@ -24,5 +24,11 @@
   "ad_sabit": [],
   "logolar": {},
   "oturum_sirket": {},
-  "yeniden_adlandir": {}
+  "yeniden_adlandir": {},
+  "oturum_kaynaklari": {
+    "claude": {"etkin": true},
+    "codex": {"etkin": true, "kok": "", "komut": ""},
+    "opencode": {"etkin": true, "db": "", "komut": ""},
+    "antigravity": {"etkin": true, "metadata": "", "komut": ""}
+  }
 }

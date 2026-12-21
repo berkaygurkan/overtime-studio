@@ -1,0 +1,4 @@
+{"timestamp":"2026-11-27T11:30:00.000Z","type":"session_meta","payload":{"id":"waiting-001","cwd":"/sanitized/approval-project","source":"cli","context_window":32000}}
+{"timestamp":"2026-11-27T11:30:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Sanitized approval request"}]}}
+{"timestamp":"2026-11-27T11:30:02.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-waiting-1"}}
+{"timestamp":"2026-11-27T11:55:00.000Z","type":"response_item","payload":{"type":"function_call","name":"request_user_input","call_id":"call-waiting-1","arguments":"{\"questions\":[{\"question\":\"Continue with sanitized option A?\"}]}"}}
